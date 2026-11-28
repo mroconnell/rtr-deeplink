@@ -295,18 +295,6 @@ https://vimeo.com/1233006487		us:place:2018250
 https://vimeo.com/1233494766		us:place:2633420
 https://vimeo.com/1231005435		us:place:2970000
 https://player.vimeo.com/video/784792836?h=e33e8fbaac&byline=0		us:county:13247
-https://www.kazabazua.ca/images/2024/PV_-_MINUTES/240604_0110.MP3	https://www.kazabazua.ca/index.php/fr/hotel-de-ville/proces-verbaux	ca:csd:2483015
-https://www.lepiphanie.ca/video/Seance-extraordinaire-Reglements-durbanisme-20250317_163152-Enregistrement-de-la-reunion.mp4	https://www.lepiphanie.ca/seance-du-conseil	ca:csd:2460037
-https://www.lowquebec.ca/fichiersUpload/fichiers/20230914191809-pv-2023-09-05.mp3	https://www.lowquebec.ca/fr/municipalite/vie-municipale/proces-verbaux-et-ordre-du-jour/	ca:csd:2483010
-https://www.mulgrave-derry.ca/fichiersUpload/fichiers/20260227101840-audio.mp3	https://www.mulgrave-derry.ca/fr/municipalite/vie-municipale/proces-verbaux/	ca:csd:2480085
-https://www.notredamedesbois.qc.ca/fichiersUpload/fichiers/20260716100831-audio1418367170.m4a	https://www.notredamedesbois.qc.ca/fr/ma-municipalite/conseil-municipal/proces-verbaux-et-ordre-du-jour/	ca:csd:2430010
-https://www.piopolis.quebec/fichiersUpload/fichiers/20220113111346-audio2272277022.m4a	https://www.piopolis.quebec/fr/vie-municipale/conseil-municipal/proces-verbaux-et-ordres-du-jour/	ca:csd:2430020
-https://www.isle-aux-grues.com/fichiersUpload/fichiers/20250310135051-aqmn-n9oupxtjauwznddzbj-8vh1nlaa3-ddo7mosv8xwh-tlpms04jdr-i2sqfhvm4xhapmzwv3swndf-y1bamjdfxmyyxxe-8b-twdfuemrwclhq.mp4	https://www.isle-aux-grues.com/fr/vie-municipale/conseil-municipal/proces-verbaux-et-ordres-du-jour/	ca:csd:2418070
-http://www.sainteluciedebeauregard.com/wp-content/uploads/2021/05/3-mai-2021-b.mp3	https://www.sainteluciedebeauregard.com/municipalite/conseil-municipal/proces-verbaux/	ca:csd:2418020
-https://www.strosaire.ca/fichiersUpload/fichiers/20221025104922-audio-de-la-seance-du-14-fevrier-2022.m4a	https://www.strosaire.ca/fr/vie-municipale/conseil-municipal/proces-verbaux-et-ordres-du-jour/	ca:csd:2439145
-https://www.terrasse-vaudreuil.ca/wp-content/uploads/2022/03/seance-ordinaire-8-mars-2022.m4a	https://www.terrasse-vaudreuil.ca/proces-verbaux/	ca:csd:2471075
-https://www.tingwick.ca/fichiersUpload/fichiers/20250408092817-250407-001-web.mp3	https://www.tingwick.ca/fr/vie-municipale/conseil-municipal/proces-verbaux-et-ordres-du-jour/	ca:csd:2439025
-https://upton.ca/wp-content/uploads/2021/01/2020-12-01.mp3	https://www.upton.ca/dates-des-seances-du-conseil-et-proces-verbaux/	ca:csd:2448038
 https://mrcriviereduloup.ca/documents/videos/2025/conseil_de_la_mrc-20251217_181354-enregistrement_de_la_reunion.mp4	https://mrcriviereduloup.ca/seances/	ca:cd:2412
 https://www.nouvellebeauce.com/wp-content/uploads/2020/11/Seance-25novembre2020.mp3	https://www.nouvellebeauce.com/a-propos-de-la-mrc/conseil-de-la-mrc/	ca:cd:2426
 https://www.mrcdecoaticook.qc.ca/votre-mrc/documents/proces-verbaux/16fevrier2022.mp3	https://www.mrcdecoaticook.qc.ca/votre-mrc/conseil.php	ca:cd:2444
