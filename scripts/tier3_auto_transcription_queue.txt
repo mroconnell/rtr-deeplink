@@ -295,20 +295,8 @@ https://vimeo.com/1233006487		us:place:2018250
 https://vimeo.com/1233494766		us:place:2633420
 https://vimeo.com/1231005435		us:place:2970000
 https://player.vimeo.com/video/784792836?h=e33e8fbaac&byline=0		us:county:13247
-https://mrcriviereduloup.ca/documents/videos/2025/conseil_de_la_mrc-20251217_181354-enregistrement_de_la_reunion.mp4	https://mrcriviereduloup.ca/seances/	ca:cd:2412
-https://www.nouvellebeauce.com/wp-content/uploads/2020/11/Seance-25novembre2020.mp3	https://www.nouvellebeauce.com/a-propos-de-la-mrc/conseil-de-la-mrc/	ca:cd:2426
-https://www.mrcdecoaticook.qc.ca/votre-mrc/documents/proces-verbaux/16fevrier2022.mp3	https://www.mrcdecoaticook.qc.ca/votre-mrc/conseil.php	ca:cd:2444
-https://www.mrcvg.qc.ca/wp-content/uploads/2025/09/Ajournement-du-Conseil-administratif-du-4-octobre-2021.mp3	https://www.mrcvg.qc.ca/la-mrc/conseil/proces-verbaux/	ca:cd:2483
 https://vimeo.com/674532228		us:place:4121250
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/5067/Bcs/e1175e12-5ab5-4b1a-934a-b29a95aaa903/Board_Meeting_06252025.mp4?disposition=inline	https://www.boonecountyboe.org/documents/board-of-education/board-meeting-video/833982	us:sd:5400090
-https://www.rustonwa.org/documents/regular-city-council-meeting-october-6th-2026/city-council-meeting-20261006-185922-meeting-recording_sqdxy2w9/	https://www.rustonwa.org/documents/regular-city-council-meeting-october-6th-2026/city-council-meeting-20261006-185922-meeting-recording_sqdxy2w9/	us:place:5360510
-https://townofdutton.com/s/1025-audio-Meeting-Minutes_otter_ai.mp3	https://townofdutton.com/new-page	us:place:3022600
-https://townofparish-ny.us/wp-content/uploads/2025/02/Parish-town-board-regular-meeting-audio-Thursday-January-16-2025.mp3	https://townofparish-ny.us/index.php/minutes-2025/	us:cousub:3607556352
 https://vimeo.com/1227369039	https://alexandrianh.com/departments/selectmens-office/4335-2/	us:cousub:3300900580
-https://sdmf.new.swagit.com/videos/356308		us:sd:5509060
-https://hudson.granicus.com/MediaPlayer.php?view_id=3&clip_id=5041		us:sd:3905002
-https://msdpiketownshipin.new.swagit.com/videos/237000		us:sd:1808910
-https://bishop-ca.granicus.com/MediaPlayer.php?view_id=1&clip_id=1831
 https://cityblm.granicus.com/MediaPlayer.php?view_id=1&clip_id=1249
 https://burrillville.granicus.com/MediaPlayer.php?view_id=2&clip_id=1470
 https://carsoncity.granicus.com/MediaPlayer.php?view_id=1&clip_id=2938
@@ -1493,3 +1481,7 @@ https://www.utah.gov/pmn/sitemap/notice/1074923.html	https://www.utah.gov/pmn/si
 https://www.utah.gov/pmn/sitemap/notice/1094847.html	https://www.utah.gov/pmn/sitemap/publicbody/5029.html	us:place:4937924
 https://www.wlake.org/uploaded/Board_of_Education/2020_Recordings/Track_001_01-13-20_Org_.MP3	https://www.wlake.org/board-of-education/meeting-schedule	us:sd:3904506
 https://wyomingmn.portal.civicclerk.com/event/666/media	https://www.wyomingmn.org/agendasminutes	us:place:2772022
+https://sdmf.new.swagit.com/videos/356308		us:sd:5509060
+https://hudson.granicus.com/MediaPlayer.php?view_id=3&clip_id=5041		us:sd:3905002
+https://msdpiketownshipin.new.swagit.com/videos/237000		us:sd:1808910
+https://bishop-ca.granicus.com/MediaPlayer.php?view_id=1&clip_id=1831
