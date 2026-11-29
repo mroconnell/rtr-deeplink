@@ -297,18 +297,6 @@ https://vimeo.com/1231005435		us:place:2970000
 https://player.vimeo.com/video/784792836?h=e33e8fbaac&byline=0		us:county:13247
 https://vimeo.com/674532228		us:place:4121250
 https://vimeo.com/1227369039	https://alexandrianh.com/departments/selectmens-office/4335-2/	us:cousub:3300900580
-https://cityblm.granicus.com/MediaPlayer.php?view_id=1&clip_id=1249
-https://burrillville.granicus.com/MediaPlayer.php?view_id=2&clip_id=1470
-https://carsoncity.granicus.com/MediaPlayer.php?view_id=1&clip_id=2938
-https://commerce.granicus.com/MediaPlayer.php?view_id=2&clip_id=1303
-https://coosbay.granicus.com/MediaPlayer.php?view_id=1&clip_id=951
-https://delcopa.granicus.com/MediaPlayer.php?view_id=2&clip_id=652
-https://doravillega.granicus.com/MediaPlayer.php?view_id=1&clip_id=445
-https://edinburg.granicus.com/MediaPlayer.php?view_id=2&clip_id=842
-https://grandcounty-co.granicus.com/MediaPlayer.php?view_id=1&clip_id=1540
-https://grinnell.granicus.com/MediaPlayer.php?view_id=1&clip_id=614
-https://townofgypsum.granicus.com/MediaPlayer.php?view_id=3&clip_id=1157
-https://hazelcrest.granicus.com/MediaPlayer.php?view_id=1&clip_id=631
 https://hudson.granicus.com/MediaPlayer.php?view_id=2&clip_id=5044
 https://jacksoncountygov.granicus.com/MediaPlayer.php?view_id=1&clip_id=3
 https://townoflandis.granicus.com/MediaPlayer.php?view_id=1&clip_id=64
@@ -1485,3 +1473,15 @@ https://sdmf.new.swagit.com/videos/356308		us:sd:5509060
 https://hudson.granicus.com/MediaPlayer.php?view_id=3&clip_id=5041		us:sd:3905002
 https://msdpiketownshipin.new.swagit.com/videos/237000		us:sd:1808910
 https://bishop-ca.granicus.com/MediaPlayer.php?view_id=1&clip_id=1831
+https://cityblm.granicus.com/MediaPlayer.php?view_id=1&clip_id=1249
+https://burrillville.granicus.com/MediaPlayer.php?view_id=2&clip_id=1470
+https://carsoncity.granicus.com/MediaPlayer.php?view_id=1&clip_id=2938
+https://commerce.granicus.com/MediaPlayer.php?view_id=2&clip_id=1303
+https://coosbay.granicus.com/MediaPlayer.php?view_id=1&clip_id=951
+https://delcopa.granicus.com/MediaPlayer.php?view_id=2&clip_id=652
+https://doravillega.granicus.com/MediaPlayer.php?view_id=1&clip_id=445
+https://edinburg.granicus.com/MediaPlayer.php?view_id=2&clip_id=842
+https://grandcounty-co.granicus.com/MediaPlayer.php?view_id=1&clip_id=1540
+https://grinnell.granicus.com/MediaPlayer.php?view_id=1&clip_id=614
+https://townofgypsum.granicus.com/MediaPlayer.php?view_id=3&clip_id=1157
+https://hazelcrest.granicus.com/MediaPlayer.php?view_id=1&clip_id=631
