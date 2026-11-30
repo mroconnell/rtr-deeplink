@@ -297,18 +297,6 @@ https://vimeo.com/1231005435		us:place:2970000
 https://player.vimeo.com/video/784792836?h=e33e8fbaac&byline=0		us:county:13247
 https://vimeo.com/674532228		us:place:4121250
 https://vimeo.com/1227369039	https://alexandrianh.com/departments/selectmens-office/4335-2/	us:cousub:3300900580
-https://hudson.granicus.com/MediaPlayer.php?view_id=2&clip_id=5044
-https://jacksoncountygov.granicus.com/MediaPlayer.php?view_id=1&clip_id=3
-https://townoflandis.granicus.com/MediaPlayer.php?view_id=1&clip_id=64
-https://ledyardct.granicus.com/MediaPlayer.php?view_id=1&clip_id=2490
-https://saint-leonard-daston.net/wp/wp-content/uploads/2026/09/2026-09-08-Seance-audio.mp3	https://saint-leonard-daston.net/organisation-municipale/#seances-de-conseil	ca:csd:2450042	Saint-Léonard-d'Aston (Québec) — Séance du conseil du 8 septembre 2026 (enregistrement audio)	2026-09-08	Conseil municipal
-https://www.campbellsbay.ca/wp-content/uploads/2022/02/audio-council-feb-1-2022.mp3	https://www.campbellsbay.ca/minutes/	ca:csd:2484030	Campbell's Bay (Québec) — Council meeting of February 1, 2022 (audio recording)	2022-02-01	Municipal council
-https://municipalite.saint-valerien.qc.ca/wp-content/uploads/2026/10/2026-10-05_19-30-Ordinaire.mp4	https://municipalite.saint-valerien.qc.ca/proces-verbaux/	ca:csd:2410060	Saint-Valérien (Québec) — Séance du conseil du 5 octobre 2026 (enregistrement vidéo)	2026-10-05	Conseil municipal
-https://bruceville-eddy.us/wp-content/uploads/2020/08/Order-of-election-2020-August-18-2020.mp4?_=1	https://bruceville-eddy.us/count-down-timer/	us:place:4810828
-https://www.saint-henri.ca/wp-content/uploads/2022/02/Seance-7-fevrier-2022.mp3	https://www.saint-henri.ca/seances/	ca:csd:2419068	Saint-Henri (Québec) — Séance du conseil du 7 février 2022 (enregistrement audio)	2022-02-07	Conseil municipal
-https://www.citywindsor.ca/documents/city-hall/city-council-meetings/Council%202025/11-10-SPECIAL-MEETING-MPP/SpecialMeetingOfCouncilMPPS.mp4	https://opendata.citywindsor.ca/Tools/CouncilAgendas?returnUrl=https://citywindsor.ca/cityhall/City-Council-Meetings/Pages/default.aspx	ca:csd:3537039
-https://lexingtonnc.granicus.com/MediaPlayer.php?view_id=1&clip_id=687
-https://mansfieldtx.granicus.com/MediaPlayer.php?view_id=2&clip_id=2244
 https://cityofmelrose.granicus.com/MediaPlayer.php?view_id=3&clip_id=1
 https://montbelvieu.granicus.com/MediaPlayer.php?view_id=2&clip_id=22
 https://saginaw.granicus.com/MediaPlayer.php?view_id=1&clip_id=275
@@ -1485,3 +1473,9 @@ https://grandcounty-co.granicus.com/MediaPlayer.php?view_id=1&clip_id=1540
 https://grinnell.granicus.com/MediaPlayer.php?view_id=1&clip_id=614
 https://townofgypsum.granicus.com/MediaPlayer.php?view_id=3&clip_id=1157
 https://hazelcrest.granicus.com/MediaPlayer.php?view_id=1&clip_id=631
+https://hudson.granicus.com/MediaPlayer.php?view_id=2&clip_id=5044
+https://jacksoncountygov.granicus.com/MediaPlayer.php?view_id=1&clip_id=3
+https://townoflandis.granicus.com/MediaPlayer.php?view_id=1&clip_id=64
+https://ledyardct.granicus.com/MediaPlayer.php?view_id=1&clip_id=2490
+https://lexingtonnc.granicus.com/MediaPlayer.php?view_id=1&clip_id=687
+https://mansfieldtx.granicus.com/MediaPlayer.php?view_id=2&clip_id=2244
