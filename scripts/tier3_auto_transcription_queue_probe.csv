@@ -13210,3 +13210,21 @@ https://grandcounty-co.granicus.com/MediaPlayer.php?view_id=1&clip_id=1540,grani
 https://grinnell.granicus.com/MediaPlayer.php?view_id=1&clip_id=614,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.02,2026-11-29T20:55:43+00:00,,0
 https://townofgypsum.granicus.com/MediaPlayer.php?view_id=3&clip_id=1157,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.02,2026-11-29T20:55:46+00:00,,0
 https://hazelcrest.granicus.com/MediaPlayer.php?view_id=1&clip_id=631,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.01,2026-11-29T20:55:48+00:00,,0
+https://hudson.granicus.com/MediaPlayer.php?view_id=2&clip_id=5044,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.09,2026-11-30T09:00:29+00:00,,0
+https://jacksoncountygov.granicus.com/MediaPlayer.php?view_id=1&clip_id=3,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.01,2026-11-30T09:00:31+00:00,,0
+https://townoflandis.granicus.com/MediaPlayer.php?view_id=1&clip_id=64,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.01,2026-11-30T09:00:34+00:00,,0
+https://ledyardct.granicus.com/MediaPlayer.php?view_id=1&clip_id=2490,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.01,2026-11-30T09:00:36+00:00,,0
+https://saint-leonard-daston.net/wp/wp-content/uploads/2026/09/2026-09-08-Seance-audio.mp3,direct_file,head+ffprobe,2883.98,2026-09-09,43991019,1,accept,,1.01,2026-11-30T09:00:39+00:00,,0
+https://saint-leonard-daston.net/organisation-municipale/#seances-de-conseil,direct_file,head+ffprobe,2883.98,2026-09-09,43991019,1,accept,,0.91,2026-11-30T09:00:40+00:00,feed_tier3_auto_transcription,0
+https://www.campbellsbay.ca/wp-content/uploads/2022/02/audio-council-feb-1-2022.mp3,direct_file,head+ffprobe,2176.68,2022-02-19,34897243,1,accept,,0.35,2026-11-30T09:00:42+00:00,,0
+https://www.campbellsbay.ca/minutes/,direct_file,head+ffprobe,2176.68,2022-02-19,34897243,1,accept,,0.34,2026-11-30T09:00:42+00:00,feed_tier3_auto_transcription,0
+https://municipalite.saint-valerien.qc.ca/wp-content/uploads/2026/10/2026-10-05_19-30-Ordinaire.mp4,direct_file,head+ffprobe,4274.20,2026-10-07,340272691,1,accept,,0.90,2026-11-30T09:00:45+00:00,,0
+https://municipalite.saint-valerien.qc.ca/proces-verbaux/,direct_file,head+ffprobe,4274.20,2026-10-07,340272691,1,accept,,0.84,2026-11-30T09:00:46+00:00,feed_tier3_auto_transcription,0
+https://bruceville-eddy.us/wp-content/uploads/2020/08/Order-of-election-2020-August-18-2020.mp4?_=1,direct_file,head+ffprobe,608.19,2020-08-18,225712885,1,accept,,1.39,2026-11-30T09:00:49+00:00,,0
+https://bruceville-eddy.us/count-down-timer/,direct_file,head+ffprobe,608.19,2020-08-18,225712885,1,accept,,1.35,2026-11-30T09:00:51+00:00,feed_tier3_auto_transcription,0
+https://www.saint-henri.ca/wp-content/uploads/2022/02/Seance-7-fevrier-2022.mp3,direct_file,head+ffprobe,2773.72,2022-02-08,80330202,1,accept,,0.28,2026-11-30T09:00:53+00:00,,0
+https://www.saint-henri.ca/seances/,direct_file,head+ffprobe,2773.72,2022-02-08,80330202,1,accept,,0.25,2026-11-30T09:00:53+00:00,feed_tier3_auto_transcription,0
+https://www.citywindsor.ca/documents/city-hall/city-council-meetings/Council%202025/11-10-SPECIAL-MEETING-MPP/SpecialMeetingOfCouncilMPPS.mp4,direct_file,head+ffprobe,5579.81,2026-01-15,680911807,1,accept,,1.00,2026-11-30T09:00:56+00:00,,0
+https://opendata.citywindsor.ca/Tools/CouncilAgendas?returnUrl=https://citywindsor.ca/cityhall/City-Council-Meetings/Pages/default.aspx,direct_file,head+ffprobe,5579.81,2026-01-15,680911807,1,accept,,0.81,2026-11-30T09:00:57+00:00,feed_tier3_auto_transcription,0
+https://lexingtonnc.granicus.com/MediaPlayer.php?view_id=1&clip_id=687,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.01,2026-11-30T09:00:59+00:00,,0
+https://mansfieldtx.granicus.com/MediaPlayer.php?view_id=2&clip_id=2244,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.01,2026-11-30T09:01:01+00:00,,0
