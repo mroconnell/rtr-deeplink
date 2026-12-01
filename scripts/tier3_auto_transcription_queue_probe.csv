@@ -13228,3 +13228,15 @@ https://www.citywindsor.ca/documents/city-hall/city-council-meetings/Council%202
 https://opendata.citywindsor.ca/Tools/CouncilAgendas?returnUrl=https://citywindsor.ca/cityhall/City-Council-Meetings/Pages/default.aspx,direct_file,head+ffprobe,5579.81,2026-01-15,680911807,1,accept,,0.81,2026-11-30T09:00:57+00:00,feed_tier3_auto_transcription,0
 https://lexingtonnc.granicus.com/MediaPlayer.php?view_id=1&clip_id=687,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.01,2026-11-30T09:00:59+00:00,,0
 https://mansfieldtx.granicus.com/MediaPlayer.php?view_id=2&clip_id=2244,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.01,2026-11-30T09:01:01+00:00,,0
+https://cityofmelrose.granicus.com/MediaPlayer.php?view_id=3&clip_id=1,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.12,2026-12-01T03:12:31+00:00,,0
+https://montbelvieu.granicus.com/MediaPlayer.php?view_id=2&clip_id=22,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.01,2026-12-01T03:12:34+00:00,,0
+https://saginaw.granicus.com/MediaPlayer.php?view_id=1&clip_id=275,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.02,2026-12-01T03:12:36+00:00,,0
+https://sandyutah.granicus.com/MediaPlayer.php?view_id=1&clip_id=986,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.01,2026-12-01T03:12:40+00:00,,0
+https://myseminole.granicus.com/MediaPlayer.php?view_id=1&clip_id=573,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.01,2026-12-01T03:12:45+00:00,,0
+https://cityofwestpark.granicus.com/MediaPlayer.php?view_id=1&clip_id=209,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.01,2026-12-01T03:12:49+00:00,,0
+https://nbctc.cablecast.tv/CablecastPublicSite/show/4404?channel=1,cablecast,cablecast-api,2946.00,2026-09-16,,1,accept,,0.03,2026-12-01T03:12:51+00:00,,0
+https://nbctc.cablecast.tv/CablecastPublicSite/show/4404?channel=1,cablecast,cablecast-api,2946.00,2026-09-16,,1,accept,,0.01,2026-12-01T03:12:51+00:00,feed_tier3_auto_transcription,0
+https://nbctc.cablecast.tv/CablecastPublicSite/show/4529?channel=1,cablecast,cablecast-api,2613.00,2026-10-05,,1,accept,,0.04,2026-12-01T03:12:53+00:00,,0
+https://nbctc.cablecast.tv/CablecastPublicSite/show/4529?channel=1,cablecast,cablecast-api,2613.00,2026-10-05,,1,accept,,0.01,2026-12-01T03:12:53+00:00,feed_tier3_auto_transcription,0
+https://cloud.castus.tv/vod/pepperell/video/6abd1e234c9a7700021589a9?page=ALL,castus,hls-master+variant,5395.00,,,1,accept,,0.59,2026-12-01T03:12:57+00:00,,0
+https://cloud.castus.tv/vod/pepperell/video/6abd1e234c9a7700021589a9?page=ALL,castus,hls-master+variant,5395.00,,,1,accept,,0.50,2026-12-01T03:12:57+00:00,feed_tier3_auto_transcription,0
