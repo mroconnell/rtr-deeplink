@@ -297,18 +297,6 @@ https://vimeo.com/1231005435		us:place:2970000
 https://player.vimeo.com/video/784792836?h=e33e8fbaac&byline=0		us:county:13247
 https://vimeo.com/674532228		us:place:4121250
 https://vimeo.com/1227369039	https://alexandrianh.com/departments/selectmens-office/4335-2/	us:cousub:3300900580
-https://cityofmelrose.granicus.com/MediaPlayer.php?view_id=3&clip_id=1
-https://montbelvieu.granicus.com/MediaPlayer.php?view_id=2&clip_id=22
-https://saginaw.granicus.com/MediaPlayer.php?view_id=1&clip_id=275
-https://sandyutah.granicus.com/MediaPlayer.php?view_id=1&clip_id=986
-https://municipalites-du-quebec.ca/st-medard/pdf_procesverbaux/2026-10-02%20Seance%20oct.m4a	https://municipalites-du-quebec.ca/st-medard/proces-verbaux.php	ca:csd:2411025
-https://myseminole.granicus.com/MediaPlayer.php?view_id=1&clip_id=573
-https://cityofwestpark.granicus.com/MediaPlayer.php?view_id=1&clip_id=209
-https://nbctc.cablecast.tv/CablecastPublicSite/show/4404?channel=1	https://nbctc.cablecast.tv/CablecastPublicSite/show/4404?channel=1	us:cousub:2500300555	Adams Selectmen's Meeting - 9-16-26 REPLAY
-https://nbctc.cablecast.tv/CablecastPublicSite/show/4529?channel=1	https://nbctc.cablecast.tv/CablecastPublicSite/show/4529?channel=1	us:cousub:2500314010	Clarksburg Selectmen's Meeting - 10-5-26
-https://cloud.castus.tv/vod/pepperell/video/6abd1e234c9a7700021589a9?page=ALL	https://cloud.castus.tv/vod/pepperell/video/6abd1e234c9a7700021589a9?page=ALL	us:cousub:2501752805	Select Board
-https://marthasvineyard.cablecast.tv/internetchannel/show/17218	https://marthasvineyard.cablecast.tv/internetchannel/show/17218	us:cousub:2500721150	Edgartown SB 9.14.26
-https://marthasvineyard.cablecast.tv/internetchannel/show/17203	https://marthasvineyard.cablecast.tv/internetchannel/show/17203	us:cousub:2500778235	West Tisbury SB 9.9.26
 https://northbridgetv.org/CablecastPublicSite/show/5278?channel=1	https://northbridgetv.org/CablecastPublicSite/show/5278?channel=1	us:cousub:2502746925	Board of Selectmen Meeting - 09/28/2026
 https://vod.easthamptonmedia.org/CablecastPublicSite/show/23916?channel=1	https://vod.easthamptonmedia.org/CablecastPublicSite/show/23916?channel=1	us:cousub:2501562745	Southampton Select Board 9/22/26
 http://sctvmc.float-zone.com/CablecastPublicSite/show/12301	http://sctvmc.float-zone.com/CablecastPublicSite/show/12301	us:cousub:2500959245	Board of Selectmen 9-28-2026
@@ -1479,3 +1467,9 @@ https://townoflandis.granicus.com/MediaPlayer.php?view_id=1&clip_id=64
 https://ledyardct.granicus.com/MediaPlayer.php?view_id=1&clip_id=2490
 https://lexingtonnc.granicus.com/MediaPlayer.php?view_id=1&clip_id=687
 https://mansfieldtx.granicus.com/MediaPlayer.php?view_id=2&clip_id=2244
+https://cityofmelrose.granicus.com/MediaPlayer.php?view_id=3&clip_id=1
+https://montbelvieu.granicus.com/MediaPlayer.php?view_id=2&clip_id=22
+https://saginaw.granicus.com/MediaPlayer.php?view_id=1&clip_id=275
+https://sandyutah.granicus.com/MediaPlayer.php?view_id=1&clip_id=986
+https://myseminole.granicus.com/MediaPlayer.php?view_id=1&clip_id=573
+https://cityofwestpark.granicus.com/MediaPlayer.php?view_id=1&clip_id=209
