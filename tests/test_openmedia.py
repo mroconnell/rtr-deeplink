@@ -339,3 +339,36 @@ async def test_resolve_plain_sessions_url_unaffected_by_the_normalization(monkey
 
     assert result.video_url == f"https://www.youtube.com/embed/{LITTLETON_VIDEO_ID}"
     assert result.source_url == LITTLETON_PLAIN_URL
+
+
+async def test_resolve_rebuilt_platform_reads_json_api(monkeypatch):
+    # open.media rebuilt its platform (found 2026-12-03 when the adapter
+    # canary failed): every page is the same single-page-app shell with no
+    # og:video, and session ids were renumbered. Fixtures are the real
+    # Eugene responses fetched live 2026-12-03 from a GitHub runner: the
+    # page shell, `/api/sessions/2285/` (City Council, 2026-11-23) and
+    # `/api/settings/`.
+    monkeypatch.setattr(YouTubeAssetFinder, "_extract_info", _fake_extract_info)
+    url = "https://eugene.open.media/sessions/2285"
+    routes = {
+        url: FakeResponse(
+            status=200, text=load_fixture("openmedia", "eugene_spa_shell.html"), url=url
+        ),
+        "https://eugene.open.media/api/sessions/2285/": FakeResponse(
+            status=200, text=load_fixture("openmedia", "eugene_api_session_2285.json")
+        ),
+        "https://eugene.open.media/api/settings/": FakeResponse(
+            status=200, text=load_fixture("openmedia", "eugene_api_settings.json")
+        ),
+    }
+    with mock_session(routes):
+        result = await OpenMediaAssetFinder().resolve(url)
+
+    assert result.video_url == "https://www.youtube.com/embed/JWLQPsWD6Pk"
+    assert result.title == "City Council Meeting: November 23, 2026"
+    assert result.jurisdiction == "Eugene, OR"
+    assert result.external_id == "open_media:eugene.open.media:2285"
+    assert result.agenda_link == (
+        "https://dcwecje7bjjjc.cloudfront.net/media/2/documents/"
+        "CC_Agenda_Packet_261123_MTGURA_-POST.pdf"
+    )
