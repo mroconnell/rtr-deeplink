@@ -209,10 +209,10 @@ CANARY_URLS: dict[str, list[str]] = {
     # live-verified 2026-08-21 if this one ever goes stale). open.media
     # embeds YouTube, so a failure here can also mean yt-dlp needs an
     # update rather than an open.media change -- check that first.
-    "open_media": [
-        "https://eugene.open.media/sessions/344982/"
-        "city-council-work-session-july-15-2026"
-    ],
+    # Eugene's City Council, 2026-11-23. open.media rebuilt its platform
+    # (2026-12-03 note in openmedia.py's `_resolve_via_api()`) and
+    # renumbered sessions, so the old 344982 URL now 404s.
+    "open_media": ["https://eugene.open.media/sessions/2285"],
     "primegov": ["https://okc.primegov.com/Portal/Meeting?meetingTemplateId=68482"],
     # Town of Fairfax, CA -- the tenant this adapter was built and tested
     # against (see proudcity.py's own module docstring, BACKLOG_DONE.md's

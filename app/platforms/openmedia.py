@@ -1,3 +1,4 @@
+import json
 import logging
 import re
 from typing import Optional, Tuple
@@ -101,6 +102,14 @@ class OpenMediaAssetFinder(AssetFinder):
         # other OMP Network tenant already resolves through correctly.
         fetch_url = self._strip_embed_segment(url)
         html = await self._fetch(fetch_url)
+
+        # Newer OMP platform (see `_resolve_via_api()`): the page is an
+        # empty single-page-app shell, so read the tenant's JSON API.
+        if html is None or not YouTubeAssetFinder.extract_video_id(html):
+            api_result = await self._resolve_via_api(url)
+            if api_result is not None:
+                return api_result
+
         if html is None:
             return ResolvedMeeting(
                 platform=self.platform_name,
@@ -146,6 +155,96 @@ class OpenMediaAssetFinder(AssetFinder):
             resolved.agenda_link = agenda_link
 
         return resolved
+
+    async def _resolve_via_api(self, url: str) -> Optional[ResolvedMeeting]:
+        """The newer OMP platform. Confirmed live 2026-12-03 on Eugene and
+        Goodyear: every page is the same 501-byte single-page-app shell
+        (`<main id="root">`, no og:video, no `<title>` text beyond "Open
+        Media"), and session ids were renumbered (Eugene's old 344982 is
+        gone; current ids are around 2,280). The app reads a JSON API on
+        the same host:
+          * `/api/sessions/{id}/` -> `title`, `video_url` (a YouTube watch
+            URL), `documents` (`type` "agenda" has the agenda PDF);
+          * `/api/settings/` -> `site_title` ("Eugene, OR").
+        Returns None when the URL has no session id or the API does not
+        answer, so the caller falls back to the old page-scraping path."""
+        match = _SESSION_ID_RE.search(urlparse(url).path)
+        if not match:
+            return None
+        session_id = match.group(1)
+        parsed = urlparse(url)
+        origin = f"{parsed.scheme or 'https'}://{parsed.netloc}"
+
+        session = await self._fetch_json(f"{origin}/api/sessions/{session_id}/")
+        if not isinstance(session, dict) or "title" not in session:
+            return None
+        settings = await self._fetch_json(f"{origin}/api/settings/")
+
+        video_id = None
+        if isinstance(session.get("video_url"), str):
+            video_id = YouTubeAssetFinder.extract_video_id(session["video_url"])
+        if video_id:
+            resolved = await YouTubeAssetFinder.resolve_video_id(
+                video_id, source_url=url
+            )
+        else:
+            resolved = ResolvedMeeting(
+                platform=self.platform_name,
+                source_url=url,
+                video_warnings=["No video found for this open.media session."],
+            )
+
+        title = (session.get("title") or "").strip()
+        if title:
+            resolved.title = title
+
+        jurisdiction = None
+        site_title = (
+            (settings or {}).get("site_title") if isinstance(settings, dict) else None
+        )
+        if isinstance(site_title, str) and site_title.strip():
+            if not _VENDOR_DEFAULT_TITLE_RE.search(site_title):
+                jurisdiction = site_title.strip()
+        if not jurisdiction:
+            jurisdiction = jurisdiction_enrich.validated_subdomain_extract(url)
+        if jurisdiction:
+            jurisdiction = jurisdiction_enrich.enrich_jurisdiction_text(
+                jurisdiction, netloc=parsed.netloc, page_text=""
+            )
+        resolved.jurisdiction = jurisdiction
+
+        resolved.external_id = f"open_media:{parsed.netloc.lower()}:{session_id}"
+
+        for document in session.get("documents") or []:
+            if (
+                isinstance(document, dict)
+                and document.get("type") == "agenda"
+                and isinstance(document.get("file"), str)
+                and document["file"].startswith("http")
+            ):
+                resolved.agenda_link = document["file"]
+                break
+
+        return resolved
+
+    @staticmethod
+    async def _fetch_json(url: str):
+        try:
+            async with aiohttp.ClientSession(
+                headers={"User-Agent": _UA, "Accept": "application/json"}
+            ) as session:
+                async with guarded_get(
+                    session, url, timeout=aiohttp.ClientTimeout(total=20)
+                ) as response:
+                    if response.status != 200:
+                        logger.warning(
+                            "OpenMedia API got HTTP %s for %s", response.status, url
+                        )
+                        return None
+                    return json.loads(await read_capped_text(response))
+        except Exception:
+            logger.warning("OpenMedia API fetch failed for %s", url, exc_info=True)
+            return None
 
     @staticmethod
     def _strip_embed_segment(url: str) -> str:
