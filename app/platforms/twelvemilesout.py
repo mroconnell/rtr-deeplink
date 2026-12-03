@@ -1,5 +1,6 @@
 import base64
 import binascii
+import json
 import logging
 import re
 from datetime import datetime
@@ -126,6 +127,24 @@ _VIDEO_DATA_CAPTIONS_RE = re.compile(
     r'<video\b[^>]*\bdata-captions="([^"]*)"', re.IGNORECASE
 )
 
+# A third, newer per-meeting page template, first seen live on Coronado
+# on 2026-12-03 (the adapter canary's Coronado URL stopped resolving).
+# Escondido still serves the older template that day. The new page has
+# no `<h2>`, no MP4 `download` link, no `#agenda-list` and no `_su`
+# field. Instead it has:
+#   * `<script id="player-data" type="application/json">` with `full`
+#     (an HLS `master.m3u8` for the whole meeting), `totalSeconds`, one
+#     `items` entry per chapter (`startSeconds`, `durationSeconds`) and
+#     `fullCaptions` (empty on every page checked so far);
+#   * `<h1 class="page-title">` and `<time datetime="YYYY-MM-DD">`;
+#   * `<ol data-chapters>` of `<a class="chapter" data-chapter-index=N>`
+#     links, each with the chapter title and an optional
+#     `.chapter__label` ("Item 3.a"). Index N matches `items[N]`.
+_PLAYER_DATA_RE = re.compile(
+    r'<script[^>]*\bid="player-data"[^>]*>(.*?)</script>',
+    re.IGNORECASE | re.DOTALL,
+)
+
 # Bounded retry across a listing's real candidates -- same reasoning
 # townhallstreams.py's own `_LISTING_MAX_TRIED` already documents: the
 # single newest listed meeting isn't always the one with a real video
@@ -206,6 +225,10 @@ class TwelveMilesOutAssetFinder(AssetFinder):
         tenant: str,
         html: str,
     ) -> ResolvedMeeting:
+        player_data = self._extract_player_data(html)
+        if player_data is not None:
+            return self._resolve_player_data_page(url, tenant, html, player_data)
+
         title, date = self._extract_title_date(html)
         video_url = self._extract_video_url(html)
         video_warnings: List[str] = []
@@ -290,6 +313,102 @@ class TwelveMilesOutAssetFinder(AssetFinder):
             segments=segments,
             transcript_language=transcript_language,
             alternate_transcripts=alternate_transcripts,
+            agenda_items=agenda_items,
+            video_warnings=video_warnings,
+            transcript_warnings=transcript_warnings,
+        )
+
+    @staticmethod
+    def _extract_player_data(html: str) -> Optional[dict]:
+        match = _PLAYER_DATA_RE.search(html)
+        if not match:
+            return None
+        try:
+            data = json.loads(match.group(1))
+        except (json.JSONDecodeError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def _resolve_player_data_page(
+        self, url: str, tenant: str, html: str, data: dict
+    ) -> ResolvedMeeting:
+        """The newer page template -- see `_PLAYER_DATA_RE`'s note."""
+        soup = BeautifulSoup(html, "html.parser")
+
+        title_tag = soup.find("h1", class_="page-title")
+        title = title_tag.get_text(" ", strip=True) if title_tag else None
+        date = None
+        time_tag = soup.select_one(".meeting-meta time[datetime]") or soup.find(
+            "time", attrs={"datetime": re.compile(r"^\d{4}-\d{2}-\d{2}")}
+        )
+        if time_tag:
+            date = (time_tag.get("datetime") or "")[:10] or None
+
+        video_url = data.get("full") if isinstance(data.get("full"), str) else None
+        video_warnings: List[str] = []
+        if not video_url:
+            video_warnings.append(
+                "Could not find a playable video on this meeting page."
+            )
+        total = data.get("totalSeconds")
+        video_duration_seconds = (
+            float(total) if isinstance(total, (int, float)) and total > 0 else None
+        )
+
+        items = data.get("items") if isinstance(data.get("items"), list) else []
+        agenda_items: List[TranscriptSegment] = []
+        for link in soup.select("[data-chapters] a.chapter[data-chapter-index]"):
+            try:
+                index = int(link["data-chapter-index"])
+            except (KeyError, ValueError):
+                continue
+            if not 0 <= index < len(items) or not isinstance(items[index], dict):
+                continue
+            start = items[index].get("startSeconds")
+            duration = items[index].get("durationSeconds") or 0
+            if not isinstance(start, (int, float)):
+                continue
+            label_tag = link.find(class_="chapter__label")
+            label = label_tag.get_text(" ", strip=True) if label_tag else ""
+            if label_tag:
+                label_tag.extract()
+            text_tag = link.find("span")
+            text = text_tag.get_text(" ", strip=True) if text_tag else ""
+            if not text:
+                continue
+            if label:
+                text = f"{text} — {label}"
+            agenda_items.append(
+                TranscriptSegment(
+                    start=float(start),
+                    end=float(start) + max(float(duration), 0.0),
+                    text=text,
+                )
+            )
+
+        # No page with a non-empty `fullCaptions` has been seen yet, so
+        # its shape is unknown and it is not parsed (CLAUDE.md: never
+        # claim a caption path works without a positive example).
+        if data.get("fullCaptions"):
+            logger.warning(
+                "12milesout page %s lists captions in a shape not handled yet", url
+            )
+            transcript_warnings = [
+                "A caption track is listed for this meeting but "
+                "couldn't be fetched or parsed."
+            ]
+        else:
+            transcript_warnings = ["No captions found for this video."]
+
+        return ResolvedMeeting(
+            platform=self.platform_name,
+            source_url=url,
+            title=title,
+            date=date,
+            jurisdiction=TENANT_JURISDICTIONS.get(tenant),
+            video_url=video_url,
+            video_format="m3u8" if video_url else None,
+            video_duration_seconds=video_duration_seconds,
             agenda_items=agenda_items,
             video_warnings=video_warnings,
             transcript_warnings=transcript_warnings,

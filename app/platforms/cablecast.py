@@ -1318,6 +1318,20 @@ class CablecastAssetFinder(AssetFinder):
                 ) as response:
                     if response.status >= 400:
                         return None
+                    if response.status == 202 or response.headers.get(
+                        "x-amzn-waf-action"
+                    ):
+                        # The AWS WAF challenge (see the `_SHOW_ID_SHORT_RE`
+                        # module note): 202 with an empty body. It used to
+                        # come back here as html == "", which is not None,
+                        # so `resolve()` skipped its CablecastPublicSite API
+                        # fallback. Confirmed 2026-12-03 on Charlotte's
+                        # `/internetchannel/show/2451` (202, 0 bytes) while
+                        # `/cablecastapi/v1/shows/2451` answered with the
+                        # show and its vod. Charlotte's root page now
+                        # redirects to a sign-in page, so the root fallback
+                        # finds nothing there either.
+                        return None
                     html = await response.text()
                     return (str(response.url) or url, html)
         except (aiohttp.ClientError, TimeoutError):
