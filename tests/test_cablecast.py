@@ -2153,3 +2153,40 @@ async def test_resolve_real_harwich_show_reads_publicsite_captions_file():
         "Uh, participation is possible.\nParticipation in the meeting is"
     )
     assert result.transcript_warnings == []
+
+
+async def test_resolve_internetchannel_show_waf_202_falls_back_to_json_api():
+    # Charlotte, NC (2026-12-03): "/internetchannel/show/2451?site=1" now
+    # answers with the AWS WAF challenge (202, empty body) and the root
+    # page redirects to a sign-in page, while the CablecastPublicSite API
+    # still serves the show and its vod. The 202 used to count as a
+    # successful (empty) page fetch, so the API fallback never ran and
+    # the adapter canary failed. Synthetic routing: reuses the real
+    # Brooklyn Center show/vod JSON on its own real host, with the
+    # old-style URL getting the 202 Charlotte measured.
+    show_json = load_fixture(
+        "cablecast", "ccx_brooklyncenter_publicsite_show_41024.json"
+    )
+    vod_json = load_fixture("cablecast", "ccx_brooklyncenter_publicsite_vod_13099.json")
+    url = "http://reflect-ccx.cablecast.tv/internetchannel/show/41024?site=1"
+    root_url = "http://reflect-ccx.cablecast.tv/"
+
+    routes = {
+        url: FakeResponse(status=202, text=""),
+        root_url: FakeResponse(status=302, text=""),
+        "https://reflect-ccx.cablecast.tv/cablecastapi/v1/shows/41024": FakeResponse(
+            status=200, text=show_json
+        ),
+        "https://reflect-ccx.cablecast.tv/cablecastapi/v1/vods/13099": FakeResponse(
+            status=200, text=vod_json
+        ),
+    }
+
+    with mock_session(routes):
+        result = await CablecastAssetFinder().resolve(url)
+
+    assert result.title == "Brooklyn Center City Council 9/28/2026"
+    assert result.video_url == (
+        "https://reflect-ccx.cablecast.tv/store-17/"
+        "41024-Brooklyn-Center-City-v3/vod.mp4"
+    )

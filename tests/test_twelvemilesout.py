@@ -191,3 +191,37 @@ async def test_resolve_listing_root_delegates_to_walker_and_picks_newest_with_vi
     assert result.jurisdiction == "Colton, CA"
     assert result.video_url is not None
     assert result.source_url == COLTON_MEETING_URL
+
+
+async def test_resolve_real_coronado_meeting_new_player_data_template():
+    # Real Coronado, CA City Council meeting (2026-11-17), fetched live
+    # 2026-12-03 from a GitHub runner. Coronado moved to a newer page
+    # template (see `_PLAYER_DATA_RE`'s note): HLS video and chapter
+    # times come from `<script id="player-data">`, chapter titles from
+    # `<ol data-chapters>`. The page itself says "14 agenda items".
+    # `fullCaptions` is empty on this page, so there are no captions.
+    url = "https://coronado.12milesout.com/meeting/council/11-17-2026"
+    html = load_fixture(
+        "twelvemilesout", "coronado_meeting_2026-11-17_new_template.html"
+    )
+
+    with mock_session({url: FakeResponse(status=200, text=html, url=url)}):
+        result = await TwelveMilesOutAssetFinder().resolve(url)
+
+    assert result.title == "City Council Meeting"
+    assert result.date == "2026-11-17"
+    assert result.jurisdiction == "Coronado, CA"
+    assert result.video_url == (
+        "https://vod-cache.12milesout.com/hls/clipFrom/0/clipTo/11917000/"
+        "coronado-ccm-20261117/videos/full/mp4/coronado-ccm-20261117_720.mp4/"
+        "master.m3u8"
+    )
+    assert result.video_format == "m3u8"
+    assert result.video_duration_seconds == 11917.0
+    assert result.video_warnings == []
+    assert result.segments == []
+    assert result.transcript_warnings == ["No captions found for this video."]
+    assert len(result.agenda_items) == 14
+    assert result.agenda_items[2].start == 133
+    assert result.agenda_items[2].end == 596
+    assert result.agenda_items[2].text == "Turkey Coloring Contest — Item 3.a"

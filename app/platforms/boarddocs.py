@@ -104,9 +104,16 @@ _TITLE_TAG_SUFFIX_RE = re.compile(r"\s*BoardDocs®?\s*\S*\s*$", re.IGNORECASE)
 
 _MAX_MEETINGS_WALKED = 40
 
+# A current desktop Chrome. Since about 2026-11-25 go.boarddocs.com
+# answers the old Chrome/91 string with a 200, `text/plain`, 1-byte body
+# instead of the tenant page (measured from a GitHub runner on
+# 2026-12-03: Tallahassee's Public page was 1 byte with Chrome/91 and
+# 36,976 bytes with Chrome/130). The 1-byte body has no
+# `bd.videoservice`, so every resolve read it as "no video service" and
+# the adapter canary failed. Keep this string reasonably current.
 _USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
+    "(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
 )
 
 
