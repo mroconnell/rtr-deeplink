@@ -13286,3 +13286,24 @@ https://belfastme.new.swagit.com/videos/354351,swagit,hls-master+variant,,,,0,re
 https://sanjoaquincountyca.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2654,iqm2,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.01,2026-12-04T08:10:41+00:00,,0
 https://www.highfivemedia.org/episodes/evmd-meeting-9172026,unknown,hls-master+variant,5547.11,,,1,accept,,0.37,2026-12-04T08:10:44+00:00,,0
 https://www.highfivemedia.org/episodes/evmd-meeting-9172026,telvue,telvue-page-json,,,,0,reject-dead,no Player.setupData playlist found on the TelVue page,0.04,2026-12-04T08:10:44+00:00,feed_tier3_auto_transcription,0
+https://www.highfivemedia.org/episodes/ctb-meeting-992026,unknown,hls-master+variant,5632.87,,,1,accept,,0.38,2026-12-04T21:12:51+00:00,,0
+https://www.highfivemedia.org/episodes/ctb-meeting-992026,telvue,telvue-page-json,,,,0,reject-dead,no Player.setupData playlist found on the TelVue page,0.04,2026-12-04T21:12:51+00:00,feed_tier3_auto_transcription,0
+https://cloud.castus.tv/vod/amp/video/687b08028e6eac000249459e?page=PLAYLIST,castus,hls-master+variant,5046.00,,,1,accept,,0.49,2026-12-04T21:12:53+00:00,,0
+https://cloud.castus.tv/vod/amp/video/687b08028e6eac000249459e?page=PLAYLIST,castus,hls-master+variant,5046.00,,,1,accept,,0.45,2026-12-04T21:12:54+00:00,feed_tier3_auto_transcription,0
+https://cloud.castus.tv/vod/amp/video/6a31d5ef8aa48f0002258943?page=PLAYLIST,castus,hls-master+variant,2673.00,,,1,accept,,0.62,2026-12-04T21:12:56+00:00,,0
+https://cloud.castus.tv/vod/amp/video/6a31d5ef8aa48f0002258943?page=PLAYLIST,castus,hls-master+variant,2673.00,,,1,accept,,0.52,2026-12-04T21:12:57+00:00,feed_tier3_auto_transcription,0
+https://cloud.castus.tv/vod/amp/video/6a3c079c2a82100002b880b3?page=PLAYLIST,castus,hls-master+variant,3086.00,,,1,accept,,0.63,2026-12-04T21:12:59+00:00,,0
+https://cloud.castus.tv/vod/amp/video/6a3c079c2a82100002b880b3?page=PLAYLIST,castus,hls-master+variant,3086.00,,,1,accept,,0.52,2026-12-04T21:13:00+00:00,feed_tier3_auto_transcription,0
+https://media.accesstuolumne.org/CablecastPublicSite/show/7011?channel=1,cablecast,cablecast-api,3484.00,2026-07-07,,1,accept,,0.30,2026-12-04T21:13:03+00:00,,0
+https://media.accesstuolumne.org/CablecastPublicSite/show/7011?channel=1,cablecast,cablecast-api,3484.00,2026-07-07,,1,accept,,0.16,2026-12-04T21:13:03+00:00,feed_tier3_auto_transcription,0
+https://townofsuperior.granicus.com/player/clip/2579?view_id=4,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.03,2026-12-04T21:13:06+00:00,,0
+https://wichitafallstx.new.swagit.com/videos/398829,swagit,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.01,2026-12-04T21:13:08+00:00,,0
+https://aurora-il.granicus.com/MediaPlayer.php?view_id=1&clip_id=2229,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.01,2026-12-04T21:13:12+00:00,,0
+https://s3.amazonaws.com/lcatv-lqm/CSEL09222617.mp4,direct_file,head+ffprobe,5931.48,2026-09-28,580106937,1,accept,,2.58,2026-12-04T21:13:16+00:00,,0
+https://lcatv.org/colchester-selectboard-2026-09-22,direct_file,head+ffprobe,5931.48,2026-09-28,580106937,1,accept,,2.19,2026-12-04T21:13:18+00:00,feed_tier3_auto_transcription,0
+https://lakefront.leesburgflorida.gov/internetchannel/show/9880,cablecast,cablecast-api,3717.00,2026-08-23,,1,accept,,0.37,2026-12-04T21:13:21+00:00,,0
+https://lakefront.leesburgflorida.gov/internetchannel/show/9880,cablecast,cablecast-api,3717.00,2026-08-23,,1,accept,,0.40,2026-12-04T21:13:21+00:00,feed_tier3_auto_transcription,0
+http://173.209.96.235/CablecastPublicSite/show/2486?channel=1,cablecast,unknown-accepted,,,,0,accept,"length unknown, accepted (Cablecast): Cablecast API fetch failed: ",15.80,2026-12-04T21:14:10+00:00,,0
+http://173.209.96.235/CablecastPublicSite/show/2486?channel=1,cablecast,unknown-accepted,,,,0,accept,"length unknown, accepted (Cablecast): Cablecast API fetch failed: ",16.00,2026-12-04T21:14:26+00:00,feed_tier3_auto_transcription,0
+https://reflect-miami-valley-cc.cablecast.tv/internetchannel/show/19108,cablecast,cablecast-api,2868.00,2026-01-20,,1,accept,,0.02,2026-12-04T21:14:29+00:00,,0
+https://reflect-miami-valley-cc.cablecast.tv/internetchannel/show/19108,cablecast,cablecast-api,2868.00,2026-01-20,,1,accept,,0.02,2026-12-04T21:14:29+00:00,feed_tier3_auto_transcription,0
