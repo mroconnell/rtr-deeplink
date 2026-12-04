@@ -297,18 +297,6 @@ https://vimeo.com/1231005435		us:place:2970000
 https://player.vimeo.com/video/784792836?h=e33e8fbaac&byline=0		us:county:13247
 https://vimeo.com/674532228		us:place:4121250
 https://vimeo.com/1227369039	https://alexandrianh.com/departments/selectmens-office/4335-2/	us:cousub:3300900580
-http://50.252.213.205/CablecastPublicSite/show/5746?channel=1	http://50.252.213.205/CablecastPublicSite/show/5746?channel=1	us:cousub:2500945175	Select Board 9-22-26
-https://townofheath.org/files/SB_2026-10-07_Audio.mp3	https://townofheath.org/f/0/1070/Select-Board-Meeting-Audio-2026	us:cousub:2501129650	Select Board Meeting Audio 2026-10-07
-https://fishkilltownny.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1932		us:cousub:3602725978
-https://barstowcityca.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3171		us:place:0604030
-https://cumberland.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1782		us:county:34011
-https://sjrwmd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1252		rtr:us:fl:st-johns-river-water-management-district
-https://teanecktownnj.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2301		us:cousub:3400372360
-https://liveoaktx.granicus.com/MediaPlayer.php?view_id=1&clip_id=599	https://liveoaktx.granicus.com/ViewPublisher.php?view_id=1	us:place:4843096
-https://lancastertx.new.swagit.com/videos/399578		us:place:4841212
-https://belfastme.new.swagit.com/videos/354351		us:place:2303950
-https://sanjoaquincountyca.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2654		us:county:06077
-https://www.highfivemedia.org/episodes/evmd-meeting-9172026	https://www.highfivemedia.org/episodes/evmd-meeting-9172026	rtr:us:co:eaglevail-metropolitan-district	EVMD Meeting 9/17/2026
 https://www.highfivemedia.org/episodes/ctb-meeting-992026	https://www.highfivemedia.org/episodes/ctb-meeting-992026	rtr:us:co:eagle-valley-transportation-authority	CTB Meeting 9/9/2026
 https://cloud.castus.tv/vod/amp/video/687b08028e6eac000249459e?page=PLAYLIST	https://cloud.castus.tv/vod/amp/video/687b08028e6eac000249459e?page=PLAYLIST	us:place:0645778	Marina City Council Special Meeting
 https://cloud.castus.tv/vod/amp/video/6a31d5ef8aa48f0002258943?page=PLAYLIST	https://cloud.castus.tv/vod/amp/video/6a31d5ef8aa48f0002258943?page=PLAYLIST	us:place:0618688	DRO Special City Council Meeting
@@ -1449,3 +1437,12 @@ https://saginaw.granicus.com/MediaPlayer.php?view_id=1&clip_id=275
 https://sandyutah.granicus.com/MediaPlayer.php?view_id=1&clip_id=986
 https://myseminole.granicus.com/MediaPlayer.php?view_id=1&clip_id=573
 https://cityofwestpark.granicus.com/MediaPlayer.php?view_id=1&clip_id=209
+https://fishkilltownny.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1932		us:cousub:3602725978
+https://barstowcityca.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3171		us:place:0604030
+https://cumberland.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1782		us:county:34011
+https://sjrwmd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1252		rtr:us:fl:st-johns-river-water-management-district
+https://teanecktownnj.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2301		us:cousub:3400372360
+https://liveoaktx.granicus.com/MediaPlayer.php?view_id=1&clip_id=599	https://liveoaktx.granicus.com/ViewPublisher.php?view_id=1	us:place:4843096
+https://lancastertx.new.swagit.com/videos/399578		us:place:4841212
+https://belfastme.new.swagit.com/videos/354351		us:place:2303950
+https://sanjoaquincountyca.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2654		us:county:06077
