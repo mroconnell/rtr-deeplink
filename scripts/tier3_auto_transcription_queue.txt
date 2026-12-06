@@ -297,18 +297,6 @@ https://vimeo.com/1231005435		us:place:2970000
 https://player.vimeo.com/video/784792836?h=e33e8fbaac&byline=0		us:county:13247
 https://vimeo.com/674532228		us:place:4121250
 https://vimeo.com/1227369039	https://alexandrianh.com/departments/selectmens-office/4335-2/	us:cousub:3300900580
-https://s3.amazonaws.com/lcatv-lqm/CIUU09082616.mp4	https://lcatv.org/champlain-islands-unified-union-2026-09-08	us:sd:5000435	Champlain Islands Unified Union 2026-09-08 (2026-09-08)
-https://reflect-miami-valley-cc.cablecast.tv/internetchannel/show/19925	https://reflect-miami-valley-cc.cablecast.tv/internetchannel/show/19925	us:place:3913190	7/27/26 Centerville City Council Meeting (2026-07-27)
-https://reflect-miami-valley-cc.cablecast.tv/internetchannel/show/19756	https://reflect-miami-valley-cc.cablecast.tv/internetchannel/show/19756	us:place:3974076	6/18/26 Springboro City Council Meeting (2026-06-18)
-https://reflect-vod-athol.cablecast.tv/CablecastPublicSite/show/11585?channel=1	https://reflect-vod-athol.cablecast.tv/CablecastPublicSite/show/11585?channel=1	us:sd:2502160	ASC078 Athol Royalston Regional School Committee Meeting September 16, 2026 (2026-09-16)
-https://cablecast.mayfieldheightsohio.gov/internetchannel/show/66	https://cablecast.mayfieldheightsohio.gov/internetchannel/show/66	us:place:3948482	City Council Meeting 5/28/2025 (2025-05-28)
-https://cablecast.santafetx.gov/store-3/345-City-Council-Regular-Meeting-09-17-26-v2/vod.mp4	https://cablecast.santafetx.gov/internetchannel/show/345	us:place:4865726	City Council Regular Meeting 09-17-26 (2026-09-17)
-https://download.avcaptureall.cloud/customer-421e2fdb-496d-4481-9216-151a190d0dd2/meetings/ccce6a24-6d57-4cf5-bd35-e34e0c128a13/Tax%20Appeal%20Hearing%20-%202025-138%20NAD%20LLC_2026-10-07_03-00-46%20PM.mp4	https://media.avcaptureall.cloud/meeting/ccce6a24-6d57-4cf5-bd35-e34e0c128a13	us:county:30031	Tax Appeal Hearing - 2025-138 NAD LLC (2026-10-07)
-https://byronmn.granicus.com/MediaPlayer.php?view_id=1&clip_id=369	https://byronmn.granicus.com/MediaPlayer.php?view_id=1&clip_id=369	us:place:2709154
-https://lemont.granicus.com/MediaPlayer.php?view_id=1&clip_id=1141	https://lemont.granicus.com/MediaPlayer.php?view_id=1&clip_id=1141	us:place:1742795
-https://mathewsva.granicus.com/MediaPlayer.php?view_id=1&clip_id=797	https://mathewsva.granicus.com/MediaPlayer.php?view_id=1&clip_id=797	us:county:51115
-https://s3.us-west-2.amazonaws.com/bolton-ma.castus-vod/vod/video/6b363e41-61b8-43b1-96f7-66a2680c0d12/video.original.mp4	https://bolton-ma.vod.castus.tv/vod/?page=ALL&video=6b363e41-61b8-43b1-96f7-66a2680c0d12	us:cousub:2502706365	Select Board - October 8, 2026	2026-10-08	Select Board
-https://archive.org/download/OrleansMA-Ch18Planning-07-14-2026/Planning-07-14-2026.mp4	https://archive.org/details/OrleansMA-Ch18Planning-07-14-2026	us:cousub:2500151440	Planning Board - July 14, 2026	2026-07-14	Planning Board
 https://portal.sbsportals.com/pdfviewer2/web/serve_file.php?file=ZDovc2JzZG9jcy8wMDAwMDc1Ny8xODgubXA0&token=NzU3fjE4OH5tcDR-ODN-MA	https://portal.sbsportals.com/modules/file_viewer2.php?token=NzU3fjE4OH5tcDR-ODN-MA	us:county:18181	White County Drainage Board Meeting - October 5, 2026	2026-10-05	Drainage Board
 https://cdn.jwplayer.com/videos/J8r6GHY1-JyZ6Bdsm.mp4	https://cdn.jwplayer.com/previews/J8r6GHY1	us:county:18071	Jackson County Commissioners 9/1/26 9AM	2026-09-01	Commissioners
 https://s3.us-west-2.amazonaws.com/bolton-ma.castus-vod/vod/video/74c9eeea-6562-4093-915d-c029ae6b9c26/video.original.mp4	https://bolton-ma.vod.castus.tv/vod/?page=ALL&video=74c9eeea-6562-4093-915d-c029ae6b9c26	us:cousub:2502706365	Advisory Committee - June 9, 2026	2026-06-09	Advisory Committee
