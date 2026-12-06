@@ -297,18 +297,6 @@ https://vimeo.com/1231005435		us:place:2970000
 https://player.vimeo.com/video/784792836?h=e33e8fbaac&byline=0		us:county:13247
 https://vimeo.com/674532228		us:place:4121250
 https://vimeo.com/1227369039	https://alexandrianh.com/departments/selectmens-office/4335-2/	us:cousub:3300900580
-https://download.avcaptureall.cloud/customer-f5d2631a-79e0-45cd-ba51-15212ab64b71/meetings/498c8c70-01b6-499e-8d20-2e2084f95b8b/Chehalis%20City%20Council_2026-09-28_04-00-40%20PM.mp4	https://media.avcaptureall.cloud/meeting/498c8c70-01b6-499e-8d20-2e2084f95b8b	us:place:5311475	Chehalis City Council (2026-09-28)
-https://s3.amazonaws.com/lcatv-lqm/FSEL10052617.mp4	https://lcatv.org/fairfax-selectboard-2026-10-05	us:cousub:5001124925	Fairfax Selectboard 2026-10-05 (2026-10-05)
-https://s3.amazonaws.com/lcatv-lqm/GSEL08242617.mp4	https://lcatv.org/georgia-selectboard-2026-08-24	us:cousub:5001127700	Georgia Selectboard 2026-08-24 (2026-08-24)
-https://s3.amazonaws.com/lcatv-lqm/GISEL10052617.mp4	https://lcatv.org/grand-isle-selectboard-2026-10-05	us:cousub:5001329275	Grand Isle Selectboard 2026-10-05 (2026-10-05)
-https://s3.amazonaws.com/lcatv-lqm/NHSEL10052617.mp4	https://lcatv.org/north-hero-selectboard-2026-10-05	us:cousub:5001350650	North Hero Selectboard 2026-10-05 (2026-10-05)
-https://s3.amazonaws.com/lcatv-lqm/SHSEL09282617.mp4	https://lcatv.org/south-hero-selectboard-2026-09-28	us:cousub:5001367000	South Hero Selectboard 2026-09-28 (2026-09-28)
-https://s3.amazonaws.com/lcatv-lqm/WSEL06112617.mp4	https://lcatv.org/westford-selectboard-2026-06-11	us:cousub:5000780350	Westford Selectboard 2026-06-11 (2026-06-11)
-https://s3.amazonaws.com/lcatv-lqm/CSCH09152616.mp4	https://lcatv.org/colchester-school-board-2026-09-15	us:sd:5003240	Colchester School Board 2026-09-15 (2026-09-15)
-https://s3.amazonaws.com/lcatv-lqm/FSCH09142616.mp4	https://lcatv.org/fairfax-school-board-2026-09-14	us:sd:5003930	Fairfax School Board 2026-09-14 (2026-09-14)
-https://s3.amazonaws.com/lcatv-lqm/GSCH08042616.mp4	https://lcatv.org/georgia-school-board-2026-08-04	us:sd:5004140	Georgia School Board 2026-08-04 (2026-08-04)
-https://s3.amazonaws.com/lcatv-lqm/MSCH09242616.mp4	https://lcatv.org/milton-school-board-2026-09-24	us:sd:5005610	Milton School Board 2026-09-24 (2026-09-24)
-https://s3.amazonaws.com/lcatv-lqm/SHSCH09102616.mp4	https://lcatv.org/south-hero-school-board-2026-09-10	us:sd:5007500	South Hero School Board 2026-09-10 (2026-09-10)
 https://s3.amazonaws.com/lcatv-lqm/CIUU09082616.mp4	https://lcatv.org/champlain-islands-unified-union-2026-09-08	us:sd:5000435	Champlain Islands Unified Union 2026-09-08 (2026-09-08)
 https://reflect-miami-valley-cc.cablecast.tv/internetchannel/show/19925	https://reflect-miami-valley-cc.cablecast.tv/internetchannel/show/19925	us:place:3913190	7/27/26 Centerville City Council Meeting (2026-07-27)
 https://reflect-miami-valley-cc.cablecast.tv/internetchannel/show/19756	https://reflect-miami-valley-cc.cablecast.tv/internetchannel/show/19756	us:place:3974076	6/18/26 Springboro City Council Meeting (2026-06-18)
