@@ -1341,3 +1341,6 @@ https://sanjoaquincountyca.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2654		us:cou
 https://townofsuperior.granicus.com/player/clip/2579?view_id=4	https://townofsuperior.granicus.com/player/clip/2579?view_id=4	us:place:0875640	Town Board Meeting - Public
 https://wichitafallstx.new.swagit.com/videos/398829		us:place:4879000
 https://aurora-il.granicus.com/MediaPlayer.php?view_id=1&clip_id=2229		us:place:1703012
+http://madrivertwp.org/wp-content/uploads/2026/01/Mad-River-Township-Meeting-02-20-2025.mp4	http://madrivertwp.org/meeting-videos-2025	us:cousub:3902146760
+https://vimeo.com/1253767107	https://www.espmediasn.com/columbia-township	us:cousub:3906116882
+https://vimeo.com/1243086369	https://www.espmediasn.com/city-of-reading	us:place:3965732
