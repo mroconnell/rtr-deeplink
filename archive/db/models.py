@@ -153,6 +153,15 @@ class MeetingPage(Base):
     video_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     video_format: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
     agenda_items: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
+    # A meeting recorded as several video files, played in order (WO-79's
+    # Swagit per-agenda-item clips, and later meetings that discovery joins
+    # from separate shows). One dict per file: `{"url", "title", "seq",
+    # "start", "duration"}`. `start` is where the file begins in meeting
+    # time; it and `duration` are None until known (a transcription job's
+    # chunk plan measures them -- see crud.video_parts_from_chunk_plan()).
+    # NULL or fewer than two entries means an ordinary one-file page, and
+    # `video_url` above stays the first file for everything that reads it.
+    video_parts: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     # Both mirror ResolvedMeeting fields (app/platforms/models.py) that
     # never had a matching column here -- silently dropped by
     # crud.ingest_resolution() on every push until 2026-08-10 (see

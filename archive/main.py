@@ -79,6 +79,7 @@ from .utils.segment_time import format_segment_time
 from .utils.transcript_export import to_srt, to_txt
 from .utils import video_thumbnail
 from .utils.clips import clip_entries
+from .utils.video_formats import is_iframe_embed_format
 from .utils.video_refresh import NEEDS_REFRESH, fresh_video_url
 from .utils.video_thumbnail import youtube_thumbnail_url, youtube_watch_url
 
@@ -1770,6 +1771,44 @@ class AlternateTranscriptIn(BaseModel):
     segments: List[TranscriptSegmentIn] = []
 
 
+def playable_video_parts(page: dict) -> list[dict]:
+    """The page's video parts when the page itself can play them in order,
+    else [] (an ordinary one-file page, an embedded player page, or a
+    platform whose file addresses expire)."""
+    parts = page.get("video_parts") or []
+    if len(parts) < 2:
+        return []
+    if is_iframe_embed_format(page.get("video_format")):
+        return []
+    if page.get("platform") in NEEDS_REFRESH:
+        return []
+    return [
+        {
+            "url": p["url"],
+            "title": p.get("title"),
+            "start": p.get("start"),
+            "duration": p.get("duration"),
+        }
+        for p in parts
+        if isinstance(p, dict) and p.get("url")
+    ]
+
+
+class VideoPartIn(BaseModel):
+    """One file of a meeting recorded as several files. Mirrors
+    ResolvedMeeting.video_segments (app/platforms/models.py's VideoSegment,
+    WO-79), which the resolver has always sent in `result.model_dump()`;
+    until this model existed Pydantic dropped it at the boundary.
+    `start`/`duration` are optional extras for a caller that knows them.
+    Stored as MeetingPage.video_parts (crud.normalize_video_parts())."""
+
+    url: str
+    title: Optional[str] = None
+    seq: Optional[int] = None
+    start: Optional[float] = None
+    duration: Optional[float] = None
+
+
 class IngestRequest(BaseModel):
     platform: str
     source_url: str
@@ -1788,6 +1827,8 @@ class IngestRequest(BaseModel):
     meeting_body: Optional[str] = None
     video_url: Optional[str] = None
     video_format: Optional[str] = None
+    # A meeting recorded as several files (see VideoPartIn).
+    video_segments: List[VideoPartIn] = []
     segments: List[TranscriptSegmentIn] = []
     agenda_items: List[TranscriptSegmentIn] = []
     transcript_language: Optional[str] = None
@@ -2070,6 +2111,8 @@ class ResolvedMeetingIn(BaseModel):
     meeting_body: Optional[str] = None
     video_url: Optional[str] = None
     video_format: Optional[str] = None
+    # A meeting recorded as several files (see VideoPartIn).
+    video_segments: List[VideoPartIn] = []
     segments: List[TranscriptSegmentIn] = []
     agenda_items: List[TranscriptSegmentIn] = []
     transcript_language: Optional[str] = None
@@ -3098,6 +3141,13 @@ async def meeting_page(
         f"/m/{slug}/video" if page["platform"] in NEEDS_REFRESH else page["video_url"]
     )
 
+    # A meeting recorded as several files plays them in order on this page
+    # (meeting_page.js's createMultiPartAdapter()), so a deep link past the
+    # first file lands in the right one. Only for media files the page
+    # plays itself: an embedded player page (YouTube, Vimeo...) can't be
+    # swapped file by file, and a NEEDS_REFRESH platform's files expire.
+    player_video_parts = playable_video_parts(page)
+
     # One cheap indexed existence check, no image bytes loaded (see
     # crud.has_thumbnail()). When nothing is stored yet and the page has a
     # real media file, queue an extraction *as a background task* -- the
@@ -3163,6 +3213,7 @@ async def meeting_page(
             # platform, /m/{slug}/video for one in NEEDS_REFRESH. See
             # this route's own comment above for why.
             "player_video_url": player_video_url,
+            "player_video_parts": player_video_parts,
             "show_nyc_crosslink": (
                 urlsplit(page["video_url"] or "").hostname == "councilnyc.viebit.com"
             ),

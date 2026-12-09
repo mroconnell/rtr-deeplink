@@ -291,8 +291,9 @@ Trust, safety & data quality  (12)
   `[NEEDS-AUDIT]` One row in `jurisdiction_coverage.csv` has…
   `[NEEDS-AUDIT]` `rtr-business/research/jurisdiction_coverage.csv` has…
 
-Roadmap & strategy `[IMPROVEMENT-ROUND]`  (20)
+Roadmap & strategy `[IMPROVEMENT-ROUND]`  (21)
   Adapters drop signals that show a person captioned the meeting (found…
+  Meetings recorded as several video files: what the multi-part player…
   `[IMPROVEMENT-ROUND]` Pierce County TV: per-government YouTube leads…
   `[IMPROVEMENT-ROUND]` Vendor slug guess ladder for governments whose…
   `[IMPROVEMENT-ROUND]` `[BIG]` Agenda text as a first-class,…
@@ -2328,6 +2329,13 @@ actionability sections above.
 - **Next action**: (1) save a real Cablecast `S1:` transcript and a real Tampa transcript page as fixtures, then set `speaker` in `cablecast._parse_transcript()` and `tampa.py`, leaving the text as is; (2) keep a short caption credit (Tampa's header) on the transcript version, which needs a new column. Room labels are already skipped by `vtt_parser.clean_speaker_label()`; reuse it.
 - **Constraint**: the caption credit is a new field on the ingest payload and needs an Alembic migration (`archive/alembic/`). The speaker label itself needs none (it lives in the segments JSON). A label alone is not a person.
 - **History**: rtr-business `research/CAPTION_METHODOLOGY.md` (2026-10-09 to 10-12). WO-1967 (2026-10-16) built voice tags, the page display and the `.txt` export.
+
+### Meetings recorded as several video files: what the multi-part player does not cover yet (WO-1989) `[IMPROVEMENT-ROUND]`
+
+- **Issue**: the Archive page plays several files in order (WO-1989, `BACKLOG_DONE.md`). Not yet: (1) the resolver's own `/meeting` page (`app/static/player.js`) still plays file 1 only; (2) parts inside another site's player (YouTube, Vimeo, Wistia) or on a `NEEDS_REFRESH` platform get no parts list; (3) when each part has its own captions (Granicus Part 1 / Part 2), nothing joins them with time offsets; (4) rtr-discovery does not yet join separate shows into one meeting.
+- **Impact**: rtr-discovery's 2026-12-09 scan found 218 meetings posted as parts, 8 of them with captions (Broward Schools, Raleigh, Arlington TX are examples).
+- **Next action**: (3) then (4). The join rule Ryan saw: numbered parts with the same station, date and body; never across Regular / Special / Public Hearing or separate agenda IDs; show Morning/Evening splits to Ryan instead of joining them.
+- **Constraint**: a joined meeting must send `video_segments` on ingest, or the page gets one file. Run `scripts/backfill_video_parts.py` after the deploy that carries the migration.
 
 ### `[IMPROVEMENT-ROUND]` Pierce County TV: per-government YouTube leads for the drip Mac
 
