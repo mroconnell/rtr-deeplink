@@ -72178,3 +72178,19 @@ ffmpeg wrote the sound it had back to back, so the holes closed up. The WO-935 l
 Each chunk took 3-5 s with the filter. `tests/test_media_probe.py`'s `test_extract_chunk_audio_fills_holes_in_the_source_audio` runs real ffmpeg on a stream with three 8 s holes; it fails without the filter and passes with it.
 
 **Caution.** ffmpeg already closes up a jump of 10 s or more in MPEG-TS on its own (it treats one as a discontinuity), so only shorter holes are filled. All holes on this source were 8.0 s or less. Pages already transcribed from sources with holes keep their early timestamps until they are re-transcribed. The fix needs a deploy of the workers, then job 13281 re-queued.
+
+## [Done 2026-12-09] WO-1989: a meeting recorded as several video files plays them in order on its Archive page
+
+**Why.** WO-79 stitched the transcript of a Swagit meeting published as one clip per agenda item (Yolo County CA, White Plains NY, Apple Valley MN). The page still stored only the first clip. So a transcript line from clip 2 seeked past the end of clip 1, and that deep link did nothing. rtr-discovery also found about 218 meetings posted as separate "Part 1 / Part 2" shows (Ryan, 2026-12-09: a split meeting should be one page with several videos).
+
+**What changed.**
+- `MeetingPage.video_parts` (JSON, migration `7b2e4c9d1a60`): one entry per file, `{url, title, seq, start, duration}`.
+- `/internal/ingest` keeps `video_segments` (the resolver always sent it; Pydantic dropped it). `crud.normalize_video_parts()` orders by `seq`. A payload without parts never clears stored ones.
+- `crud.create_transcription_job()` stores each file's start and length from a multi-file chunk plan (`video_parts_from_chunk_plan()`).
+- `meeting_page.js`'s `createMultiPartAdapter()` speaks meeting time: reading the time adds the playing file's start, and setting it loads the right file. At the end of a file the next one plays. Deep links, transcript clicks and "Share video at" needed no change. Missing lengths are read from each file's metadata in the browser.
+- The page lists the parts ("Part 2: Item 13") under the player.
+- `scripts/backfill_video_parts.py` fills existing pages from their chunk plans. Dry run by default; run it from the Archive's Render shell.
+
+**Checked.** `tests/test_video_parts.py` (9 tests). In headless Chromium against a local three-file page: `?t=10` loaded file 2 at 4 s; a click on a 16 s line loaded file 3 at 2 s; the Part 1 button went back to 0; playing past the end of file 1 moved on to file 2.
+
+**Not covered yet.** See BACKLOG.md's WO-1989 follow-up entry.

@@ -1222,6 +1222,7 @@ async def _find_or_create_page(
             meeting_kind=payload.get("meeting_kind") or None,
             video_url=payload.get("video_url"),
             video_format=payload.get("video_format"),
+            video_parts=normalize_video_parts(payload.get("video_segments")),
             agenda_items=payload.get("agenda_items") or [],
             video_warnings=payload.get("video_warnings") or [],
             agenda_link=payload.get("agenda_link"),
@@ -1396,6 +1397,11 @@ async def _find_or_create_page(
             page.meeting_body = payload["meeting_body"]
         page.video_url = payload.get("video_url") or page.video_url
         page.video_format = payload.get("video_format") or page.video_format
+        # Truthy-gated like agenda_items below: a payload without parts
+        # (every partial pusher) never clears a stored list.
+        incoming_parts = normalize_video_parts(payload.get("video_segments"))
+        if incoming_parts:
+            page.video_parts = merge_video_parts(incoming_parts, page.video_parts)
         if payload.get("agenda_items"):
             page.agenda_items = payload["agenda_items"]
         # Same truthy-gated pattern as agenda_items just above, not an
@@ -5248,6 +5254,7 @@ async def get_page_by_slug(slug: str) -> Optional[dict]:
             "meeting_kind": page.meeting_kind,
             "video_url": page.video_url,
             "video_format": page.video_format,
+            "video_parts": page.video_parts or [],
             "agenda_items": page.agenda_items or [],
             "video_warnings": page.video_warnings or [],
             "agenda_link": page.agenda_link,
@@ -10766,6 +10773,120 @@ async def _flag_default_transcript_if_truncated_early(
     ]
 
 
+def _as_seconds(value: Any) -> Optional[float]:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number >= 0 else None
+
+
+def normalize_video_parts(raw: Any) -> Optional[list[dict[str, Any]]]:
+    """The stored `MeetingPage.video_parts` list from an ingest payload's
+    `video_segments` (ResolvedMeeting.video_segments, WO-79), or None when
+    the meeting is one file.
+
+    Ordered by the source's own `seq` where there is one, else by payload
+    order (the same rule media_probe.probe_multi_clip_chunk_plan() uses).
+    A repeated file address is kept once. `start`/`duration` pass through
+    when the caller knows them and are None otherwise."""
+    if not isinstance(raw, list):
+        return None
+    parts: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict):
+            continue
+        url = item.get("url")
+        if not isinstance(url, str) or not url.strip() or url in seen:
+            continue
+        seen.add(url)
+        seq = item.get("seq")
+        parts.append(
+            {
+                "url": url,
+                "title": item.get("title") or None,
+                "seq": seq if isinstance(seq, int) else None,
+                "start": _as_seconds(item.get("start")),
+                "duration": _as_seconds(item.get("duration")),
+                "_order": index,
+            }
+        )
+    if len(parts) < 2:
+        return None
+    parts.sort(key=lambda p: (p["seq"] is None, p["seq"] or 0, p["_order"]))
+    for part in parts:
+        del part["_order"]
+    return parts
+
+
+def merge_video_parts(
+    incoming: list[dict[str, Any]], stored: Optional[list]
+) -> list[dict[str, Any]]:
+    """`incoming` with any start/duration it lacks filled from `stored`,
+    matched by file address. A re-ingest from the adapter carries no
+    lengths; it must not erase lengths a transcription job measured."""
+    known = {
+        p.get("url"): p for p in (stored or []) if isinstance(p, dict) and p.get("url")
+    }
+    merged = []
+    for part in incoming:
+        previous = known.get(part["url"]) or {}
+        merged.append(
+            {
+                **part,
+                "start": part["start"]
+                if part["start"] is not None
+                else previous.get("start"),
+                "duration": part["duration"]
+                if part["duration"] is not None
+                else previous.get("duration"),
+            }
+        )
+    return merged
+
+
+def video_parts_from_chunk_plan(chunk_plan: Any) -> Optional[list[dict[str, Any]]]:
+    """Files, start times and lengths from a WO-79 chunk plan, or None when
+    the plan covers fewer than two files (every ordinary job).
+
+    A plan entry is a window of one file (WO-95: a long file is cut into
+    several windows), so entries are grouped by `media_url`. A file starts
+    at its first window's meeting time minus that window's offset inside
+    the file, and lasts until the end of its last window."""
+    if not isinstance(chunk_plan, list):
+        return None
+    by_url: dict[str, dict[str, Any]] = {}
+    for entry in chunk_plan:
+        if not isinstance(entry, dict) or not entry.get("media_url"):
+            continue
+        start = _as_seconds(entry.get("start"))
+        duration = _as_seconds(entry.get("duration"))
+        media_start = _as_seconds(entry.get("media_start")) or 0.0
+        if start is None or duration is None:
+            return None
+        url = entry["media_url"]
+        part = by_url.get(url)
+        if part is None:
+            part = by_url[url] = {
+                "url": url,
+                "title": entry.get("title") or None,
+                "seq": entry.get("seq") if isinstance(entry.get("seq"), int) else None,
+                "start": start - media_start,
+                "_end": media_start + duration,
+            }
+        else:
+            part["start"] = min(part["start"], start - media_start)
+            part["_end"] = max(part["_end"], media_start + duration)
+    if len(by_url) < 2:
+        return None
+    parts = sorted(by_url.values(), key=lambda p: p["start"])
+    for part in parts:
+        part["start"] = round(part["start"], 3)
+        part["duration"] = round(part.pop("_end"), 3)
+    return parts
+
+
 async def create_transcription_job(
     *,
     payload: dict[str, Any],
@@ -10824,6 +10945,12 @@ async def create_transcription_job(
         await _flag_default_transcript_if_truncated_early(
             session, page, probed_duration_seconds
         )
+        # A multi-file meeting's chunk plan measures where each file starts
+        # and how long it is -- exactly what the page's player needs to
+        # turn a meeting time into "file 2, minute 14".
+        measured_parts = video_parts_from_chunk_plan(chunk_plan)
+        if measured_parts:
+            page.video_parts = measured_parts
 
         if auto_candidate_page_id is not None and page.id != auto_candidate_page_id:
             history = (

@@ -85,6 +85,206 @@ function initNativeVideo(videoUrl, videoFormat) {
   applyDeepLink(adapter);
 }
 
+// A meeting recorded as several video files (MeetingPage.video_parts --
+// WO-79's Swagit per-agenda-item clips, and meetings joined from separate
+// shows). One <video> element plays the files in order. The adapter
+// speaks MEETING time, the same clock as the transcript: reading
+// currentTime adds the playing file's start, and setting it loads
+// whichever file holds that moment. So deep links, transcript clicks and
+// "Share video at" work past the first file with no other change.
+function isHlsUrl(url, pageFormat) {
+  if (/\.m3u8(\?|#|$)/i.test(url)) return true;
+  if (/\.(mp4|m4v|mov|webm|mp3|m4a|wav)(\?|#|$)/i.test(url)) return false;
+  return pageFormat === 'm3u8';
+}
+
+function browserPlaysHlsNatively() {
+  const probe = document.createElement('video');
+  return !!probe.canPlayType('application/vnd.apple.mpegurl');
+}
+
+// A file's length in seconds, read from its metadata only (no media
+// download beyond the header / playlist). Rejects after `timeoutMs`.
+function probeMediaDuration(url, pageFormat, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    let done = false;
+    let hls = null;
+    const probe = document.createElement('video');
+    probe.preload = 'metadata';
+    probe.muted = true;
+    const finish = (duration, error) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (hls) hls.destroy();
+      probe.removeAttribute('src');
+      probe.load();
+      if (error || !Number.isFinite(duration) || duration <= 0) {
+        reject(error || new Error(`no duration for ${url}`));
+      } else {
+        resolve(duration);
+      }
+    };
+    const timer = setTimeout(() => finish(null, new Error(`timed out reading ${url}`)), timeoutMs);
+    if (isHlsUrl(url, pageFormat) && !browserPlaysHlsNatively() && window.Hls && Hls.isSupported()) {
+      hls = new Hls({ autoStartLoad: false });
+      hls.on(Hls.Events.LEVEL_LOADED, (_evt, data) => finish(data.details.totalduration));
+      hls.on(Hls.Events.MANIFEST_PARSED, () => hls.startLoad());
+      hls.on(Hls.Events.ERROR, (_evt, data) => { if (data.fatal) finish(null, new Error(data.details)); });
+      hls.loadSource(url);
+      hls.attachMedia(probe);
+    } else {
+      probe.addEventListener('loadedmetadata', () => finish(probe.duration));
+      probe.addEventListener('error', () => finish(null, new Error(`could not read ${url}`)));
+      probe.src = url;
+    }
+  });
+}
+
+// Fills in each part's `start` (meeting seconds where its file begins).
+// Stored values are used as they are; when any is missing, every file's
+// length is read from its metadata and the starts are added up.
+async function resolvePartStarts(parts, pageFormat) {
+  if (parts.every((p) => Number.isFinite(p.start))) return parts;
+  let cursor = 0;
+  const resolved = [];
+  for (const part of parts) {
+    const duration = Number.isFinite(part.duration) && part.duration > 0
+      ? part.duration
+      : await probeMediaDuration(part.url, pageFormat);
+    resolved.push({ ...part, start: cursor, duration });
+    cursor += duration;
+  }
+  return resolved;
+}
+
+function markActivePart(index) {
+  document.querySelectorAll('#videoParts .video-part-btn').forEach((btn) => {
+    const active = Number(btn.dataset.partIndex) === index;
+    btn.classList.toggle('active', active);
+    if (active) btn.setAttribute('aria-current', 'true');
+    else btn.removeAttribute('aria-current');
+  });
+}
+
+function createMultiPartAdapter(videoEl, parts, pageFormat) {
+  let current = 0;
+  let hls = null;
+  // Seconds into the file being loaded, applied once its metadata
+  // arrives. While set, currentTime reports it, so a "Share" press
+  // mid-switch never copies a link to the old file's position.
+  let pendingOffset = null;
+
+  function partIndexAt(t) {
+    let index = 0;
+    for (let i = 0; i < parts.length; i += 1) {
+      if (t >= parts[i].start) index = i;
+    }
+    return index;
+  }
+
+  function setSource(url) {
+    if (isHlsUrl(url, pageFormat) && !browserPlaysHlsNatively() && window.Hls && Hls.isSupported()) {
+      if (!hls) {
+        hls = new Hls();
+        hls.attachMedia(videoEl);
+      }
+      hls.loadSource(url);
+    } else {
+      if (hls) {
+        hls.destroy();
+        hls = null;
+      }
+      videoEl.src = url;
+    }
+  }
+
+  function loadPart(index, offset, resume) {
+    current = index;
+    pendingOffset = Math.max(0, offset || 0);
+    const rate = videoEl.playbackRate;
+    const onReady = () => {
+      videoEl.removeEventListener('loadedmetadata', onReady);
+      if (pendingOffset) videoEl.currentTime = pendingOffset;
+      pendingOffset = null;
+      // Loading a new file resets the speed; keep the reader's choice.
+      videoEl.playbackRate = rate;
+      if ('preservesPitch' in videoEl) videoEl.preservesPitch = true;
+      if (resume) videoEl.play().catch(() => {});
+    };
+    videoEl.addEventListener('loadedmetadata', onReady);
+    setSource(parts[index].url);
+    markActivePart(index);
+  }
+
+  videoEl.addEventListener('ended', () => {
+    if (current < parts.length - 1) loadPart(current + 1, 0, true);
+  });
+
+  const adapter = {
+    get currentTime() {
+      const offset = pendingOffset !== null ? pendingOffset : videoEl.currentTime;
+      return parts[current].start + (offset || 0);
+    },
+    set currentTime(t) {
+      const target = Math.max(0, Number(t) || 0);
+      const index = partIndexAt(target);
+      const offset = target - parts[index].start;
+      if (index !== current) {
+        loadPart(index, offset, !videoEl.paused);
+      } else if (pendingOffset !== null) {
+        pendingOffset = offset;
+      } else {
+        videoEl.currentTime = offset;
+      }
+    },
+    play: () => videoEl.play(),
+    pause: () => videoEl.pause(),
+    addEventListener: (evt, handler) => videoEl.addEventListener(evt, handler),
+    speedRates: speedLadder(),
+    get playbackRate() { return videoEl.playbackRate; },
+    set playbackRate(rate) {
+      videoEl.playbackRate = rate;
+      if ('preservesPitch' in videoEl) videoEl.preservesPitch = true;
+    },
+    get partIndex() { return current; },
+  };
+
+  loadPart(0, 0, false);
+  return adapter;
+}
+
+function wirePartButtons(adapter, parts) {
+  document.querySelectorAll('#videoParts .video-part-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const part = parts[Number(btn.dataset.partIndex)];
+      if (part) adapter.currentTime = part.start;
+    });
+  });
+}
+
+async function initMultiPartVideo(parts, videoUrl, videoFormat) {
+  let timedParts;
+  try {
+    timedParts = await resolvePartStarts(parts, videoFormat);
+  } catch (e) {
+    // Without every file's length, meeting time can't be mapped to a
+    // file. Play the first file the ordinary way and drop the list
+    // rather than show buttons that would land in the wrong place.
+    console.warn('Could not read the length of every video part:', e);
+    const nav = document.getElementById('videoParts');
+    if (nav) nav.hidden = true;
+    initNativeVideo(parts[0].url || videoUrl, videoFormat);
+    return;
+  }
+  const video = document.getElementById('meetingVideo');
+  const adapter = createMultiPartAdapter(video, timedParts, videoFormat);
+  activeVideoAdapter = adapter;
+  wirePartButtons(adapter, timedParts);
+  wireSharedControls(adapter);
+  applyDeepLink(adapter);
+}
+
 let _youtubeApiLoadPromise = null;
 
 function loadYouTubeIframeApi() {
@@ -963,6 +1163,15 @@ document.addEventListener('DOMContentLoaded', () => {
     initViebitVideo(videoUrl);
   } else if (videoFormat === 'champds') {
     initChampdsVideo(videoUrl);
+  } else if (wrapper.dataset.videoParts) {
+    let parts = [];
+    try {
+      parts = JSON.parse(wrapper.dataset.videoParts);
+    } catch (e) {
+      parts = [];
+    }
+    if (parts.length > 1) initMultiPartVideo(parts, videoUrl, videoFormat);
+    else if (videoUrl) initNativeVideo(videoUrl, videoFormat);
   } else if (videoUrl) {
     initNativeVideo(videoUrl, videoFormat);
   }

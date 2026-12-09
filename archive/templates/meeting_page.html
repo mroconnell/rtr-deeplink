@@ -442,7 +442,7 @@
           </span>
         </div>
         {% endif %}
-        <div id="videoWrapper" class="video-wrapper" data-video-url="{{ player_video_url }}" data-video-format="{{ page.video_format }}" data-embed-disabled="{{ 'true' if video_embedding_disabled else 'false' }}">
+        <div id="videoWrapper" class="video-wrapper" data-video-url="{{ player_video_url }}" data-video-format="{{ page.video_format }}" data-embed-disabled="{{ 'true' if video_embedding_disabled else 'false' }}"{% if player_video_parts %} data-video-parts="{{ player_video_parts|tojson|forceescape }}"{% endif %}>
           {% if page.video_format == "youtube" and video_embedding_disabled %}
           {#- WO-136: this channel disabled embedding outside YouTube
              (WO-135's EMBEDDING_DISABLED_VIDEO_WARNING marker in
@@ -495,6 +495,20 @@
           <video id="meetingVideo" controls playsinline preload="auto" src="{{ player_video_url }}"></video>
           {% endif %}
         </div>
+        {% if player_video_parts %}
+        {#- A meeting recorded as several files. meeting_page.js's
+           createMultiPartAdapter() plays them in order and keeps this
+           list in step with the part playing. Server-rendered so the
+           parts are listed even before the script runs. #}
+        <nav class="video-parts" id="videoParts" aria-label="Parts of this meeting">
+          <span class="video-parts-label">This meeting was recorded in {{ player_video_parts|length }} parts:</span>
+          <ol class="video-parts-list">
+            {% for part in player_video_parts %}
+            <li><button type="button" class="video-part-btn{% if loop.first %} active{% endif %}" data-part-index="{{ loop.index0 }}"{% if loop.first %} aria-current="true"{% endif %}>Part {{ loop.index }}{% if part.title %}: {{ part.title }}{% endif %}</button></li>
+            {% endfor %}
+          </ol>
+        </nav>
+        {% endif %}
         <div class="video-subtoolbar">
           {% if page.agenda_items or (active_version and active_version.segments) %}
           <button id="toggleAutoScrollBtn" class="btn btn-outline-secondary" title="Toggle auto-scroll">Auto-scroll: <span id="autoScrollState">Off</span></button>
