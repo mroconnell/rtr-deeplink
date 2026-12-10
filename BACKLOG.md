@@ -178,7 +178,8 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (31)
   `[IMPROVEMENT-ROUND]` Full Context entries on YouTube-backed meetings…
   [IMPROVEMENT-ROUND] Lifecycle-triggered transactional emails (Resend)…
 
-Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (83)
+Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (84)
+  [NEEDS-AUDIT] A YouTube lookup that returns no caption list is…
   [NEEDS-AUDIT] The drip's leads lane queues addresses that are not…
   [NEEDS-AUDIT] The drip's `direct` lane counts waiting pages the wrong…
   [NEEDS-AUDIT] One Portage MI chunk runs a 2 GB cloud worker out of…
@@ -1215,6 +1216,12 @@ of human step they need.
 
 ## Open bugs — real, root cause not settled `[NEEDS-AUDIT]`
 
+- **[NEEDS-AUDIT] A YouTube lookup that returns no caption list is recorded as "captions disabled" (found 2026-12-10, WO-1991).**
+  - Issue: `youtube.py` treats empty `subtitles` and `automatic_captions` as a channel that turned captions off. yt-dlp 2026.12.6 with its default clients returned both empty for a captioned meeting (EDH4SCFRzqA).
+  - Impact: if YouTube stops giving the `android` client a caption list, new pages are marked disabled and nobody asks for their captions again.
+  - Next action: confirm with `youtube-transcript-api` before writing the marker, or alert when several in a row come back empty.
+  - Constraint: any extra YouTube request must take its own gate turn.
+  - History: BACKLOG_DONE.md, WO-1991.
 - **[NEEDS-AUDIT] The drip's leads lane queues addresses that are not videos (found 2026-12-10, WO-1990).**
   - **Issue**: 24 of the 816 lines `advance` folded from the leads buffer were channel pages, playlists or `watch?v=None`. The same `advance` run also reported the queue size to the Archive before folding those lines in (714, not the real size).
   - **Impact**: no lane can use such a line, and the reported queue size is low until the next `advance`.

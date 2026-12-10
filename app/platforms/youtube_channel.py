@@ -542,15 +542,6 @@ def _list_channel_tab(channel_id: str, tab: str) -> List[dict]:
         "no_warnings": True,
         "extract_flat": "in_playlist",
         "playlistend": _LISTING_LIMIT,
-        # Same anti-block workaround youtube.py's _extract_info() carries,
-        # for the same reason (the 2026-08-09 Render IP block) -- see its
-        # comment. A channel listing is a heavier, differently-shaped call,
-        # so it's a plausible separate block surface; nothing was blocked
-        # when this was built, but keeping the clients aligned means one
-        # place to change if that stops being true.
-        "extractor_args": {
-            "youtube": {"player_client": ["android", "ios", "tv", "web"]}
-        },
         "ignoreerrors": False,
     }
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:

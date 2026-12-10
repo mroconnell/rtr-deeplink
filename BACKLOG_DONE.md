@@ -18,6 +18,14 @@ length gate. Ryan: a video that already has a transcript needs no length check.
   Seen 2026-12-09/10 with yt-dlp 2026.8.19: two live meetings were logged
   `reject-dead` from the queue. yt-dlp on the drip Mac updated to 2026.12.6.
 
+- The forced `player_client` list (android, ios, tv, web) is gone from the
+  live yt-dlp calls. Updating yt-dlp alone did not help: one of the failed
+  videos then answered "DRM protected", and the same video looked up fine
+  with yt-dlp's defaults. The defaults alone returned no caption list, so
+  `youtube.py` asks for `default` plus `android` (157 caption languages and a
+  real track on Calvert City, EDH4SCFRzqA). One-off `scripts/wo*.py` sweeps
+  still carry the old list.
+
 **Not done.** A single-video lead still looks its video up once in the leads
 step and once when adding it. The audio lane does not treat the reload error
 specially.

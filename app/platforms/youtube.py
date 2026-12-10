@@ -431,7 +431,7 @@ class YouTubeAssetFinder(AssetFinder):
             # check ("Sign in to confirm you're not a bot") blocks
             # Render's server IP outright, regardless of which internal
             # yt-dlp client is used (confirmed live -- see BACKLOG.md,
-            # the player_client workaround in _extract_info() below
+            # a forced player_client list, since removed,
             # didn't help). Previously this raised and killed the whole
             # resolve -- but playback itself needs *nothing* from yt-dlp,
             # just this video id (the embed URL above is pure string
@@ -754,19 +754,12 @@ class YouTubeAssetFinder(AssetFinder):
             "skip_download": True,
             "quiet": True,
             "no_warnings": True,
-            # Confirmed live 2026-08-09: YouTube's "Sign in to confirm
-            # you're not a bot" anti-bot check hit our Render server IP
-            # (yt-dlp was already current at the time, 2026.7.4 -- not a
-            # stale-extractor issue). That check is tied to yt-dlp's
-            # default "web" internal client, which requires a PO token we
-            # don't have. android/ios/tv are yt-dlp's other internal
-            # clients and have historically not enforced that same check
-            # -- try them first, falling back to web only if none of them
-            # returns anything usable. Not a guaranteed permanent fix
-            # (YouTube tightens this periodically) -- see BACKLOG.md.
-            "extractor_args": {
-                "youtube": {"player_client": ["android", "ios", "tv", "web"]}
-            },
+            # WO-1991 (2026-12-10): yt-dlp's default clients, plus android
+            # for the caption list. The earlier forced list (android, ios,
+            # tv, web) answered "the page needs to be reloaded" or "DRM
+            # protected" for real public meetings, and the defaults alone
+            # returned no captions for a captioned one.
+            "extractor_args": {"youtube": {"player_client": ["default", "android"]}},
             # False (not the original True) so a real failure raises a
             # real yt_dlp.utils.DownloadError instead of silently
             # returning None -- see resolve_video_id's try/except, and
