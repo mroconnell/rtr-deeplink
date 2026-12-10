@@ -178,7 +178,8 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (31)
   `[IMPROVEMENT-ROUND]` Full Context entries on YouTube-backed meetings…
   [IMPROVEMENT-ROUND] Lifecycle-triggered transactional emails (Resend)…
 
-Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (82)
+Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (83)
+  [NEEDS-AUDIT] The drip's leads lane queues addresses that are not…
   [NEEDS-AUDIT] The drip's `direct` lane counts waiting pages the wrong…
   [NEEDS-AUDIT] One Portage MI chunk runs a 2 GB cloud worker out of…
   [NEEDS-AUDIT] Two pages for one Portage MI meeting: auto-generation's…
@@ -1213,6 +1214,13 @@ of human step they need.
   copy/voice, reusing/extending existing Resend infrastructure.
 
 ## Open bugs — real, root cause not settled `[NEEDS-AUDIT]`
+
+- **[NEEDS-AUDIT] The drip's leads lane queues addresses that are not videos (found 2026-12-10, WO-1990).**
+  - **Issue**: 24 of the 816 lines `advance` folded from the leads buffer were channel pages, playlists or `watch?v=None`. The same `advance` run also reported the queue size to the Archive before folding those lines in (714, not the real size).
+  - **Impact**: no lane can use such a line, and the reported queue size is low until the next `advance`.
+  - **Next action**: in `scripts/youtube_leads_fetch.py`, only queue a URL with an 11-character video id; in `advance()`, count after folding.
+  - **Constraint**: the removed lines are saved on the drip Mac in `~/.rtr/youtube_drip/not_videos_2026-12-10.txt`.
+  - **History**: noticed while tidying the queue.
 
 - **[NEEDS-AUDIT] The drip's `direct` lane counts waiting pages the wrong way between refreshes (found 2026-12-09, WO-1990).**
   - **Issue**: `lane_direct` subtracts 1 from its cached count of pages waiting for a transcript each time it adds a page. Adding a page should raise it.
