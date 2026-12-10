@@ -1,5 +1,11 @@
 """One always-on, politely paced YouTube process for a dedicated Mac.
 
+WO-1990: the only thing the YouTube lanes share is the gate, one YouTube
+fetch per turn. The audio lane's turn is the download (Whisper then runs in
+the background), a lead's second fetch takes its own turn, and a failing
+lane is skipped. `--lanes direct` and `--lanes vimeo,feed` run as separate
+processes. See docs/YOUTUBE_DRIP_RUNBOOK.md.
+
 Three lanes share ONE YouTube request budget (about one request every
 three to four minutes, measured safe over five hours on 2026-09-11 where
 the daily launchd burst was blocked within 9-38 pages every morning):
@@ -136,6 +142,7 @@ load_dotenv()
 from app.platforms.base import UnsupportedPlatformError, detect_platform  # noqa: E402
 from app.platforms.queue_probe import DEFAULT_SIDECAR_PATH  # noqa: E402
 from app.platforms.youtube import YOUTUBE_CAPTIONS_DISABLED_MARKER  # noqa: E402
+from scripts import youtube_fetch_guard  # noqa: E402
 
 logger = logging.getLogger("youtube_drip")
 
@@ -172,6 +179,17 @@ LOCAL_PROBE_SIDECAR_PATH = (
     REPO_ROOT / "scripts" / "tier3_auto_transcription_queue_probe.local.csv"
 )
 DEFAULT_STATE_DIR = Path.home() / ".rtr" / "youtube_drip"
+# WO-1990: the Vimeo and direct processes each keep their own state, lock and
+# log, so none of them can hold up another or the YouTube gate.
+DIRECT_STATE_DIR = Path.home() / ".rtr" / "direct_drip"
+VIMEO_STATE_DIR = Path.home() / ".rtr" / "vimeo_drip"
+# Queue lines the direct process could not add without touching YouTube. The
+# YouTube drip's feed lane reads them, so they take a turn at the gate.
+NEEDS_YOUTUBE_HANDOFF = DEFAULT_STATE_DIR / "needs_youtube.txt"
+# Lanes that only exist in the YouTube process (feed is shared with Vimeo).
+YOUTUBE_ONLY_LANES = ("captions", "audio", "leads")
+# A process with no YouTube lane only waits to be polite to government sites.
+NON_YOUTUBE_SPACING_SECONDS = 20.0
 
 # WO-1027 (2026-09-25): the `leads` lane. Ryan's hand-check spec for
 # youtube_channel_leads.csv (Steps 2-4 in scripts/youtube_leads_fetch.py's
@@ -818,8 +836,14 @@ class Drip:
         model_size: Optional[str],
         cpu_threads: Optional[int],
         direct_low_water: int = DEFAULT_DIRECT_LOW_WATER,
+        jitter: float = SPACING_JITTER_SECONDS,
     ):
         self.state = state
+        self.jitter = jitter
+        # WO-1990: one audio job at a time, running in the background after
+        # its YouTube download. (page, source) of the running job.
+        self._audio_task: Optional[asyncio.Task] = None
+        self._audio_job: Optional[Tuple[dict, str]] = None
         self.dry_run = dry_run
         self.lanes = lanes
         self.audio_per_day = audio_per_day
@@ -836,6 +860,18 @@ class Drip:
         self.audio_job_timeout = AUDIO_JOB_TIMEOUT_SECONDS
         self.audio_request_slots = AUDIO_REQUEST_SLOTS_PER_DAY
         self._audio_requests_cache: Optional[Tuple[float, List[dict]]] = None
+
+    # -- the YouTube gate (WO-1990)
+    def _gate_wait_seconds(self) -> float:
+        """How long to wait after a turn: one gap per YouTube fetch."""
+        return self.spacing + random.uniform(0, self.jitter)
+
+    def _gate_sleep(self) -> None:
+        """Blocking wait for the next YouTube turn, for code that runs in a
+        thread (a lead's second fetch)."""
+        wait = self._gate_wait_seconds()
+        logger.info("gate     waiting %.0fs before this lead's second fetch", wait)
+        time.sleep(wait)
 
     # -- block bookkeeping
     def _block(
@@ -1061,14 +1097,27 @@ class Drip:
         if not QUEUE_FILE.exists():
             return False, None
         fed = self.state.data["fed"]
+        # WO-1990: in the Vimeo process (vimeo[,feed]) this lane feeds only
+        # Vimeo lines; in the YouTube process it leaves Vimeo lines alone.
+        vimeo_only = "vimeo" in self.lanes and not any(
+            lane in self.lanes for lane in YOUTUBE_ONLY_LANES
+        )
+        candidates = youtube_queue_lines(QUEUE_FILE.read_text().splitlines())
+        if not vimeo_only:
+            seen = {c[1] for c in candidates}
+            candidates += [h for h in needs_youtube_lines() if h[1] not in seen]
         todo = [
             t
-            for t in youtube_queue_lines(QUEUE_FILE.read_text().splitlines())
+            for t in candidates
             if t[1] not in fed
             and not self.state.is_deferred(f"feed|{t[1]}")
-            # WO-1961: with the vimeo lane off, nothing can read a fed Vimeo
-            # page's captions, so leave its queue line alone for now.
-            and ("vimeo" in self.lanes or _classify_queue_url(t[1])[1] != "vimeo")
+            and (
+                _classify_queue_url(t[1])[1] == "vimeo"
+                if vimeo_only
+                # WO-1961: with the vimeo lane off, nothing can read a fed
+                # Vimeo page's captions, so leave its queue line alone.
+                else ("vimeo" in self.lanes or _classify_queue_url(t[1])[1] != "vimeo")
+            )
         ]
         if not todo:
             return False, None
@@ -1194,13 +1243,14 @@ class Drip:
             keep, _ = _classify_queue_url(url)
             if keep:
                 continue  # youtube/vimeo/delegating -- lane_feed's job, not this one
-            todo = (url, src, gov_id, entry)
+            todo = (url, src, gov_id, entry, line)
             break
         if todo is None:
             return False, None
 
-        url, src, gov_id, entry = todo
+        url, src, gov_id, entry, raw_line = todo
         self.current_item = f"direct|{url}"
+        refused_before = len(youtube_fetch_guard.REFUSED)
         if self.dry_run:
             result = f"[DRY-RUN] would feed {url}"
         else:
@@ -1214,6 +1264,16 @@ class Drip:
                 queue_date=entry.date,
                 queue_meeting_body=entry.meeting_body,
             )
+        if feed.needed_youtube(
+            result, refused_before, len(youtube_fetch_guard.REFUSED)
+        ):
+            # WO-1990: this process makes no YouTube request. The line embeds
+            # YouTube indirectly, so the YouTube drip's feed lane takes it.
+            append_needs_youtube_line(raw_line)
+            parked.append(url)
+            self.state.bump("direct_handed_to_youtube")
+            logger.info("direct   HANDED TO THE YOUTUBE DRIP   %s", url)
+            return True, None
         if is_block_text(result):
             return True, self._block("blocked_until", "block_level", result)
 
@@ -1262,6 +1322,8 @@ class Drip:
                 logger.info("dead-video follow-up: could not read %s (%s)", source, e)
         if channel_url and not self.dry_run:
             touched = True
+            # WO-1990: a second YouTube fetch in one turn waits for its own gap.
+            await asyncio.sleep(self._gate_wait_seconds())
             try:
                 candidates = await asyncio.to_thread(_list_channel_streams, channel_url)
             except Exception as e:
@@ -1301,9 +1363,14 @@ class Drip:
     async def lane_audio(
         self, session: aiohttp.ClientSession
     ) -> Tuple[bool, Optional[float]]:
+        """The YouTube turn is the audio download. Whisper then runs in the
+        background (WO-1990), so the other lanes keep their turns while it
+        works. One audio job at a time."""
         from scripts import transcribe_backlog_locally as tbl
 
         d = self.state.data
+        if self._audio_task is not None:
+            return False, None  # Whisper is still busy with the last one
         if d["today"].get("audio_downloads", 0) >= self.audio_per_day:
             return False, None
         if d["audio_blocked_until"] > time.time():
@@ -1328,34 +1395,79 @@ class Drip:
             self.state.bump("audio_request_downloads")
             # Read the list fresh next time: this one is being worked now.
             self._audio_requests_cache = None
-        try:
-            result = await asyncio.wait_for(
-                tbl.process_one(
-                    session,
-                    self._get_engine(),
-                    page,
-                    dry_run=self.dry_run,
-                    chunk_seconds_override=None,
-                    promote=True,
-                ),
-                timeout=self.audio_job_timeout,
+
+        downloaded = asyncio.Event()
+
+        async def job():
+            try:
+                return await asyncio.wait_for(
+                    tbl.process_one(
+                        session,
+                        self._get_engine(),
+                        page,
+                        dry_run=self.dry_run,
+                        chunk_seconds_override=None,
+                        promote=True,
+                        on_youtube_downloaded=downloaded.set,
+                    ),
+                    timeout=self.audio_job_timeout,
+                )
+            except asyncio.TimeoutError:
+                # The Whisper thread itself cannot be killed from here and
+                # may finish in the background; _reap_audio() strikes the
+                # page and pushes it back.
+                return None
+            finally:
+                downloaded.set()
+
+        self._audio_task = asyncio.create_task(job())
+        self._audio_job = (page, source)
+        waiter = asyncio.ensure_future(downloaded.wait())
+        await asyncio.wait(
+            {self._audio_task, waiter}, return_when=asyncio.FIRST_COMPLETED
+        )
+        waiter.cancel()
+        # A job that ended before or at the download (a block, a dead video)
+        # is recorded now; otherwise Whisper carries on and tick() records it.
+        return True, self._reap_audio()
+
+    def _reap_audio(self) -> Optional[float]:
+        """Records a finished background audio job. Returns a sleep when the
+        job ended on a YouTube block signal (the whole drip pauses, as
+        before), else None. Does nothing while the job is still running."""
+        task = self._audio_task
+        if task is None or not task.done():
+            return None
+        page, source = self._audio_job
+        self._audio_task = None
+        self._audio_job = None
+        d = self.state.data
+        self.current_item = f"audio|{page['slug']}"
+        if task.cancelled():
+            return None
+        exc = task.exception()
+        if exc is not None:
+            logger.error(
+                "audio job for %s raised %s: %s", page["slug"], type(exc).__name__, exc
             )
-        except asyncio.TimeoutError:
-            # The Whisper thread itself cannot be killed from here and may
-            # finish in the background; the page stays in the queue, struck
-            # out and pushed back, and the other lanes get their turn.
             self._item_failed(
-                "audio job timed out",
-                f"over {self.audio_job_timeout / 3600:.0f}h",
-                1,
+                "audio job raised",
+                f"{type(exc).__name__}: {exc}",
+                STRIKE_DEFER_AFTER_ERRORS,
             )
-            return True, None
+            return None
+        result = task.result()
+        if result is None:
+            self._item_failed(
+                "audio job timed out", f"over {self.audio_job_timeout / 3600:.0f}h", 1
+            )
+            return None
         status, detail = (
             result["status"],
             " ".join(str(result.get("detail") or "").split()),
         )
         if status != "ingested" and is_block_text(detail):
-            return True, self._block(
+            return self._block(
                 "audio_blocked_until", "audio_block_level", f"{page['slug']}: {detail}"
             )
         # A reader request may also sit in the backlog queue; drop it there
@@ -1371,7 +1483,15 @@ class Drip:
             page["slug"],
             detail[:140],
         )
-        return True, None
+        return None
+
+    async def drain(self) -> None:
+        """Waits for a running audio job and records it (a one-shot run)."""
+        task = self._audio_task
+        if task is not None:
+            await asyncio.wait({task})
+            self._reap_audio()
+            self.state.save()
 
     async def _audio_requests(self, session: aiohttp.ClientSession) -> List[dict]:
         """WO-1969: readers' open requests (GET /internal/youtube-audio-
@@ -1437,7 +1557,11 @@ class Drip:
             return False, None
         self.current_item = f"leads|{row['channel_url']}"
 
-        verdict = process_row(row)
+        # WO-1990: in a thread, so Whisper and the other lanes' bookkeeping
+        # are not frozen; a second YouTube fetch waits for its own gap.
+        verdict = await asyncio.to_thread(
+            process_row, row, None if self.dry_run else self._gate_sleep
+        )
 
         if verdict.verdict == "needs-human" and "block signature" in verdict.reason:
             # A real block: don't consume this row (retry it next time),
@@ -1494,6 +1618,10 @@ class Drip:
         """One scheduling step. Returns how long to sleep before the next."""
         self.state.rollover(status_csv)
         self._ensure_log_handlers()
+        override = self._reap_audio()
+        if override is not None:
+            self.state.save()
+            return override
         now = time.time()
         if self.state.data["blocked_until"] > now:
             return self.state.data["blocked_until"] - now
@@ -1520,6 +1648,7 @@ class Drip:
             order.append(self.lane_audio)
         if "leads" in self.lanes:
             order.append(self.lane_leads)
+        lane_error: Optional[Exception] = None
         try:
             for lane in order:
                 self.current_item = None
@@ -1532,7 +1661,17 @@ class Drip:
                     # not starve the other lanes, nor retry that same item
                     # first forever (WO-1175).
                     if not self.current_item:
-                        raise
+                        # WO-1990: one lane's trouble (say the Archive refusing
+                        # one request) must not stop the others.
+                        logger.warning(
+                            "lane %s failed before picking an item (%s: %s); "
+                            "the other lanes carry on",
+                            lane.__name__,
+                            type(e).__name__,
+                            str(e)[:160],
+                        )
+                        lane_error = lane_error or e
+                        continue
                     logger.exception("lane %s raised", lane.__name__)
                     self._item_failed(
                         f"{lane.__name__} {type(e).__name__}",
@@ -1550,7 +1689,10 @@ class Drip:
                 if touched:
                     if self.current_item:
                         self.state.clear_strikes(self.current_item)
-                    return self.spacing + random.uniform(0, SPACING_JITTER_SECONDS)
+                    return self._gate_wait_seconds()
+            if lane_error is not None:
+                # Nothing else had work: treat it as an outage and pause.
+                raise lane_error
         finally:
             self.state.save()
         return IDLE_SLEEP_SECONDS
@@ -1591,6 +1733,96 @@ class Drip:
 # --- entry points -----------------------------------------------------------
 
 
+def needs_youtube_lines() -> List[Tuple[str, str, Optional[str]]]:
+    """(raw line, url, source_url) for each line the direct process handed
+    over because adding it would touch YouTube."""
+    from scripts.feed_tier3_auto_transcription import _parse_queue_line
+
+    if not NEEDS_YOUTUBE_HANDOFF.exists():
+        return []
+    out = []
+    for raw in NEEDS_YOUTUBE_HANDOFF.read_text().splitlines():
+        line = raw.strip()
+        if line and not line.startswith("#"):
+            url, src, _gov_id = _parse_queue_line(line)
+            out.append((line, url, src))
+    return out
+
+
+def append_needs_youtube_line(line: str) -> None:
+    NEEDS_YOUTUBE_HANDOFF.parent.mkdir(parents=True, exist_ok=True)
+    with NEEDS_YOUTUBE_HANDOFF.open("a", encoding="utf-8") as f:
+        f.write(line.rstrip("\n") + "\n")
+
+
+def process_kind(lanes: Tuple[str, ...]) -> str:
+    """Which process these lanes make: "direct", "vimeo" or "youtube"."""
+    if "direct" in lanes:
+        return "direct"
+    if "vimeo" in lanes:
+        return "vimeo"
+    return "youtube"
+
+
+def check_lane_mix(lanes: Tuple[str, ...]) -> None:
+    """WO-1990: only the YouTube process shares the YouTube gate. direct and
+    vimeo each run alone (vimeo with its own feed lane), so a slow or failing
+    one cannot hold up the gate."""
+    s = set(lanes)
+    if "direct" in s and s != {"direct"}:
+        raise SystemExit(
+            "--lanes direct must run on its own, as its own process "
+            "(it does not use the YouTube gate)"
+        )
+    if "vimeo" in s and not s <= {"vimeo", "feed"}:
+        raise SystemExit(
+            "--lanes vimeo runs on its own (optionally with feed), as its own "
+            "process, so it cannot hold up the YouTube gate"
+        )
+
+
+def default_state_dir(kind: str) -> Path:
+    return {"direct": DIRECT_STATE_DIR, "vimeo": VIMEO_STATE_DIR}.get(
+        kind, DEFAULT_STATE_DIR
+    )
+
+
+def seed_new_state(state: "State", kind: str) -> None:
+    """First start of a direct or Vimeo process: carry over what the combined
+    drip already did, so nothing is done twice."""
+    src = DEFAULT_STATE_DIR / "state.json"
+    if kind == "youtube" or state.path.exists() or not src.exists():
+        return
+    old = json.loads(src.read_text())
+    if kind == "direct":
+        state.data["fed"] = dict(old.get("fed", {}))
+        state.data["direct_parked"] = list(old.get("direct_parked", []))
+        state.data["direct_backlog_count"] = old.get("direct_backlog_count", 0)
+        state.data["direct_backlog_checked_at"] = old.get(
+            "direct_backlog_checked_at", 0.0
+        )
+    else:
+        state.data["fed"] = {
+            u: v for u, v in old.get("fed", {}).items() if "vimeo" in u
+        }
+        state.data["vimeo_done"] = dict(old.get("vimeo_done", {}))
+    state.save()
+
+
+def sibling_fed_urls() -> set:
+    """Lines the direct and Vimeo processes already added, so `advance`
+    drops them from the queue file too."""
+    urls: set = set()
+    for d in (DIRECT_STATE_DIR, VIMEO_STATE_DIR):
+        p = d / "state.json"
+        if p.exists():
+            try:
+                urls |= set(json.loads(p.read_text()).get("fed", {}))
+            except (OSError, ValueError):
+                pass
+    return urls
+
+
 async def seed_audio_from_site(session: aiohttp.ClientSession, state: State) -> int:
     """Queue every on-site YouTube page already carrying the captions-disabled
     marker, from GET /internal/export/pages (paged, no YouTube calls)."""
@@ -1629,7 +1861,9 @@ async def advance(state: State) -> None:
     from scripts import fetch_youtube_transcripts as fetch
 
     lines = QUEUE_FILE.read_text().splitlines()
-    kept, dropped = advance_queue_lines(lines, set(state.data["fed"]))
+    kept, dropped = advance_queue_lines(
+        lines, set(state.data["fed"]) | sibling_fed_urls()
+    )
     QUEUE_FILE.write_text("\n".join(kept) + ("\n" if kept else ""))
     remaining = sum(
         1 for line in kept if line.strip() and not line.strip().startswith("#")
@@ -1703,7 +1937,15 @@ async def run(args) -> None:
     if args.command == "check-lines":
         _run_check_lines(args)
         return
-    state_dir = Path(args.state_dir)
+    lanes = tuple(name.strip() for name in args.lanes.split(",") if name.strip())
+    check_lane_mix(lanes)
+    kind = process_kind(lanes)
+    state_dir = Path(args.state_dir) if args.state_dir else default_state_dir(kind)
+    spacing = (
+        args.spacing_seconds
+        if args.spacing_seconds is not None
+        else (SPACING_SECONDS if kind == "youtube" else NON_YOUTUBE_SPACING_SECONDS)
+    )
     state_dir.mkdir(parents=True, exist_ok=True)
     lock = open(state_dir / "lock", "w")
     try:
@@ -1721,6 +1963,7 @@ async def run(args) -> None:
         handlers=[logging.StreamHandler(sys.stdout), _DRIP_FILE_HANDLER],
     )
     state = State(state_dir / "state.json")
+    seed_new_state(state, kind)
     status_csv = state_dir / "daily_status.csv"
 
     if args.command == "advance":
@@ -1730,16 +1973,19 @@ async def run(args) -> None:
     from app.platforms import register_all_finders
 
     register_all_finders()
-    lanes = tuple(name.strip() for name in args.lanes.split(",") if name.strip())
+    if kind != "youtube":
+        # WO-1990: only the YouTube process may touch YouTube.
+        youtube_fetch_guard.install()
     drip = Drip(
         state,
         dry_run=args.dry_run,
         lanes=lanes,
         audio_per_day=args.audio_per_day,
-        spacing=args.spacing_seconds,
+        spacing=spacing,
         model_size=args.model_size,
         cpu_threads=args.cpu_threads,
         direct_low_water=args.direct_low_water,
+        jitter=SPACING_JITTER_SECONDS if kind == "youtube" else spacing / 2,
     )
     drip.fed_pages_csv = state_dir / "fed_pages.csv"
     drip.dead_videos_csv = state_dir / "dead_videos.csv"
@@ -1753,7 +1999,7 @@ async def run(args) -> None:
         logger.info(
             "drip start: lanes=%s spacing=%.0fs audio/day=%d dry_run=%s state=%s",
             ",".join(lanes),
-            args.spacing_seconds,
+            spacing,
             args.audio_per_day,
             args.dry_run,
             state_dir,
@@ -1761,6 +2007,7 @@ async def run(args) -> None:
         while True:
             sleep_for = await drip.safe_tick(session, status_csv, reraise=args.once)
             if args.once:
+                await drip.drain()
                 return
             await asyncio.sleep(sleep_for)
 
@@ -1786,7 +2033,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="check-lines only: path to a queue-shaped file (default: the tier-3 queue file)",
     )
-    p.add_argument("--state-dir", default=str(DEFAULT_STATE_DIR))
+    p.add_argument(
+        "--state-dir",
+        default=None,
+        help=(
+            "default: ~/.rtr/youtube_drip, or ~/.rtr/direct_drip / "
+            "~/.rtr/vimeo_drip for a direct / vimeo process"
+        ),
+    )
     p.add_argument(
         "--lanes",
         default="captions,feed,audio",
@@ -1798,7 +2052,15 @@ def build_parser() -> argparse.ArgumentParser:
             "--lanes captions,feed,audio,vimeo,direct)"
         ),
     )
-    p.add_argument("--spacing-seconds", type=float, default=SPACING_SECONDS)
+    p.add_argument(
+        "--spacing-seconds",
+        type=float,
+        default=None,
+        help=(
+            f"gap between turns (default {SPACING_SECONDS:.0f}s for the YouTube "
+            f"process, {NON_YOUTUBE_SPACING_SECONDS:.0f}s for direct and vimeo)"
+        ),
+    )
     p.add_argument("--audio-per-day", type=int, default=AUDIO_DOWNLOADS_PER_DAY)
     p.add_argument(
         "--direct-low-water",

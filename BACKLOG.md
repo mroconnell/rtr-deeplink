@@ -1136,7 +1136,7 @@ of human step they need.
 
 - **Issue**: Vimeo captions work (PR #643), but pages filed before then are video-only (32 pages across 18 governments on 2026-09-23). WO-1147 built the `vimeo` drip lane (`GET /internal/transcript-wanted?platform=vimeo`). It is not in the default `--lanes`, and as of 2026-10-12 (WO-1961) it is still off.
 - **Impact**: up to 32 pages could show real captions, and Vimeo queue lines could skip paid transcription.
-- **Next action**: Ryan restarts the drip with `--lanes captions,feed,audio,vimeo` (plus `direct` if used), then checks a fresh count of untranscribed Vimeo pages.
+- **Next action**: start the separate Vimeo process (`--lanes vimeo,feed`, WO-1990; see `docs/YOUTUBE_DRIP_RUNBOOK.md`), then check a fresh count of untranscribed Vimeo pages.
 - **History**: WO-1146/1147 (2026-09-27), WO-1961 (feed lane skips Vimeo lines while the lane is off).
 
 ### `[JUST-DO-IT]` Render *pipeline minutes* — build volume cut twice, still at the allowance

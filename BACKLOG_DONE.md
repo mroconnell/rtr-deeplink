@@ -1,5 +1,24 @@
 # Backlog — done
 
+## [Done 2026-12-09] WO-1990: one YouTube gate; lanes no longer hold each other up
+
+**What happened.** The drip's leads lane did 53 to 148 rows a day in
+mid-October instead of about 375. On 2026-10-14 the `direct` lane's backlog
+count got 174 HTTP 500s from the Archive, and each one paused every lane for
+five minutes (about 14 and a half hours).
+
+**Cause.** All lanes shared one loop: a failure before an item was picked
+paused the drip, the audio lane held the loop while Whisper ran, and work
+that never touched YouTube used up a YouTube turn.
+
+**Fix.** The YouTube process shares only its gate (one fetch per turn). A
+failing lane is skipped. Audio downloads in its turn and transcribes in the
+background. A lead's second fetch, and a dead video's channel listing, each
+wait their own gap. `direct` and `vimeo` run as separate processes with
+their own state folders and make no YouTube request; a `direct` line that
+embeds YouTube is handed to the YouTube drip. `advance` reads all three
+state folders. Tests in `tests/test_youtube_drip_split.py`.
+
 ## [Done 2026-11-25] WO-1985: Cablecast agenda chapters from the show's own chapter list
 
 **What happened.** After WO-1982, Ryan asked which other platforms carry
