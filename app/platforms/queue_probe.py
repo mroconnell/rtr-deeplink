@@ -365,6 +365,22 @@ def _finish(
     )
 
 
+def probe_from_known_duration(
+    url: str, platform: Optional[str], duration_seconds: float, date: Optional[str]
+) -> ProbeResult:
+    """The same length verdict as probe_queue_entry(), for a duration the
+    caller's own resolve already read, so the host is not asked twice."""
+    return _finish(
+        url,
+        platform,
+        "resolve-metadata",
+        float(duration_seconds),
+        date,
+        None,
+        time.monotonic(),
+    )
+
+
 def _aiohttp_headers(source_page_url: Optional[str]) -> dict:
     if not source_page_url:
         return {"User-Agent": _POLITE_UA}

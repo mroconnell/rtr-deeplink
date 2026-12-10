@@ -1,5 +1,27 @@
 # Backlog — done
 
+## [Done 2026-12-10] WO-1991: leads add their meeting at once; a transcript skips the length check; a YouTube tool error consumes nothing
+
+**Why.** YouTube turns are the scarce thing. A lead's pick waited in a local
+buffer until `advance` (816 had piled up on 2026-12-10), and adding a YouTube
+meeting looked the video up twice: once to resolve it, once more for the
+length gate. Ryan: a video that already has a transcript needs no length check.
+
+**Changed.**
+
+- `leads` adds a passing video as a page on the next gate turn. The buffer is
+  now only the fallback (block, failed ingest, reload error, no gov_id).
+- `_push_if_has_video()`: segments mean no length check, so a captioned clip
+  is added however short. With no transcript, a YouTube video is judged on the
+  length the resolve already read (`probe_from_known_duration()`).
+- "The page needs to be reloaded" no longer drops a queue line or a lead.
+  Seen 2026-12-09/10 with yt-dlp 2026.8.19: two live meetings were logged
+  `reject-dead` from the queue. yt-dlp on the drip Mac updated to 2026.12.6.
+
+**Not done.** A single-video lead still looks its video up once in the leads
+step and once when adding it. The audio lane does not treat the reload error
+specially.
+
 ## [Done 2026-12-09] WO-1990: one YouTube gate; lanes no longer hold each other up
 
 **What happened.** The drip's leads lane did 53 to 148 rows a day in
