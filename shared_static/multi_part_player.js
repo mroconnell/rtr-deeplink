@@ -18,9 +18,14 @@ function isHlsUrl(url, pageFormat) {
   return pageFormat === 'm3u8';
 }
 
-function browserPlaysHlsNatively() {
-  const probe = document.createElement('video');
-  return !!probe.canPlayType('application/vnd.apple.mpegurl');
+// hls.js wherever the browser has Media Source Extensions, the same rule
+// as both pages' one-file player (initNativeVideo()). Recent Chrome also
+// plays HLS natively, but its native player fetches a playlist's first
+// segments before seeking, which is what made a late link slow; hls.js
+// starts loading at the offset (startLoad). Native HLS only where hls.js
+// can't run (iPhone Safari).
+function useHlsJs() {
+  return !!(window.Hls && Hls.isSupported());
 }
 
 // A file's length in seconds, read from its metadata only (no media
@@ -46,7 +51,7 @@ function probeMediaDuration(url, pageFormat, timeoutMs = 15000) {
       }
     };
     const timer = setTimeout(() => finish(null, new Error(`timed out reading ${url}`)), timeoutMs);
-    if (isHlsUrl(url, pageFormat) && !browserPlaysHlsNatively() && window.Hls && Hls.isSupported()) {
+    if (isHlsUrl(url, pageFormat) && useHlsJs()) {
       hls = new Hls({ autoStartLoad: false });
       hls.on(Hls.Events.LEVEL_LOADED, (_evt, data) => finish(data.details.totalduration));
       hls.on(Hls.Events.MANIFEST_PARSED, () => hls.startLoad());
@@ -87,7 +92,7 @@ function markActivePart(index) {
   });
 }
 
-function createMultiPartAdapter(videoEl, parts, pageFormat) {
+function createMultiPartAdapter(videoEl, parts, pageFormat, initialTime = 0) {
   let current = 0;
   let hls = null;
   // Seconds into the file being loaded, applied once its metadata
@@ -103,11 +108,22 @@ function createMultiPartAdapter(videoEl, parts, pageFormat) {
     return index;
   }
 
-  function setSource(url) {
-    if (isHlsUrl(url, pageFormat) && !browserPlaysHlsNatively() && window.Hls && Hls.isSupported()) {
+  // Loads `url` so that the browser fetches from `offset` seconds, not
+  // from the start and then again from the seek target. A link into the
+  // middle of a long second file used to download that file's opening
+  // first (measured live, 2026-12-10: 10-15 s on Broward's Sep 8 page).
+  //   - hls.js: hold loading until the playlist is read, then start at
+  //     the offset (startLoad(offset)).
+  //   - a plain file, or Safari's own HLS: a `#t=` media fragment, which
+  //     makes the browser's first request land at the offset.
+  function setSource(url, offset) {
+    if (isHlsUrl(url, pageFormat) && useHlsJs()) {
       if (!hls) {
-        hls = new Hls();
+        hls = new Hls({ autoStartLoad: false });
         hls.attachMedia(videoEl);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          hls.startLoad(pendingOffset !== null && pendingOffset > 0 ? pendingOffset : -1);
+        });
       }
       hls.loadSource(url);
     } else {
@@ -115,7 +131,7 @@ function createMultiPartAdapter(videoEl, parts, pageFormat) {
         hls.destroy();
         hls = null;
       }
-      videoEl.src = url;
+      videoEl.src = offset > 0 ? `${url}#t=${offset.toFixed(3)}` : url;
     }
   }
 
@@ -125,7 +141,9 @@ function createMultiPartAdapter(videoEl, parts, pageFormat) {
     const rate = videoEl.playbackRate;
     const onReady = () => {
       videoEl.removeEventListener('loadedmetadata', onReady);
-      if (pendingOffset) videoEl.currentTime = pendingOffset;
+      if (pendingOffset && Math.abs(videoEl.currentTime - pendingOffset) > 0.5) {
+        videoEl.currentTime = pendingOffset;
+      }
       pendingOffset = null;
       // Loading a new file resets the speed; keep the reader's choice.
       videoEl.playbackRate = rate;
@@ -133,7 +151,7 @@ function createMultiPartAdapter(videoEl, parts, pageFormat) {
       if (resume) videoEl.play().catch(() => {});
     };
     videoEl.addEventListener('loadedmetadata', onReady);
-    setSource(parts[index].url);
+    setSource(parts[index].url, pendingOffset);
     markActivePart(index);
   }
 
@@ -170,7 +188,15 @@ function createMultiPartAdapter(videoEl, parts, pageFormat) {
     get partIndex() { return current; },
   };
 
-  loadPart(0, 0, false);
+  // The Archive page ships this <video> with preload="none" so it doesn't
+  // download part 1 before this script picks the right part. Now that the
+  // right part is chosen, let the browser load it.
+  videoEl.preload = 'auto';
+  // Open on the file a deep link points into, so a link to part 2 never
+  // starts by loading part 1.
+  const start = Math.max(0, Number(initialTime) || 0);
+  const first = partIndexAt(start);
+  loadPart(first, start - parts[first].start, false);
   return adapter;
 }
 
@@ -223,6 +249,7 @@ function renderVideoPartsList(nav, parts) {
     btn.dataset.partIndex = String(index);
     if (index === 0) btn.setAttribute('aria-current', 'true');
     btn.textContent = `Part ${index + 1}` + (part.title ? `: ${part.title}` : '');
+    btn.title = btn.textContent;
     item.appendChild(btn);
     list.appendChild(item);
   });
