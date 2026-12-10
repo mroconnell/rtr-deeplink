@@ -178,7 +178,8 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (31)
   `[IMPROVEMENT-ROUND]` Full Context entries on YouTube-backed meetings…
   [IMPROVEMENT-ROUND] Lifecycle-triggered transactional emails (Resend)…
 
-Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (81)
+Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (82)
+  [NEEDS-AUDIT] The drip's `direct` lane counts waiting pages the wrong…
   [NEEDS-AUDIT] One Portage MI chunk runs a 2 GB cloud worker out of…
   [NEEDS-AUDIT] Two pages for one Portage MI meeting: auto-generation's…
   [NEEDS-AUDIT] Tampa deep links assume the video starts at the first…
@@ -1212,6 +1213,13 @@ of human step they need.
   copy/voice, reusing/extending existing Resend infrastructure.
 
 ## Open bugs — real, root cause not settled `[NEEDS-AUDIT]`
+
+- **[NEEDS-AUDIT] The drip's `direct` lane counts waiting pages the wrong way between refreshes (found 2026-12-09, WO-1990).**
+  - **Issue**: `lane_direct` subtracts 1 from its cached count of pages waiting for a transcript each time it adds a page. Adding a page should raise it.
+  - **Impact**: between the 30-minute refreshes the lane cannot stop itself at `--direct-low-water`. At the default 180s pace it can add about 8 pages past the line.
+  - **Next action**: check why `test_direct_backlog_count_decrements_locally_on_each_ok_feed` expects a decrement, then change both if no reason holds.
+  - **Constraint**: keep the 180s default for this process until fixed.
+  - **History**: WO-1168; noticed when a 20s pace added pages quickly.
 
 - **[NEEDS-AUDIT] One Portage MI chunk runs a 2 GB cloud worker out of memory every time (found 2026-11-08, WO-1980/WO-1981).**
   - **Issue**: job 12410 and then job 12555, both Portage MI "City Council Meeting 8-11-2026" (`portagemi.cablecast.tv/internetchannel/show/305`), chunk 9 of 9, 6m49s of audio. The worker logs "Detected language 'en'" and then restarts about 90 seconds later with no error line. Render says "Ran out of memory (used over 2GB)". Unknown whether the memory goes to Whisper itself or to the last-chunk work that follows it (the early-end tail sample in `_finished_transcript_warnings()`, an ffmpeg cut). Hamilton ON (`tvhamilton.cablecast.tv/show/528`, job 12556) may be the same case.
