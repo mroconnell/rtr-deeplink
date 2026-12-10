@@ -103,7 +103,7 @@ async function initMultiPartVideo(parts, videoUrl, videoFormat) {
     return;
   }
   const video = document.getElementById('meetingVideo');
-  const adapter = createMultiPartAdapter(video, timedParts, videoFormat);
+  const adapter = createMultiPartAdapter(video, timedParts, videoFormat, getDeepLinkTime());
   activeVideoAdapter = adapter;
   wirePartButtons(adapter, timedParts);
   wireSharedControls(adapter);
