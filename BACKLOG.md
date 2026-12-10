@@ -2340,7 +2340,7 @@ actionability sections above.
 
 ### Meetings recorded as several video files: what the multi-part player does not cover yet (WO-1989) `[IMPROVEMENT-ROUND]`
 
-- **Issue**: the Archive page plays several files in order (WO-1989, `BACKLOG_DONE.md`). Not yet: (1) the resolver's own `/meeting` page (`app/static/player.js`) still plays file 1 only; (2) parts inside another site's player (YouTube, Vimeo, Wistia) or on a `NEEDS_REFRESH` platform get no parts list; (3) when each part has its own captions (Granicus Part 1 / Part 2), nothing joins them with time offsets; (4) rtr-discovery does not yet join separate shows into one meeting.
+- **Issue**: the Archive page plays several files in order (WO-1989, `BACKLOG_DONE.md`). The resolver's own `/meeting` page does too since 2026-12-10 (`shared_static/multi_part_player.js`). Not yet: (2) parts inside another site's player (YouTube, Vimeo, Wistia) or on a `NEEDS_REFRESH` platform get no parts list; (3) when each part has its own captions (Granicus Part 1 / Part 2), nothing joins them with time offsets; (4) rtr-discovery does not yet join separate shows into one meeting.
 - **Impact**: rtr-discovery's 2026-12-09 scan found 218 meetings posted as parts, 8 of them with captions (Broward Schools, Raleigh, Arlington TX are examples).
 - **Next action**: (3) then (4). The join rule Ryan saw: numbered parts with the same station, date and body; never across Regular / Special / Public Hearing or separate agenda IDs; show Morning/Evening splits to Ryan instead of joining them.
 - **Constraint**: a joined meeting must send `video_segments` on ingest, or the page gets one file. Run `scripts/backfill_video_parts.py` after the deploy that carries the migration.

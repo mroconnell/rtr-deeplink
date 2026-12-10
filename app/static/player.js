@@ -520,7 +520,21 @@ function wireReportProblemForm() {
   });
 }
 
-function initVideo(videoUrl, videoFormat, videoWarnings) {
+// A meeting recorded as several video files (ResolvedMeeting.video_segments,
+// WO-79's Swagit per-agenda-item clips) plays every file in order through
+// /shared-static/multi_part_player.js. Only for media files this page
+// plays itself -- an embedded player page (YouTube, Vimeo...) can't be
+// swapped file by file. [] for an ordinary one-file meeting, or when the
+// shared script failed to load.
+const IFRAME_VIDEO_FORMATS = new Set(['youtube', 'vimeo', 'viebit', 'champds']);
+
+function playableVideoParts(data) {
+  if (!data.video_url || IFRAME_VIDEO_FORMATS.has(data.video_format)) return [];
+  if (typeof orderedVideoParts !== 'function') return [];
+  return orderedVideoParts(data.video_segments);
+}
+
+function initVideo(videoUrl, videoFormat, videoWarnings, videoParts = []) {
   const section = document.getElementById('videoSection');
 
   if (!videoUrl) {
@@ -546,6 +560,8 @@ function initVideo(videoUrl, videoFormat, videoWarnings) {
     initViebitVideo(videoUrl);
   } else if (videoFormat === 'champds') {
     initChampdsVideo(videoUrl);
+  } else if (videoParts.length > 1) {
+    initMultiPartNativeVideo(videoParts, videoUrl, videoFormat);
   } else {
     initNativeVideo(videoUrl, videoFormat);
   }
@@ -664,6 +680,37 @@ function initNativeVideo(videoUrl, videoFormat) {
 
   const adapter = createNativeAdapter(video);
   activeVideoAdapter = adapter;
+  wireSharedControls(adapter);
+  applyDeepLink(adapter);
+}
+
+// Several files played in order (see playableVideoParts()). The adapter
+// speaks meeting time, so deep links, transcript clicks, "Go to time" and
+// "Share video at" work past the first file with no other change.
+async function initMultiPartNativeVideo(parts, videoUrl, videoFormat) {
+  let timedParts;
+  try {
+    timedParts = await resolvePartStarts(parts, videoFormat);
+  } catch (e) {
+    // Without every file's length, meeting time can't be mapped to a
+    // file: play the first one the ordinary way, with no parts list.
+    console.warn('Could not read the length of every video part:', e);
+    initNativeVideo(parts[0].url || videoUrl, videoFormat);
+    return;
+  }
+  const video = document.getElementById('meetingVideo');
+  const bigPlayBtn = document.getElementById('bigPlayButton');
+  // Same large overlay play button as initNativeVideo().
+  bigPlayBtn.hidden = false;
+  bigPlayBtn.addEventListener('click', () => video.play());
+  video.addEventListener('play', () => { bigPlayBtn.hidden = true; });
+  video.addEventListener('pause', () => { bigPlayBtn.hidden = false; });
+
+  const nav = document.getElementById('videoParts');
+  if (nav) renderVideoPartsList(nav, timedParts);
+  const adapter = createMultiPartAdapter(video, timedParts, videoFormat);
+  activeVideoAdapter = adapter;
+  wirePartButtons(adapter, timedParts);
   wireSharedControls(adapter);
   applyDeepLink(adapter);
 }
@@ -1469,7 +1516,12 @@ async function init() {
     // case. #videoError itself stays reserved as before for genuine native-
     // <video>/HLS playback failures on top of that, a narrower case set later
     // by initVideo() where a video legitimately exists but failed to load.
-    const videoWarnings = data.video_warnings || [];
+    let videoWarnings = data.video_warnings || [];
+    if (playableVideoParts(data).length) {
+      // swagit.py's WO-79 warning says only the first clip plays. With the
+      // multi-part player that stops being true, so it isn't shown.
+      videoWarnings = videoWarnings.filter((w) => !String(w).startsWith('This meeting is split into '));
+    }
     if (videoWarnings.length) {
       const target = document.getElementById(data.video_url ? 'videoError' : 'videoWarnings');
       renderWarnings(target, videoWarnings);
@@ -1541,7 +1593,7 @@ async function init() {
     }
   }
 
-  initVideo(data.video_url, data.video_format, data.video_warnings);
+  initVideo(data.video_url, data.video_format, data.video_warnings, playableVideoParts(data));
 }
 
 // The best-effort page's video line: a plain, tentative "here's what we

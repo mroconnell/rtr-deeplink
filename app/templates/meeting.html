@@ -44,6 +44,9 @@
             <svg viewBox="0 0 68 68" width="68" height="68" aria-hidden="true"><circle cx="34" cy="34" r="34" fill="rgba(0,0,0,0.55)"/><path d="M27 20 L48 34 L27 48 Z" fill="#fff"/></svg>
           </button>
         </div>
+        {#- A meeting recorded as several files: filled and kept in step by
+           player.js through /shared-static/multi_part_player.js. #}
+        <nav class="video-parts" id="videoParts" aria-label="Parts of this meeting" hidden></nav>
         <div id="videoError" class="error" hidden></div>
         <div class="video-subtoolbar">
           <button id="toggleAutoScrollBtn" class="btn btn-outline-secondary" title="Toggle auto-scroll">Auto-scroll: <span id="autoScrollState">Off</span></button>
@@ -168,5 +171,6 @@
      adapter and calls initPlaybackSpeed() from wireSharedControls. -#}
   <script src="/shared-static/playback_speed.js"></script>
   <script src="/shared-static/meeting_tools.js"></script>
+  <script src="/shared-static/multi_part_player.js"></script>
   <script src="/static/player.js"></script>
 {% endblock %}

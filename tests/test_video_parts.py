@@ -172,3 +172,18 @@ async def test_one_file_page_has_no_parts_list():
     html = client.get(f"/m/{result['slug']}").text
     assert 'id="videoParts"' not in html
     assert "data-video-parts=" not in html
+
+
+def test_both_meeting_pages_load_the_shared_multi_part_player():
+    # The player layer lives in one shared file; a page that forgets the
+    # <script> silently falls back to playing only the first file.
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    for template in (
+        "archive/templates/meeting_page.html",
+        "app/templates/meeting.html",
+    ):
+        html = (root / template).read_text()
+        assert "/shared-static/multi_part_player.js" in html, template
+    assert 'id="videoParts"' in (root / "app/templates/meeting.html").read_text()
