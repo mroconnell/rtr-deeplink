@@ -488,11 +488,11 @@
              attaches on top for browsers that need it; Safari's native
              HLS support uses this directly) -- it just gives crawlers a
              real, matching URL to find without needing JS to run first. #}
-          <video id="meetingVideo" controls playsinline preload="auto">
+          <video id="meetingVideo" controls playsinline preload="{{ 'none' if player_video_parts else 'auto' }}">
             <source src="{{ player_video_url }}" type="application/vnd.apple.mpegurl">
           </video>
           {% else %}
-          <video id="meetingVideo" controls playsinline preload="auto" src="{{ player_video_url }}"></video>
+          <video id="meetingVideo" controls playsinline preload="{{ 'none' if player_video_parts else 'auto' }}" src="{{ player_video_url }}"></video>
           {% endif %}
         </div>
         {% if player_video_parts %}
@@ -504,7 +504,7 @@
           <span class="video-parts-label">This meeting was recorded in {{ player_video_parts|length }} parts:</span>
           <ol class="video-parts-list">
             {% for part in player_video_parts %}
-            <li><button type="button" class="video-part-btn{% if loop.first %} active{% endif %}" data-part-index="{{ loop.index0 }}"{% if loop.first %} aria-current="true"{% endif %}>Part {{ loop.index }}{% if part.title %}: {{ part.title }}{% endif %}</button></li>
+            <li><button type="button" class="video-part-btn{% if loop.first %} active{% endif %}" data-part-index="{{ loop.index0 }}" title="Part {{ loop.index }}{% if part.title %}: {{ part.title }}{% endif %}"{% if loop.first %} aria-current="true"{% endif %}>Part {{ loop.index }}{% if part.title %}: {{ part.title }}{% endif %}</button></li>
             {% endfor %}
           </ol>
         </nav>

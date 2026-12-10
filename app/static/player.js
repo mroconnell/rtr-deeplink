@@ -708,7 +708,7 @@ async function initMultiPartNativeVideo(parts, videoUrl, videoFormat) {
 
   const nav = document.getElementById('videoParts');
   if (nav) renderVideoPartsList(nav, timedParts);
-  const adapter = createMultiPartAdapter(video, timedParts, videoFormat);
+  const adapter = createMultiPartAdapter(video, timedParts, videoFormat, getDeepLinkTime());
   activeVideoAdapter = adapter;
   wirePartButtons(adapter, timedParts);
   wireSharedControls(adapter);
