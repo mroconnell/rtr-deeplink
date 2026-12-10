@@ -188,8 +188,10 @@ VIMEO_STATE_DIR = Path.home() / ".rtr" / "vimeo_drip"
 NEEDS_YOUTUBE_HANDOFF = DEFAULT_STATE_DIR / "needs_youtube.txt"
 # Lanes that only exist in the YouTube process (feed is shared with Vimeo).
 YOUTUBE_ONLY_LANES = ("captions", "audio", "leads")
-# A process with no YouTube lane only waits to be polite to government sites.
-NON_YOUTUBE_SPACING_SECONDS = 20.0
+# The Vimeo process only waits to be polite. The direct process keeps the
+# YouTube drip's pace: each page it adds goes to the cloud transcription
+# workers, and its waiting-page count is only re-read every 30 minutes.
+VIMEO_SPACING_SECONDS = 20.0
 
 # WO-1027 (2026-09-25): the `leads` lane. Ryan's hand-check spec for
 # youtube_channel_leads.csv (Steps 2-4 in scripts/youtube_leads_fetch.py's
@@ -1944,7 +1946,7 @@ async def run(args) -> None:
     spacing = (
         args.spacing_seconds
         if args.spacing_seconds is not None
-        else (SPACING_SECONDS if kind == "youtube" else NON_YOUTUBE_SPACING_SECONDS)
+        else (VIMEO_SPACING_SECONDS if kind == "vimeo" else SPACING_SECONDS)
     )
     state_dir.mkdir(parents=True, exist_ok=True)
     lock = open(state_dir / "lock", "w")
@@ -1985,7 +1987,7 @@ async def run(args) -> None:
         model_size=args.model_size,
         cpu_threads=args.cpu_threads,
         direct_low_water=args.direct_low_water,
-        jitter=SPACING_JITTER_SECONDS if kind == "youtube" else spacing / 2,
+        jitter=spacing / 2 if kind == "vimeo" else SPACING_JITTER_SECONDS,
     )
     drip.fed_pages_csv = state_dir / "fed_pages.csv"
     drip.dead_videos_csv = state_dir / "dead_videos.csv"
@@ -2057,8 +2059,8 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         default=None,
         help=(
-            f"gap between turns (default {SPACING_SECONDS:.0f}s for the YouTube "
-            f"process, {NON_YOUTUBE_SPACING_SECONDS:.0f}s for direct and vimeo)"
+            f"gap between turns (default {SPACING_SECONDS:.0f}s; "
+            f"{VIMEO_SPACING_SECONDS:.0f}s for the vimeo process)"
         ),
     )
     p.add_argument("--audio-per-day", type=int, default=AUDIO_DOWNLOADS_PER_DAY)
