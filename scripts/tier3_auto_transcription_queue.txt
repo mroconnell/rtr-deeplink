@@ -1160,7 +1160,7 @@ https://www.youtube.com/watch?v=3RuBXn6XpjM		us:place:3615297
 https://www.youtube.com/watch?v=mfXEVp7m010		us:sd:3606420
 https://www.youtube.com/watch?v=fq7-hSdfJws		us:sd:5101380
 https://www.youtube.com/watch?v=8Klho0k0rNA		us:sd:2730480
-https://youtu.be/XldQidByGwYhttps://youtu.be/XldQidByGwY		us:sd:1728650
+https://youtu.be/XldQidByGwY		us:sd:1728650
 https://www.youtube.com/watch?v=RrgTQVqEh8w		us:sd:0624030
 https://www.youtube.com/embed/BZGZhoOWWo4?si=gBX1xWLFENH4keXl		us:sd:3904700
 https://www.youtube.com/watch?v=0RkFTRuQGao		us:place:1973515
@@ -1279,7 +1279,7 @@ https://www.youtube.com/watch?v=ggnoGXD8kl0		us:place:4248912
 https://www.youtube.com/watch?v=njtqDiv45SQ		ca:csd:2475040
 https://www.youtube.com/watch?v=AD8hj1_2ADY		us:sd:4202670
 https://www.youtube.com/watch?v=_a9Bg1Q1uLo		us:place:4631060
-https://www.youtube.com/embed/AhpNcwuR3bA?enablejsapi=1&autoplay=0&cc_load_policy=0&cc_lang_pref=&iv_load_policy=1&loop=0&rel=1&fs=1&playsinline=0&autohide=2&theme=dark&color=red&controls=1&disablekb=0&		us:cousub:3602751891
+https://www.youtube.com/watch?v=AhpNcwuR3bA		us:cousub:3602751891
 https://www.youtube.com/watch?v=EeKP4iClaVQ		us:sd:3703990
 https://youtu.be/vq9-x4OznSc		us:sd:4219500
 https://www.youtube.com/watch?v=Z08XmlFHVBI		us:cousub:2605531580
