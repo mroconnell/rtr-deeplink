@@ -178,7 +178,8 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (31)
   `[IMPROVEMENT-ROUND]` Full Context entries on YouTube-backed meetings…
   [IMPROVEMENT-ROUND] Lifecycle-triggered transactional emails (Resend)…
 
-Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (81)
+Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (82)
+  [NEEDS-AUDIT] The drip's `direct` lane counts waiting pages the wrong…
   [NEEDS-AUDIT] One Portage MI chunk runs a 2 GB cloud worker out of…
   [NEEDS-AUDIT] Two pages for one Portage MI meeting: auto-generation's…
   [NEEDS-AUDIT] Tampa deep links assume the video starts at the first…
@@ -1136,7 +1137,7 @@ of human step they need.
 
 - **Issue**: Vimeo captions work (PR #643), but pages filed before then are video-only (32 pages across 18 governments on 2026-09-23). WO-1147 built the `vimeo` drip lane (`GET /internal/transcript-wanted?platform=vimeo`). It is not in the default `--lanes`, and as of 2026-10-12 (WO-1961) it is still off.
 - **Impact**: up to 32 pages could show real captions, and Vimeo queue lines could skip paid transcription.
-- **Next action**: Ryan restarts the drip with `--lanes captions,feed,audio,vimeo` (plus `direct` if used), then checks a fresh count of untranscribed Vimeo pages.
+- **Next action**: start the separate Vimeo process (`--lanes vimeo,feed`, WO-1990; see `docs/YOUTUBE_DRIP_RUNBOOK.md`), then check a fresh count of untranscribed Vimeo pages.
 - **History**: WO-1146/1147 (2026-09-27), WO-1961 (feed lane skips Vimeo lines while the lane is off).
 
 ### `[JUST-DO-IT]` Render *pipeline minutes* — build volume cut twice, still at the allowance
@@ -1212,6 +1213,13 @@ of human step they need.
   copy/voice, reusing/extending existing Resend infrastructure.
 
 ## Open bugs — real, root cause not settled `[NEEDS-AUDIT]`
+
+- **[NEEDS-AUDIT] The drip's `direct` lane counts waiting pages the wrong way between refreshes (found 2026-12-09, WO-1990).**
+  - **Issue**: `lane_direct` subtracts 1 from its cached count of pages waiting for a transcript each time it adds a page. Adding a page should raise it.
+  - **Impact**: between the 30-minute refreshes the lane cannot stop itself at `--direct-low-water`. At the default 180s pace it can add about 8 pages past the line.
+  - **Next action**: check why `test_direct_backlog_count_decrements_locally_on_each_ok_feed` expects a decrement, then change both if no reason holds.
+  - **Constraint**: keep the 180s default for this process until fixed.
+  - **History**: WO-1168; noticed when a 20s pace added pages quickly.
 
 - **[NEEDS-AUDIT] One Portage MI chunk runs a 2 GB cloud worker out of memory every time (found 2026-11-08, WO-1980/WO-1981).**
   - **Issue**: job 12410 and then job 12555, both Portage MI "City Council Meeting 8-11-2026" (`portagemi.cablecast.tv/internetchannel/show/305`), chunk 9 of 9, 6m49s of audio. The worker logs "Detected language 'en'" and then restarts about 90 seconds later with no error line. Render says "Ran out of memory (used over 2GB)". Unknown whether the memory goes to Whisper itself or to the last-chunk work that follows it (the early-end tail sample in `_finished_transcript_warnings()`, an ffmpeg cut). Hamilton ON (`tvhamilton.cablecast.tv/show/528`, job 12556) may be the same case.

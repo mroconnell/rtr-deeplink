@@ -15,51 +15,58 @@ all three jobs, slowly and steadily, so YouTube never sees a burst:
 | captions | pages on the site waiting for a transcript | asks YouTube for the video's captions and puts them on the page; if the channel disabled captions, marks the page so nobody asks again | one page every 3–4 minutes |
 | feed | the YouTube lines in `scripts/tier3_auto_transcription_queue.txt` (the GitHub feed leaves these alone, WO-1064) | turns each into a site page (same checks as the GitHub feed), then the captions lane fetches its captions next | same budget |
 | audio | readers' "Request Transcript from Audio" presses on YouTube meetings first (WO-1969), then pages marked "captions disabled" | downloads the audio and transcribes it with Whisper on this Mac | at most 3 downloads a day (raise only after a week without a block); at most 1 of the 3 goes to reader requests |
-| vimeo | pages on the site waiting for a transcript, `video_format=vimeo` (WO-1147, 2026-09-27, **opt-in — not in the default `--lanes`**) | resolves the video locally through the Vimeo adapter, the same way a real browser would, and either puts the real captions on the page or records a permanent "no captions" marker | same shared spacing as the other lanes — **not** the same shared YouTube budget (see below) |
-| direct | the non-YouTube, non-Vimeo lines in `scripts/tier3_auto_transcription_queue.txt` (WO-1168, 2026-09-29, **opt-in — not in the default `--lanes`**) | turns each into a site page the same way the `feed` lane does, straight from this Mac's office connection — only while the cloud workers have fewer than `--direct-low-water` (default 10) non-YouTube, non-Vimeo pages still waiting for a transcript | same shared budget as captions/feed/audio (a fed page can itself embed YouTube) |
+| vimeo | pages on the site waiting for a transcript, `video_format=vimeo` (WO-1147, 2026-09-27, **opt-in — not in the default `--lanes`**) | resolves the video locally through the Vimeo adapter, the same way a real browser would, and either puts the real captions on the page or records a permanent "no captions" marker | its own process and its own gap (default 20s) |
+| direct | the non-YouTube, non-Vimeo lines in `scripts/tier3_auto_transcription_queue.txt` (WO-1168, 2026-09-29, **opt-in — not in the default `--lanes`**) | turns each into a site page the same way the `feed` lane does, straight from this Mac's office connection — only while the cloud workers have fewer than `--direct-low-water` (default 10) non-YouTube, non-Vimeo pages still waiting for a transcript | its own process and gap (default 180s, as before); makes no YouTube request |
 
-Every YouTube request comes out of one shared budget: about one every
-three to four minutes. That pace ran five hours on 2026-09-11 with no
-block, where the old once-a-day burst was blocked after 9–38 pages.
+## One gate, three processes (WO-1990)
 
-**Why there's a `vimeo` lane here at all, and why it's different from the
-other three.** As of 2026-09-26, Render's own cloud IP gets a challenge
-page on every Vimeo caption fetch — the same structural problem YouTube
-has always had for this service (see `BACKLOG.md`'s "Vimeo blocks Render"
-entry). `app/platforms/vimeo.py`'s resolver still works fine from an
-ordinary residential/office IP, so it needs the same "fetch here, push to
-the Archive" treatment. But Vimeo is a **completely different host**, not
-part of YouTube's own request budget — there is no shared rate-limit
-reason to pace it jointly with the three lanes above. It's bundled into
-this same process purely for **operational convenience**: one always-on
-Mac, one tick loop, one state file, one lock file — not because Vimeo
-shares YouTube's block sensitivity. It reuses the same
-`--spacing-seconds` every other lane uses (no separate pacing knob) and
-has its own independent block ladder, entirely separate from the
-YouTube-family one. **It is not in the default `--lanes` value** — add it
-explicitly the first time it's wanted:
-`--lanes captions,feed,audio,vimeo`.
+The YouTube drip's only shared limit is the **YouTube gate**: one turn
+about every three to four minutes, one YouTube fetch per turn. That pace
+ran five hours on 2026-09-11 with no block, where the old once-a-day burst
+was blocked after 9–38 pages. Lanes do not otherwise hold each other up:
 
-**Why there's a `direct` lane here at all.** As of 2026-09-29, most of
+- Captions go first, then new queue lines, then an audio download, and
+  leads fill the turns left over.
+- A lead that needs a second fetch (the video is not a meeting, so the
+  drip looks at its channel) waits a gap before the second one. So does the
+  channel listing after a dead video.
+- The `audio` lane's turn is the download. Whisper then runs in the
+  background, one job at a time, while the other lanes carry on.
+- A lane that fails before picking an item (the Archive refusing a request,
+  say) is logged and skipped; the lanes after it still run. The drip pauses
+  only when a lane failed and nothing else had work.
+
+**`vimeo` and `direct` each run as their own process**, with their own
+state, lock, log and gap, so neither can hold up the YouTube gate. The
+drip refuses to start if you put them in the same `--lanes` as the
+YouTube lanes (`vimeo` may be paired with `feed`, which then feeds only
+Vimeo lines).
+
+| Process | Command (after `caffeinate -is .venv/bin/python scripts/youtube_drip.py`) | State folder |
+|---|---|---|
+| YouTube | `--lanes captions,feed,audio,leads` | `~/.rtr/youtube_drip/` |
+| Vimeo | `--lanes vimeo,feed` | `~/.rtr/vimeo_drip/` |
+| Non-YouTube adds | `--lanes direct` | `~/.rtr/direct_drip/` |
+
+The Vimeo and `direct` processes install `youtube_fetch_guard`, so they
+make no YouTube request. A `direct` line that turns out to embed YouTube is
+written to `~/.rtr/youtube_drip/needs_youtube.txt`; the YouTube drip's
+`feed` lane takes it in a gate turn. `advance` reads all three state
+folders. On first start, the new processes copy what the combined drip had
+already done.
+
+**Why Vimeo needs this Mac at all.** As of 2026-09-26, Render's own cloud
+IP gets a challenge page on every Vimeo caption fetch (see `BACKLOG.md`'s
+"Vimeo blocks Render" entry). `app/platforms/vimeo.py` works from an
+ordinary residential/office IP, so the Vimeo process fetches here and
+pushes to the Archive.
+
+**Why there is a `direct` process.** Most of
 `scripts/tier3_auto_transcription_queue.txt` is Granicus, Cablecast and
-similar hosts that refuse GitHub Actions' own IP addresses outright (HTTP
-403), even with the correct Referer/User-Agent — confirmed live: the
-GitHub workflow's last real run ingested 0 of 12 lines. That workflow was
-the only thing feeding new non-YouTube meetings onto the site, so both
-cloud transcription workers went idle (0 active jobs, 1 finished in a
-day) with real work still sitting in the queue. The same push, run from
-this Mac's office connection, works — the `direct` lane is that push,
-run continuously instead of once every 6 hours, and demand-gated
-(`--direct-low-water`, default 10) so it tops the queue up rather than
-feeding the whole remainder in one burst. It is **opt-in — add it
-explicitly**: `--lanes captions,feed,audio,direct` (or add `vimeo` too if
-that's also running: `--lanes captions,feed,audio,vimeo,direct`). Unlike
-`vimeo`, it shares the YouTube-family spacing and block ladder — a
-Granicus or CivicClerk page can itself embed a YouTube video, so a
-`direct` push can still trip a YouTube block. The GitHub feed workflow
-(`.github/workflows/feed-tier3-transcription.yml`) is retired in favor of
-this lane (see its own header comment) but stays in the repo, disabled,
-rather than deleted.
+similar hosts that refuse GitHub Actions' IP addresses (HTTP 403). The
+`direct` process adds those pages from this Mac's connection, only while
+the cloud workers have fewer than `--direct-low-water` (default 10)
+non-YouTube, non-Vimeo pages waiting.
 
 **A line the GitHub feed keeps isn't always this Mac's job.** The feed
 tags a kept line in `tier3_auto_transcription_queue_feed_log.csv` two
@@ -262,8 +269,8 @@ pushes that item to the back of its queue: it is skipped for 4 hours, then
 8, 16 and so on up to 48. The other lanes keep their turns in the meantime.
 Each push-back writes one line to `~/.rtr/youtube_drip/alerts.log`, logs an
 `!!! DRIP ALERT` at ERROR level and raises a macOS notification. A failure
-before any item is picked (the Archive down) still pauses the whole drip
-for 5 minutes, as before. The strike counts live in `state.json`
+before any item is picked skips that lane; the drip pauses for 5 minutes
+only when no other lane had work (WO-1990). The strike counts live in `state.json`
 (`strikes`, `deferred_until`); a success clears an item's strikes.
 
 The drip also puts its `drip.log` handler back if a library removes it. The
@@ -309,8 +316,8 @@ answer that list, the lane logs a warning and works the backlog as before.
 ## Options
 
 ```
---lanes captions,feed,audio,vimeo,direct   run a subset (vimeo and direct are opt-in, not in the default)
---spacing-seconds 180                      seconds between requests (do not lower)
+--lanes captions,feed,audio,leads          run a subset (vimeo and direct are separate processes, see above)
+--spacing-seconds 180                      gap between turns (do not lower for YouTube); vimeo defaults to 20
 --audio-per-day 3                          audio downloads per day
 --direct-low-water 10                      direct lane: feed while fewer than this many non-YouTube/non-Vimeo pages are waiting
 --model-size small                         Whisper model for the audio lane (default: sized from RAM)

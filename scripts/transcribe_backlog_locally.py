@@ -158,7 +158,7 @@ import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 import certifi
 
@@ -1028,6 +1028,7 @@ async def transcribe_meeting(
     chunk_cooldown_seconds: float = 0.0,
     thermal_poll_seconds: float = 30.0,
     video_url: Optional[str] = None,
+    on_youtube_downloaded: Optional[Callable[[], None]] = None,
 ) -> dict:
     """Re-resolves `source_url` fresh (HLS/signed URLs can go stale, same
     reasoning as worker/main.py's own re-resolve-before-each-chunk), probes
@@ -1191,6 +1192,11 @@ async def transcribe_meeting(
                 "reason": f"yt-dlp audio download failed after {MEDIA_ATTEMPTS} attempt(s): "
                 f"{type(e).__name__}: {str(e)[:200]}",
             }
+        finally:
+            # WO-1990: the drip's YouTube turn ends here. Everything after
+            # this point (extraction, Whisper) makes no YouTube request.
+            if on_youtube_downloaded is not None:
+                on_youtube_downloaded()
         if raw_path is None:
             youtube_audio_tmpdir.cleanup()
             return {"ok": False, "reason": f"yt-dlp audio download failed: {dl_reason}"}
@@ -1773,8 +1779,13 @@ async def process_one(
     resume: bool = True,
     chunk_cooldown_seconds: float = 0.0,
     thermal_poll_seconds: float = 30.0,
+    on_youtube_downloaded: Optional[Callable[[], None]] = None,
 ) -> dict:
     """Returns {"slug", "status": "ingested"|"skipped"|"failed", "detail"}.
+
+    `on_youtube_downloaded` (WO-1990): called once, as soon as a YouTube
+    audio download has finished or failed. The drip uses it to end its
+    YouTube turn while Whisper carries on in the background.
 
     `chunk_seconds_override`/`engine_kind`: see _resolve_chunk_seconds() --
     the actual chunk size used is decided here, per meeting, once this
@@ -1829,6 +1840,7 @@ async def process_one(
         chunk_cooldown_seconds=chunk_cooldown_seconds,
         thermal_poll_seconds=thermal_poll_seconds,
         video_url=page.get("video_url"),
+        on_youtube_downloaded=on_youtube_downloaded,
     )
     if not result["ok"]:
         return {"slug": slug, "status": "skipped", "detail": result["reason"]}

@@ -14,7 +14,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
@@ -370,7 +370,12 @@ def entries_from_dump(data, cap=8):
     return out
 
 
-def process_row(row) -> Verdict:
+def process_row(row, before_next_fetch: Optional[Callable[[], None]] = None) -> Verdict:
+    """`before_next_fetch` (WO-1990): called right before a second YouTube
+    fetch (a single video that is not a meeting leads to a look at its
+    channel). The drip passes a function that waits for its next turn, so
+    every YouTube fetch gets its own gap. The first fetch is not preceded
+    by a call: the caller already waited for it."""
     gid = (row.get("gov_id") or "").strip()
     gov_name = row.get("government") or gid
     gov_state = row.get("state") or ""
@@ -444,6 +449,8 @@ def process_row(row) -> Verdict:
                 "not a meeting on its own; channel id unavailable to walk further",
                 n_candidates_seen=1,
             )
+        if before_next_fetch is not None:
+            before_next_fetch()
         return _walk_channel(
             chan_url,
             gid,
