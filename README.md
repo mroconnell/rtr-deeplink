@@ -1596,8 +1596,7 @@ caffeinate -s python scripts/transcribe_backlog_locally.py --cpu-threads 2 --chu
 - **YouTube is the one platform that IS a full download (WO-136,
   2026-09-09).** A `youtube.com/embed/{id}` URL isn't ffmpeg-readable
   directly, so `transcribe_meeting()` downloads the video's audio once via
-  yt-dlp (`_yt_dlp_download_best_audio()`, same `player_client` fallback
-  order as `YouTubeAssetFinder`), converts it through the same
+  yt-dlp (`_yt_dlp_download_best_audio()`, yt-dlp's default clients), converts it through the same
   `extract_full_audio()` step every other platform's whole-audio-cache
   path uses, and every chunk after that is a local slice — no per-chunk
   network. This exists specifically for a YouTube channel that disabled

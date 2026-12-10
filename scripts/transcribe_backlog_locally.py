@@ -979,17 +979,8 @@ def _yt_dlp_download_best_audio(
     slice_cached_audio() touches it, with no separate conversion path to
     maintain.
 
-    Same `player_client` fallback order as YouTubeAssetFinder._extract_info()
-    (app/platforms/youtube.py) -- android/ios/tv before web, since those
-    have historically not enforced YouTube's "Sign in to confirm you're
-    not a bot" check that hit Render's server IP (see that function's own
-    docstring). This is a genuinely different request shape from the
-    caption-fetch endpoint currently 429-blocked from this Mac (see
-    docs/investigations/youtube_429_block.md) -- a real media/audio
-    stream download, not the caption-track JSON/VTT endpoint -- so the
-    two are expected to have independent availability, which is exactly
-    what main()'s own one-URL confirmation step before a full run exists
-    to check rather than assume.
+    yt-dlp's default clients (WO-1991). This is a media/audio stream download, not the caption-track
+    endpoint, so the two can be available independently.
 
     Blocking (yt-dlp's downloader is synchronous, like
     YouTubeAssetFinder._extract_info()) -- callers must run this via
@@ -1003,9 +994,6 @@ def _yt_dlp_download_best_audio(
         "quiet": True,
         "no_warnings": True,
         "noplaylist": True,
-        "extractor_args": {
-            "youtube": {"player_client": ["android", "ios", "tv", "web"]}
-        },
     }
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:

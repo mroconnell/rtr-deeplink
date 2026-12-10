@@ -31,6 +31,14 @@ the daily launchd burst was blocked within 9-38 pages every morning):
             most AUDIO_REQUEST_SLOTS_PER_DAY (1) of the daily downloads;
             see pick_audio_page().
 
+leads     (WO-1027) one channel from the leads file per turn. A video that
+            looks like a meeting is added as a page on the next turn
+            (WO-1991); if that cannot finish, its line is buffered for the
+            queue instead.
+
+A "page needs to be reloaded" error from yt-dlp never consumes a line or a
+lead (WO-1991).
+
 A block signal (429, IpBlocked, "Sign in to confirm you're not a bot")
 pauses every lane and sleeps 15 min, then 30, 1 h, 2 h, 4 h (cap); a
 success resets the ladder. The audio lane has its own ladder because its
@@ -239,6 +247,12 @@ DEFAULT_DIRECT_LOW_WATER = 10
 # logged and retried after this fixed pause. Not the block ladder: a flaky
 # Archive is a different failure from a YouTube block and gets no escalation.
 TRANSIENT_ERROR_SLEEP_SECONDS = 300.0
+
+# WO-1991: a YouTube-tool error, not a dead video (seen 2026-12-09/10 with
+# yt-dlp 2026.8.19). Nothing that hits it is consumed; it is retried later.
+RELOAD_ERROR_TEXT = "page needs to be reloaded"
+RELOAD_RETRY_SECONDS = 4 * 3600.0
+RELOAD_ALERT_AT = 5
 
 _BLOCK_PATTERNS = (
     "ipblocked",
@@ -819,6 +833,10 @@ class State:
         self.data["today"] = {}
 
 
+def is_reload_error(text: str) -> bool:
+    return RELOAD_ERROR_TEXT in (text or "").lower()
+
+
 # --- the drip ---------------------------------------------------------------
 
 
@@ -1087,6 +1105,100 @@ class Drip:
         logger.info("vimeo    %-8s %s -- %s", status.upper(), slug, detail[:140])
         return True, None
 
+    def _retry_later(self, key: str, detail: str) -> None:
+        """WO-1991: set one item aside for a few hours without consuming it."""
+        self.state.data.setdefault("deferred_until", {})[key] = (
+            time.time() + RELOAD_RETRY_SECONDS
+        )
+        # tick() clears the deferral of an item it counts as handled.
+        self.current_item = None
+        self.state.bump("youtube_reload_errors")
+        logger.warning("retry later %s -- %s", key, detail[:160])
+        if self.state.data["today"]["youtube_reload_errors"] == RELOAD_ALERT_AT:
+            self._alert(
+                f"{RELOAD_ALERT_AT} YouTube '{RELOAD_ERROR_TEXT}' errors today; "
+                "check for a yt-dlp update"
+            )
+
+    async def _record_add(
+        self,
+        session: aiohttp.ClientSession,
+        url: str,
+        src: Optional[str],
+        result: str,
+    ) -> None:
+        """Bookkeeping for one finished add (added, or refused for good)."""
+        self.state.data["fed"][url] = result[:200]
+        if not result.startswith("[OK]"):
+            self.state.bump("fed_skipped")
+            if "reject-dead" in result:
+                await self._dead_video_followup(
+                    session,
+                    {"slug": "", "source_url_normalized": src or url, "video_url": url},
+                    result,
+                )
+            return
+        self.state.bump("fed_ok")
+        slug = slug_from_page_url(result.split("->", 1)[-1].strip())
+        if slug and slug not in self.state.data["prefer"]:
+            self.state.data["prefer"].append(slug)
+        if slug and self.fed_pages_csv is not None:
+            try:
+                export_row = await lookup_recent_page(session, slug) or {"slug": slug}
+            except (
+                Exception
+            ) as e:  # identity lookup is bookkeeping, never a reason to stop
+                logger.warning("identity lookup failed for %s: %s", slug, e)
+                export_row = {"slug": slug}
+            row = fed_page_row(
+                export_row,
+                queue_url=url,
+                source_url=src,
+                fed_at=time.strftime("%Y-%m-%dT%H:%M:%S"),
+            )
+            append_fed_page_row(self.fed_pages_csv, row)
+            if row["needs_review"]:
+                self.state.bump("fed_needs_review")
+
+    async def _add_lead(
+        self, session: aiohttp.ClientSession, url: str, gid: str
+    ) -> Optional[float]:
+        """WO-1991 (Ryan, 2026-12-10): a lead's meeting becomes a page on the
+        next YouTube turn instead of waiting on the list. Anything that does
+        not finish goes to the local buffer, which `advance` folds into the
+        queue for the feed lane. Returns a sleep on a YouTube block."""
+        from app.platforms.queue_probe import append_queue_line
+        from scripts import feed_tier3_auto_transcription as feed
+
+        if url in self.state.data["fed"]:
+            return None
+        override = None
+        # Without a gov_id the add could only answer NO-OWNER.
+        if gid and not self.dry_run:
+            wait = self._gate_wait_seconds()
+            logger.info("gate     waiting %.0fs before adding this lead", wait)
+            await asyncio.sleep(wait)
+            try:
+                result = await feed._push_if_has_video(
+                    session,
+                    url,
+                    None,
+                    gid,
+                    probe_sidecar_path=LOCAL_PROBE_SIDECAR_PATH,
+                )
+            except Exception as e:  # the line must not be lost
+                result = f"[FAIL] {type(e).__name__}: {e}"
+            logger.info("leads    add %s", result[:180])
+            if is_block_text(result):
+                override = self._block("blocked_until", "block_level", result)
+            elif result.startswith("[OK]") or (
+                result.startswith("[SKIP]") and not is_reload_error(result)
+            ):
+                await self._record_add(session, url, None, result)
+                return None
+        append_queue_line(url, gov_id=gid, queue_path=LOCAL_LEADS_QUEUE_BUFFER)
+        return override
+
     async def lane_feed(
         self, session: aiohttp.ClientSession
     ) -> Tuple[bool, Optional[float]]:
@@ -1137,39 +1249,10 @@ class Drip:
             )
         if is_block_text(result):
             return True, self._block("blocked_until", "block_level", result)
-        fed[url] = result[:200]
-        if result.startswith("[OK]"):
-            self.state.bump("fed_ok")
-            slug = slug_from_page_url(result.split("->", 1)[-1].strip())
-            if slug and slug not in self.state.data["prefer"]:
-                self.state.data["prefer"].append(slug)
-            if slug and self.fed_pages_csv is not None:
-                try:
-                    export_row = await lookup_recent_page(session, slug) or {
-                        "slug": slug
-                    }
-                except (
-                    Exception
-                ) as e:  # identity lookup is bookkeeping, never a reason to stop
-                    logger.warning("identity lookup failed for %s: %s", slug, e)
-                    export_row = {"slug": slug}
-                row = fed_page_row(
-                    export_row,
-                    queue_url=url,
-                    source_url=src,
-                    fed_at=time.strftime("%Y-%m-%dT%H:%M:%S"),
-                )
-                append_fed_page_row(self.fed_pages_csv, row)
-                if row["needs_review"]:
-                    self.state.bump("fed_needs_review")
-        else:
-            self.state.bump("fed_skipped")
-            if "reject-dead" in result:
-                await self._dead_video_followup(
-                    session,
-                    {"slug": "", "source_url_normalized": src or url, "video_url": url},
-                    result,
-                )
+        if is_reload_error(result):
+            self._retry_later(f"feed|{url}", result)
+            return True, None
+        await self._record_add(session, url, src, result)
         self.state.data["block_level"] = 0
         logger.info("feed     %s", result[:180])
         return True, None
@@ -1520,10 +1603,8 @@ class Drip:
         self, session: aiohttp.ClientSession
     ) -> Tuple[bool, Optional[float]]:
         """WO-1027: one row of youtube_channel_leads.csv per tick, Ryan's
-        2026-09-25 hand-check spec (scripts/youtube_leads_fetch.py). No
-        `session` use -- yt-dlp is a subprocess, not this process's own
-        aiohttp client -- but the signature matches every other lane's so
-        `tick()` doesn't need a special case."""
+        2026-09-25 hand-check spec (scripts/youtube_leads_fetch.py). A pass
+        is added as a page on the next turn (_add_lead())."""
         import csv
         import json
 
@@ -1568,18 +1649,18 @@ class Drip:
                 "blocked_until", "block_level", f"leads lane: {verdict.reason}"
             )
 
+        if verdict.verdict == "needs-human" and is_reload_error(verdict.reason):
+            self._retry_later(f"leads|{row['channel_url']}", verdict.reason)
+            return True, None
+
+        override = None
         done.add(row["channel_url"])
         if verdict.verdict == "pass" and verdict.picked_video_url:
             gid = (row.get("gov_id") or "").strip()
             if gid:
                 passed_govs.add(gid)
-            from app.platforms.queue_probe import append_queue_line
-
-            append_queue_line(
-                verdict.picked_video_url,
-                gov_id=gid,
-                queue_path=LOCAL_LEADS_QUEUE_BUFFER,
-            )
+            # Before the progress write: a stop in the middle redoes the row.
+            override = await self._add_lead(session, verdict.picked_video_url, gid)
 
         LEADS_PROGRESS_PATH.parent.mkdir(parents=True, exist_ok=True)
         LEADS_PROGRESS_PATH.write_text(
@@ -1610,7 +1691,7 @@ class Drip:
             row.get("government") or row.get("gov_id"),
             verdict.reason[:140],
         )
-        return True, None
+        return True, override
 
     async def tick(self, session: aiohttp.ClientSession, status_csv: Path) -> float:
         """One scheduling step. Returns how long to sleep before the next."""

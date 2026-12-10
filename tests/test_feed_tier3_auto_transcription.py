@@ -140,6 +140,10 @@ class _FakeResolvedMeeting:
         # through to probe_queue_entry(), so a fake standing in for a real
         # result needs the same attribute.
         self.video_format = video_format
+        # WO-1991: no transcript, so the length check runs.
+        self.segments = []
+        self.video_duration_seconds = None
+        self.date = None
 
     def model_dump(self):
         return {"video_url": self.video_url, "source_url": self.source_url}

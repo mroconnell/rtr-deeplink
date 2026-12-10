@@ -15,8 +15,7 @@ for media_probe.probe_duration_and_chunk_plan().
 Five real recipes, one per platform shape (WO-143's own measurements):
 
 * **YouTube** -- `yt_dlp.YoutubeDL(skip_download=True).extract_info(...)`,
-  reusing youtube.py's own android/ios/tv/web `player_client` fallback
-  order. Metadata only -- this never calls `_pick_caption_track()`, so no
+  with yt-dlp's default clients (WO-1991). Metadata only -- this never calls `_pick_caption_track()`, so no
   caption track is ever fetched here. A "live event will begin" error and
   a removed/private/terminated video both come back as the same yt-dlp
   exception and both still count as `reject-dead` here -- a queue probe
@@ -201,11 +200,6 @@ _CHAMPDS_DIRECT_MEDIA_MARKER = "/eventmainmedia/"
 # needed here either, only the dispatch rule.
 _CIVICPLUS_DOCUMENT_CENTER_MARKER = "/documentcenter/view/"
 
-# yt-dlp's android/ios/tv internal clients have historically not enforced
-# the "web" client's PO-token anti-bot check -- same order, same
-# reasoning, as app/platforms/youtube.py's own `_extract_info()`.
-_YT_PLAYER_CLIENT_ORDER = ["android", "ios", "tv", "web"]
-
 # "Prefer meetings over nine minutes" (docs/BREADTH_SWEEP_BRIEF.md) --
 # exposed as a field so a caller can rank candidates, never as a
 # rejection on its own.
@@ -365,6 +359,22 @@ def _finish(
     )
 
 
+def probe_from_known_duration(
+    url: str, platform: Optional[str], duration_seconds: float, date: Optional[str]
+) -> ProbeResult:
+    """The same length verdict as probe_queue_entry(), for a duration the
+    caller's own resolve already read, so the host is not asked twice."""
+    return _finish(
+        url,
+        platform,
+        "resolve-metadata",
+        float(duration_seconds),
+        date,
+        None,
+        time.monotonic(),
+    )
+
+
 def _aiohttp_headers(source_page_url: Optional[str]) -> dict:
     if not source_page_url:
         return {"User-Agent": _POLITE_UA}
@@ -398,7 +408,6 @@ def _yt_dlp_probe(video_id: str) -> Optional[dict]:
         "skip_download": True,
         "quiet": True,
         "no_warnings": True,
-        "extractor_args": {"youtube": {"player_client": _YT_PLAYER_CLIENT_ORDER}},
         "ignoreerrors": False,
     }
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:

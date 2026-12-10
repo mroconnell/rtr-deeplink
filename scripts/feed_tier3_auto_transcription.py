@@ -128,6 +128,7 @@ from app.platforms.queue_probe import (  # noqa: E402
     has_owner,
     parse_queue_entry,
     parse_queue_line,
+    probe_from_known_duration,
     web_source_url,
     probe_queue_entry,
 )
@@ -319,42 +320,51 @@ async def _push_if_has_video(
     if not media_url:
         return f"[SKIP] no video found on re-resolve: {url}"
 
-    # WO-144: probe the resolved video before it becomes a real Archive
-    # page -- the worker's own claim-time duration gate
-    # (worker/main.py's probe_duration()/is_plausible_meeting_duration())
-    # still runs later as a second, independent check, but only a probe
-    # here stops a dead link or an implausibly short clip from becoming a
-    # page at all. Same sidecar CSV scripts/probe_tier3_queue.py writes
-    # to, so a row from either path tells the same story.
-    probe = await probe_queue_entry(
-        url,
-        video_url=media_url,
-        source_page_url=result.source_url,
-        platform=platform,
-        # WO-937: without this, a direct-file candidate whose URL itself
-        # carries no recognized extension (a ChampDS DOWNLOAD-MEDIA
-        # redirect, a CivicPlus DocumentCenter link) lost the one signal
-        # probe_queue_entry()'s dispatch needs once this caller already
-        # has `result` in hand -- the resolve-from-scratch path (when a
-        # caller passes no video_url at all) already carried this
-        # through correctly; only a caller passing video_url= separately
-        # could drop it. Confirmed live via this same gap in
-        # wo169_probe_rejected_rerun.py's own _real_probe_hook() (see
-        # BACKLOG.md's matching entry) -- this is the same class of bug
-        # in a second caller, not a new one.
-        video_format=result.video_format,
-    )
-    append_probe_row(probe_sidecar_path, probe)
-    # WO-1143: don't drop a line whose probe only failed because THIS
-    # RUNNER can't reach it -- see blocked_from_github_reason()'s own
-    # docstring. main() reads this tag to decide where the line goes
-    # (the drip Mac for a YouTube-shaped block, back into the queue for
-    # an HLS 403) instead of the ordinary "reject- -> dropped" path below.
-    github_block = blocked_from_github_reason(probe)
-    if github_block:
-        return f"[NOT-REACHABLE-FROM-GITHUB] {github_block}: {probe.reason} ({url})"
-    if probe.verdict.startswith("reject-"):
-        return f"[SKIP] {probe.verdict}: {probe.reason} ({url})"
+    # WO-1991 (Ryan, 2026-12-10): a transcript that came with the resolve is
+    # proof the video plays, so there is no length check and no second lookup.
+    length_probe = None
+    if not result.segments:
+        # WO-144: probe the resolved video before it becomes a real Archive
+        # page -- the worker's own claim-time duration gate
+        # (worker/main.py's probe_duration()/is_plausible_meeting_duration())
+        # still runs later as a second, independent check, but only a probe
+        # here stops a dead link or an implausibly short clip from becoming a
+        # page at all. Same sidecar CSV scripts/probe_tier3_queue.py writes
+        # to, so a row from either path tells the same story.
+        if result.video_format == "youtube" and result.video_duration_seconds:
+            # WO-1991: the resolve already read the length.
+            length_probe = probe_from_known_duration(
+                url, platform, result.video_duration_seconds, result.date
+            )
+        probe = length_probe or await probe_queue_entry(
+            url,
+            video_url=media_url,
+            source_page_url=result.source_url,
+            platform=platform,
+            # WO-937: without this, a direct-file candidate whose URL itself
+            # carries no recognized extension (a ChampDS DOWNLOAD-MEDIA
+            # redirect, a CivicPlus DocumentCenter link) lost the one signal
+            # probe_queue_entry()'s dispatch needs once this caller already
+            # has `result` in hand -- the resolve-from-scratch path (when a
+            # caller passes no video_url at all) already carried this
+            # through correctly; only a caller passing video_url= separately
+            # could drop it. Confirmed live via this same gap in
+            # wo169_probe_rejected_rerun.py's own _real_probe_hook() (see
+            # BACKLOG.md's matching entry) -- this is the same class of bug
+            # in a second caller, not a new one.
+            video_format=result.video_format,
+        )
+        append_probe_row(probe_sidecar_path, probe)
+        # WO-1143: don't drop a line whose probe only failed because THIS
+        # RUNNER can't reach it -- see blocked_from_github_reason()'s own
+        # docstring. main() reads this tag to decide where the line goes
+        # (the drip Mac for a YouTube-shaped block, back into the queue for
+        # an HLS 403) instead of the ordinary "reject- -> dropped" path below.
+        github_block = blocked_from_github_reason(probe)
+        if github_block:
+            return f"[NOT-REACHABLE-FROM-GITHUB] {github_block}: {probe.reason} ({url})"
+        if probe.verdict.startswith("reject-"):
+            return f"[SKIP] {probe.verdict}: {probe.reason} ({url})"
 
     # WO-1073: the override exists for exactly one shape -- the QUEUED
     # url itself being a bare video link (YouTube/Vimeo/a direct file, no
@@ -472,6 +482,7 @@ async def _push_if_has_video(
             normalized,
             already_probed=True,
             caller="feed_tier3_auto_transcription",
+            **({"length_probe": length_probe} if length_probe else {}),
         )
     except Exception as e:
         return f"[FAIL] ingest failed: {url} ({e})"

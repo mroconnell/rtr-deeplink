@@ -86,6 +86,7 @@ from app.platforms.base import (
 )  # noqa: E402
 from app.platforms.queue_probe import (  # noqa: E402
     DEFAULT_SIDECAR_PATH,
+    ProbeResult,
     append_probe_row,
     probe_queue_entry,
 )
@@ -203,6 +204,7 @@ async def _ingest(
     *,
     already_probed: bool = False,
     caller: str = "bulk_ingest",
+    length_probe: Optional[ProbeResult] = None,
 ) -> Optional[dict]:
     """POSTs `payload` to the Archive's /internal/ingest.
 
@@ -241,10 +243,20 @@ async def _ingest(
     The worker's own claim-time gate is untouched and stays a second,
     independent check -- this only stops a bad payload from becoming a
     page in the first place; it doesn't replace that check.
+
+    `length_probe` (WO-1991) is a verdict built from the length the caller's
+    own resolve of this exact video already read (YouTube). The gate then
+    uses it instead of looking the video up again; the caller has already
+    written it to its probe sidecar.
     """
     video_url = payload.get("video_url")
     skip_probe = already_probed and bool(payload.get("segments"))
-    if video_url and not skip_probe:
+    if length_probe is not None and not skip_probe:
+        if length_probe.verdict.startswith("reject-"):
+            raise IngestGateRejected(
+                f"[SKIP] {length_probe.verdict}: {length_probe.reason}"
+            )
+    elif video_url and not skip_probe:
         probe = await probe_queue_entry(
             payload.get("source_url") or input_url_normalized,
             video_url=video_url,

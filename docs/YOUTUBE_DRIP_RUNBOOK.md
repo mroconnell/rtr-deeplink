@@ -13,7 +13,7 @@ all three jobs, slowly and steadily, so YouTube never sees a burst:
 | Lane | What it works on | What it does | Pace |
 |---|---|---|---|
 | captions | pages on the site waiting for a transcript | asks YouTube for the video's captions and puts them on the page; if the channel disabled captions, marks the page so nobody asks again | one page every 3–4 minutes |
-| feed | the YouTube lines in `scripts/tier3_auto_transcription_queue.txt` (the GitHub feed leaves these alone, WO-1064) | turns each into a site page (same checks as the GitHub feed), then the captions lane fetches its captions next | same budget |
+| feed | the YouTube lines in `scripts/tier3_auto_transcription_queue.txt` (the GitHub feed leaves these alone, WO-1064) | turns each into a site page (same checks as the GitHub feed). The transcript comes in the same step when YouTube has one (and then there is no length check, WO-1991); the captions lane catches the ones that missed | same budget |
 | audio | readers' "Request Transcript from Audio" presses on YouTube meetings first (WO-1969), then pages marked "captions disabled" | downloads the audio and transcribes it with Whisper on this Mac | at most 3 downloads a day (raise only after a week without a block); at most 1 of the 3 goes to reader requests |
 | vimeo | pages on the site waiting for a transcript, `video_format=vimeo` (WO-1147, 2026-09-27, **opt-in — not in the default `--lanes`**) | resolves the video locally through the Vimeo adapter, the same way a real browser would, and either puts the real captions on the page or records a permanent "no captions" marker | its own process and its own gap (default 180s) |
 | direct | the non-YouTube, non-Vimeo lines in `scripts/tier3_auto_transcription_queue.txt` (WO-1168, 2026-09-29, **opt-in — not in the default `--lanes`**) | turns each into a site page the same way the `feed` lane does, straight from this Mac's office connection — only while the cloud workers have fewer than `--direct-low-water` (default 10) non-YouTube, non-Vimeo pages still waiting for a transcript | its own process and gap (default 180s, as before); makes no YouTube request |
@@ -27,6 +27,11 @@ was blocked after 9–38 pages. Lanes do not otherwise hold each other up:
 
 - Captions go first, then new queue lines, then an audio download, and
   leads fill the turns left over.
+- A lead that looks like a meeting is added as a page on the next turn
+  (WO-1991). If that cannot finish (a block, a failed ingest, a YouTube
+  error), its line goes to the local buffer that `advance` folds into the
+  queue. A "page needs to be reloaded" error never consumes a line or a
+  lead; it is retried 4 hours later, and 5 in a day raise an alert.
 - A lead that needs a second fetch (the video is not a meeting, so the
   drip looks at its channel) waits a gap before the second one. So does the
   channel listing after a dead video.
