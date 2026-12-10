@@ -30,18 +30,6 @@ https://vimeo.com/1233109217		us:sd:1200090	See All Posts
 https://vimeo.com/1229010286		us:sd:2628830	See All Posts
 https://vimeo.com/821090477	https://vimeo.com/821090477	us:sd:1700119	Organizational Meeting	2023-04-25	Board of Education
 https://vimeo.com/1012214426/a2a3825261	https://vimeo.com/1012214426/a2a3825261	us:sd:0405070	Work Session	2024-09-23	Governing Board
-https://resources.finalsite.net/videos/v1769124824/fpschoolsorg/jjsqd5lo2whowm22gbaf/1-20-26BoardMeeting.mp3	https://resources.finalsite.net/videos/v1769124824/fpschoolsorg/jjsqd5lo2whowm22gbaf/1-20-26BoardMeeting.mp3	us:sd:5302940	Franklin Pierce School District - 1-20-26Board Meeting	2026-01-20
-https://resources.finalsite.net/videos/v1727711709/csisdorg/ecr0iby6flph1hdikoil/SchoolHealthAdvisoryCouncilSHACMeeting9-25-2024.mp3	https://resources.finalsite.net/videos/v1727711709/csisdorg/ecr0iby6flph1hdikoil/SchoolHealthAdvisoryCouncilSHACMeeting9-25-2024.mp3	us:sd:4807350	College Station Independent School District - School Health Advisory Council SHACMeeting9-25-2024	2024-09-25
-https://resources.finalsite.net/videos/v1759879221/duplinschoolsnet/cvqkz7qux6by5b0irxvp/BoardMeeting100725.mp3	https://resources.finalsite.net/videos/v1759879221/duplinschoolsnet/cvqkz7qux6by5b0irxvp/BoardMeeting100725.mp3	us:sd:3701200	Duplin County Schools - Board Meeting100725
-https://resources.finalsite.net/videos/v1759934796/zcsk12inus/ksa701w4heo5srwrh98y/1062025BoardMeeting.mp3	https://resources.finalsite.net/videos/v1759934796/zcsk12inus/ksa701w4heo5srwrh98y/1062025BoardMeeting.mp3	us:sd:1802830	Zionsville Community Schools - 1062025Board Meeting
-https://resources.finalsite.net/videos/v1775072379/fifeschoolscom/q5kjzazhvyjyishbj5da/FifeBoardMeeting2026-02-23.mp3	https://resources.finalsite.net/videos/v1775072379/fifeschoolscom/q5kjzazhvyjyishbj5da/FifeBoardMeeting2026-02-23.mp3	us:sd:5302880	Fife Public Schools - Fife Board Meeting2026-02-23	2026-02-23
-https://resources.finalsite.net/videos/v1745619115/elizabethschooldistrictorg/wtaaixhli6pvblfd0say/2022-08-22-boe-meeting.mp3	https://resources.finalsite.net/videos/v1745619115/elizabethschooldistrictorg/wtaaixhli6pvblfd0say/2022-08-22-boe-meeting.mp3	us:sd:0803720	Elizabeth School District - 2022-08-22-boe-meeting	2022-08-22
-https://resources.finalsite.net/videos/v1763756524/crk12org/eoc4bmvneeuzywgrm43f/BoardMtg11-18-25B.mp3	https://resources.finalsite.net/videos/v1763756524/crk12org/eoc4bmvneeuzywgrm43f/BoardMtg11-18-25B.mp3	us:sd:1000180	Caesar Rodney School District - Board Mtg11-18-25B	2025-11-18
-https://resources.finalsite.net/videos/v1758745091/myfisdcom/meg9rj68zz6eoydnjcod/BoardWOrkshopAudio.mov	https://resources.finalsite.net/videos/v1758745091/myfisdcom/meg9rj68zz6eoydnjcod/BoardWOrkshopAudio.mov	us:sd:4819950	Friendswood Independent School District - Board WOrkshop Audio
-https://resources.finalsite.net/videos/v1769551072/district70org/swpi866lcbpf19ulrcsz/BoardMeeting10-13-2025Part1.mp3	https://resources.finalsite.net/videos/v1769551072/district70org/swpi866lcbpf19ulrcsz/BoardMeeting10-13-2025Part1.mp3	us:sd:0806150	Pueblo County School District 70 - Board Meeting10-13-2025Part1	2025-10-13
-https://resources.finalsite.net/videos/v1729779038/denisonisdnet/tipnklucnfumdgjau7d1/20240123SchoolHealthAdvisoryCommitteeMeetingRecording11.m4a	https://resources.finalsite.net/videos/v1729779038/denisonisdnet/tipnklucnfumdgjau7d1/20240123SchoolHealthAdvisoryCommitteeMeetingRecording11.m4a	us:sd:4816710	Denison Independent School District - 20240123School Health Advisory Committee Meeting Recording11
-https://alisoviejoca.granicus.com/MediaPlayer.php?view_id=2&clip_id=283	https://alisoviejoca.granicus.com/MediaPlayer.php?view_id=2&clip_id=283	us:place:0600947
-https://altoona.granicus.com/MediaPlayer.php?view_id=1&clip_id=839	https://altoona.granicus.com/MediaPlayer.php?view_id=1&clip_id=839	us:place:5501550
 https://evansville.granicus.com/MediaPlayer.php?view_id=1&clip_id=8744	https://evansville.granicus.com/MediaPlayer.php?view_id=1&clip_id=8744	us:place:1822000
 https://greenevilletn.granicus.com/MediaPlayer.php?view_id=2&clip_id=9	https://greenevilletn.granicus.com/MediaPlayer.php?view_id=2&clip_id=9	us:place:4730980
 https://hiddenhillscity.granicus.com/MediaPlayer.php?view_id=1&clip_id=424	https://hiddenhillscity.granicus.com/MediaPlayer.php?view_id=1&clip_id=424	us:place:0633518
@@ -1443,3 +1431,5 @@ https://www.youtube.com/watch?v=ZylMOsQ4Tsg		us:sd:5500300
 https://youtu.be/M5AnHEkk2B0?si=ACOhIop6RyWpBWy3		us:sd:5300990
 https://youtu.be/UX7MVrlr_OY		us:sd:5513500
 https://www.youtube.com/watch?v=NT8msevn4X4		us:sd:4700154
+https://alisoviejoca.granicus.com/MediaPlayer.php?view_id=2&clip_id=283	https://alisoviejoca.granicus.com/MediaPlayer.php?view_id=2&clip_id=283	us:place:0600947
+https://altoona.granicus.com/MediaPlayer.php?view_id=1&clip_id=839	https://altoona.granicus.com/MediaPlayer.php?view_id=1&clip_id=839	us:place:5501550
