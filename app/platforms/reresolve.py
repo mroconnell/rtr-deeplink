@@ -61,7 +61,12 @@ _NEVER_FALL_BACK_TO = frozenset({"youtube", "unknown"})
 
 
 async def reresolve_for_transcription(
-    *, finder, platform: str, source_url: str, video_url: Optional[str] = None
+    *,
+    finder,
+    platform: str,
+    source_url: str,
+    video_url: Optional[str] = None,
+    allow_youtube_fallback: bool = False,
 ) -> ResolvedMeeting:
     """Re-resolves a MeetingPage for transcription, the same way every
     caller already did (`finder.resolve(source_url)`, where `finder` is
@@ -153,6 +158,25 @@ async def reresolve_for_transcription(
         return result  # the original no-media result -- same shape as before
 
     fallback_platform = detect_platform(video_url)
+    if fallback_platform == "youtube" and allow_youtube_fallback:
+        # WO-1992: only the YouTube drip Mac passes this flag (it is the one
+        # machine allowed to touch YouTube). The page already stores the
+        # video, so build the result straight from it: no resolve, which
+        # would fetch captions and cost one more YouTube request. The caller
+        # downloads the audio itself from the video id.
+        logger.info(
+            "reresolve_for_transcription: %s (platform=%s) found no media -- "
+            "using its stored YouTube video_url %s",
+            source_url,
+            platform,
+            video_url,
+        )
+        return ResolvedMeeting(
+            platform=platform,
+            source_url=source_url,
+            video_url=video_url,
+            video_format="youtube",
+        )
     if fallback_platform in _NEVER_FALL_BACK_TO:
         logger.info(
             "reresolve_for_transcription: not falling back to video_url %s for "

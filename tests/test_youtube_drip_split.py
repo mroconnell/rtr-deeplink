@@ -111,6 +111,82 @@ def test_a_blocked_download_still_pauses_the_drip(tmp_path, monkeypatch):
     assert drip.state.data["audio_done"] == {}
 
 
+def test_a_skip_before_any_download_does_not_use_a_daily_slot(tmp_path, monkeypatch):
+    """WO-1992. Real shape: 2026-12-10 audio skips such as Somerset, Lenox
+    Township, Pittsfield and Clinton Township ("no usable audio/video source
+    on re-resolve") each used one of the 3 daily downloads."""
+    drip = _drip(tmp_path)
+    drip.state.data["audio_queue"] = [{"slug": "a"}]
+    monkeypatch.setattr(drip, "_audio_requests", _async([]))
+    monkeypatch.setattr(drip, "_get_engine", lambda: None)
+
+    async def skipped(session, engine, page, **kw):
+        kw["on_youtube_downloaded"]()
+        return {
+            "status": "skipped",
+            "detail": "no usable audio/video source on re-resolve",
+        }
+
+    monkeypatch.setattr(tbl, "process_one", skipped)
+
+    async def scenario():
+        await drip.lane_audio(None)
+        await asyncio.sleep(0)
+        drip._reap_audio()
+
+    asyncio.run(scenario())
+    assert drip.state.data["audio_done"] == {"a": "skipped"}
+    assert drip.state.data["today"]["audio_downloads"] == 0
+
+
+def test_a_skip_after_the_download_still_uses_the_slot(tmp_path, monkeypatch):
+    drip = _drip(tmp_path)
+    drip.state.data["audio_queue"] = [{"slug": "a"}]
+    monkeypatch.setattr(drip, "_audio_requests", _async([]))
+    monkeypatch.setattr(drip, "_get_engine", lambda: None)
+
+    async def skipped(session, engine, page, **kw):
+        kw["on_youtube_downloaded"]()
+        return {
+            "status": "skipped",
+            "detail": "transcription produced no usable segments",
+        }
+
+    monkeypatch.setattr(tbl, "process_one", skipped)
+
+    async def scenario():
+        await drip.lane_audio(None)
+        await asyncio.sleep(0)
+        drip._reap_audio()
+
+    asyncio.run(scenario())
+    assert drip.state.data["today"]["audio_downloads"] == 1
+
+
+def test_the_audio_lane_lets_a_page_fall_back_to_its_own_youtube_video(
+    tmp_path, monkeypatch
+):
+    drip = _drip(tmp_path)
+    drip.state.data["audio_queue"] = [{"slug": "a"}]
+    monkeypatch.setattr(drip, "_audio_requests", _async([]))
+    monkeypatch.setattr(drip, "_get_engine", lambda: None)
+    seen = {}
+
+    async def fake(session, engine, page, **kw):
+        seen.update(kw)
+        kw["on_youtube_downloaded"]()
+        return {"status": "ingested", "detail": "ok"}
+
+    monkeypatch.setattr(tbl, "process_one", fake)
+
+    async def scenario():
+        await drip.lane_audio(None)
+        await drip.drain()
+
+    asyncio.run(scenario())
+    assert seen["allow_youtube_fallback"] is True
+
+
 def _async(value):
     async def f(*a, **k):
         return value

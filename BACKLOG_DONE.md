@@ -1,5 +1,15 @@
 # Backlog — done
 
+## [Done 2026-12-11] WO-1992: the audio lane uses a page's own YouTube video; a skip before any download no longer uses a daily slot
+
+**What was wrong.** 24 of the 54 pages the audio lane had tried were skipped with "no usable audio/video source on re-resolve". Four were checked by hand (Somerset, Lenox Township, Pittsfield, Clinton Township). Each page's source is a government home page with no video on it. The page also stores its own YouTube video, but `reresolve_for_transcription()` refuses a YouTube fallback on purpose (CLAUDE.md: YouTube is fetched only by the drip Mac, and the cloud worker and local scripts also call it). Each skip used one of the 3 daily slots, though it made no YouTube request.
+
+**Fix.** `reresolve_for_transcription()` takes `allow_youtube_fallback` (default off). Only the drip's audio lane sets it (through `process_one()` and `transcribe_meeting()`). When on, and the page's own source finds no media, the result is built straight from the stored YouTube link, with no resolve and no extra YouTube request. The audio download then runs as for any YouTube page. A skip with reason "no usable audio/video source", "re-resolve failed" or "unsupported platform" is refunded from the day's slot count (`NO_DOWNLOAD_SKIP_PREFIXES`).
+
+**Checked.** All 73 pages in the live audio queue have a registered platform finder, so the fallback applies to each. Tests: `tests/test_reresolve_for_transcription.py`, `tests/test_youtube_drip_split.py`.
+
+**Not changed.** The 24 pages already marked skipped stay skipped (`audio_done`). Clearing those marks lets the lane retry them; that is a separate decision. The cloud worker and `scripts/bulk_queue_transcription_backlog.py` keep the old no-YouTube behavior on purpose.
+
 ## [Done 2026-12-10] WO-1991: leads add their meeting at once; a transcript skips the length check; a YouTube tool error consumes nothing
 
 **Why.** YouTube turns are the scarce thing. A lead's pick waited in a local

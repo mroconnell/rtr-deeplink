@@ -174,6 +174,30 @@ async def test_fallback_never_used_for_a_youtube_video_url(monkeypatch):
         )
 
 
+async def test_drip_mac_may_fall_back_to_a_stored_youtube_video_url(monkeypatch):
+    """WO-1992. Real shape: a page whose source is a government home page
+    (vilsv.ca/village-office/council/council-meeting-minutes) and whose
+    stored video_url is a YouTube embed (em6xC15jPms). Only the drip Mac
+    passes allow_youtube_fallback; nothing is fetched from YouTube here."""
+
+    def _boom(*args, **kwargs):
+        raise AssertionError("no finder may be called for the YouTube fallback")
+
+    monkeypatch.setattr(reresolve_mod, "get_finder", _boom)
+
+    result = await reresolve_for_transcription(
+        finder=_NoMediaFinder(),
+        platform="unknown_site",
+        source_url="https://vilsv.ca/village-office/council/council-meeting-minutes",
+        video_url="https://www.youtube.com/embed/em6xC15jPms",
+        allow_youtube_fallback=True,
+    )
+    assert result.video_format == "youtube"
+    assert result.video_url == "https://www.youtube.com/embed/em6xC15jPms"
+    assert result.source_url.startswith("https://vilsv.ca/")
+    assert result.platform == "unknown_site"
+
+
 async def test_fallback_resolve_itself_failing_reraises_primary_exception(
     monkeypatch,
 ):

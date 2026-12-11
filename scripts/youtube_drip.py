@@ -248,6 +248,13 @@ DEFAULT_DIRECT_LOW_WATER = 10
 # Archive is a different failure from a YouTube block and gets no escalation.
 TRANSIENT_ERROR_SLEEP_SECONDS = 300.0
 
+# WO-1992: skip reasons that mean the page was dropped before any download.
+NO_DOWNLOAD_SKIP_PREFIXES = (
+    "no usable audio/video source",
+    "re-resolve failed",
+    "unsupported platform",
+)
+
 # WO-1991: a YouTube-tool error, not a dead video (seen 2026-12-09/10 with
 # yt-dlp 2026.8.19). Nothing that hits it is consumed; it is retried later.
 RELOAD_ERROR_TEXT = "page needs to be reloaded"
@@ -1490,6 +1497,7 @@ class Drip:
                         chunk_seconds_override=None,
                         promote=True,
                         on_youtube_downloaded=downloaded.set,
+                        allow_youtube_fallback=True,
                     ),
                     timeout=self.audio_job_timeout,
                 )
@@ -1556,6 +1564,12 @@ class Drip:
         d["audio_queue"] = [p for p in d["audio_queue"] if p["slug"] != page["slug"]]
         d["audio_done"][page["slug"]] = status
         d["audio_block_level"] = 0
+        if status == "skipped" and detail.startswith(NO_DOWNLOAD_SKIP_PREFIXES):
+            # WO-1992: the page was dropped before any YouTube request, so
+            # it must not use up one of the day's download slots.
+            self.state.bump("audio_downloads", -1)
+            if source == "request":
+                self.state.bump("audio_request_downloads", -1)
         self.state.bump("audio_done" if status == "ingested" else "audio_failed")
         logger.info(
             "audio%s %-8s %s -- %s",
