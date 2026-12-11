@@ -848,6 +848,38 @@ def test_direct_lane_parks_no_owner_and_not_reachable_instead_of_dropping(
     assert called["n"] == 0
 
 
+def test_wo1993_direct_lane_defers_a_retry_later_line_instead_of_dropping(
+    tmp_path, monkeypatch
+):
+    """A Drive file Drive did not hand over (2026-12-11: 53 readable files
+    logged dead in one morning) must not reach `fed`, which advance drops
+    lines by, nor be parked forever. It is deferred and tried again."""
+    import scripts.feed_tier3_auto_transcription as feed_mod
+
+    url = "https://drive.google.com/file/d/11gKrj_CzLgdpM44QhyxYkGSjxxCqrNPQ/view"
+    queue = tmp_path / "queue.txt"
+    queue.write_text(url + "\n")
+    monkeypatch.setattr(yd, "QUEUE_FILE", queue)
+
+    drip = _drip(tmp_path, lanes=("direct",))
+    drip.dry_run = False
+    monkeypatch.setattr(drip, "_direct_backlog_count", _async_const(0))
+    monkeypatch.setattr(
+        feed_mod,
+        "_push_if_has_video",
+        _async_const(f"[RETRY-LATER] drive-not-served: ... ({url})"),
+    )
+
+    touched, override = asyncio.run(drip.lane_direct(None))
+    assert touched is True and override is None
+    assert drip.state.data["fed"] == {}
+    assert drip.state.data["direct_parked"] == []
+    assert drip.state.is_deferred(f"direct|{url}")
+    assert drip.state.data["today"]["direct_retry_later"] == 1
+    kept, dropped = yd.advance_queue_lines(queue.read_text().splitlines(), set())
+    assert dropped == 0 and kept == [url]
+
+
 def test_direct_lane_gate_closed_makes_no_push_and_is_not_touched(
     tmp_path, monkeypatch
 ):

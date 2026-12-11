@@ -1358,6 +1358,20 @@ class Drip:
         if is_block_text(result):
             return True, self._block("blocked_until", "block_level", result)
 
+        if result.startswith("[RETRY-LATER]"):
+            # WO-1993: the host refused for now (Google Drive serving a page
+            # instead of a file it serves at other times). Not dead, so not
+            # `fed` (advance would drop it) and not parked (never retried):
+            # pushed back STRIKE_RETRY_BASE_SECONDS, doubling per repeat.
+            _n, retry_at = self.state.add_strike(f"direct|{url}", defer_after=1)
+            self.state.bump("direct_retry_later")
+            logger.info(
+                "direct   RETRY LATER (%s)   %s",
+                time.strftime("%Y-%m-%d %H:%M", time.localtime(retry_at or 0)),
+                result[:180],
+            )
+            return True, None
+
         # A [NO-OWNER] line or one route_kept_line() would keep (a
         # YouTube-bot-wall or GitHub-unreachable result) is a real,
         # fixable gap, not a dead line -- park it (skip, don't drop) the

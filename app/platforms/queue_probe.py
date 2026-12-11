@@ -87,9 +87,12 @@ from .base import (
 )
 from .champds import vod2_stream_for_download_url
 from .direct_file import (
+    drive_download_form_url,
+    drive_page_title,
     follow_with_cookies,
     is_asf_direct_media_url,
     is_civicplus_file_library_url,
+    is_drive_file_url,
     is_dropbox_url,
     is_laserfiche_url,
     is_sharepoint_share_url,
@@ -1082,6 +1085,20 @@ async def _probe_direct_file(
                 stream.reason,
             )
 
+    drive = is_drive_file_url(video_url)
+    if drive:
+        # WO-1993: see _check_drive_media().
+        video_url, page_title = await _check_drive_media(video_url, headers)
+        if video_url is None:
+            return _dead(
+                url,
+                platform,
+                method,
+                start,
+                f"{DRIVE_RETRY_MARKER}: it served a page "
+                f"({page_title or 'no title'!r}) instead of the file",
+            )
+
     duration = await media_probe.probe_duration(
         video_url, source_page_url=source_page_url or url
     )
@@ -1091,10 +1108,86 @@ async def _probe_direct_file(
             platform,
             method,
             start,
-            "ffprobe could not read a duration from the media file",
+            f"{DRIVE_RETRY_MARKER}: it served the file's first bytes but "
+            "ffprobe could not read a duration"
+            if drive
+            else "ffprobe could not read a duration from the media file",
         )
 
     return _finish(url, platform, method, duration, date, size_bytes, start)
+
+
+# WO-1993 (2026-12-11): the start of a probe reason meaning "Google Drive
+# did not hand over a file it normally serves, try again later" -- never
+# "this meeting is dead". feed_tier3_auto_transcription.retry_later_reason()
+# keys off it. Measured: on 2026-12-11 the direct drip logged 53 Drive files
+# as dead between 06:38 and 11:42 (ffprobe: "Invalid data found"), yet all
+# 53 served real media to a ranged GET that afternoon and two re-probed with
+# real durations. A missing or deleted file is a real HTTP 404, which the
+# HEAD/ranged-GET step above already reports as dead.
+DRIVE_RETRY_MARKER = "Google Drive did not serve the file"
+
+_DRIVE_CHECK_BYTES = 4096
+
+
+async def _check_drive_media(
+    video_url: str, headers: dict
+) -> tuple[Optional[str], Optional[str]]:
+    """`(url_to_probe, None)` when Drive serves media, or `(None, title)`
+    when it serves a page we can't get past. One ranged GET of the first
+    4 KB, the check BACKLOG.md's WO-352 entry asked for.
+
+    Drive's virus-scan warning page (a large file without `confirm=t`, or
+    one Drive still wants confirmed) carries a "Download anyway" form; its
+    URL -- with the per-request `uuid` the form adds -- is probed instead.
+    Any other page (a quota or sign-in page) is reported by title and not
+    bypassed."""
+    try:
+        async with aiohttp.ClientSession(headers=headers) as session:
+            first = await _drive_first_bytes(session, video_url)
+            if first is None:
+                return video_url, None  # let ffprobe report the failure
+            content_type, body = first
+            if not _looks_like_html(content_type, body):
+                return video_url, None
+            html = body.decode("utf-8", errors="replace")
+            form_url = drive_download_form_url(html)
+            if form_url:
+                second = await _drive_first_bytes(session, form_url)
+                if second and not _looks_like_html(*second):
+                    return form_url, None
+                if second:
+                    html = second[1].decode("utf-8", errors="replace")
+            return None, drive_page_title(html)
+    except (asyncio.TimeoutError, aiohttp.ClientError):
+        return video_url, None
+
+
+async def _drive_first_bytes(
+    session: aiohttp.ClientSession, url: str
+) -> Optional[tuple[str, bytes]]:
+    async with session.get(
+        url,
+        allow_redirects=True,
+        headers={
+            "Range": f"bytes=0-{_DRIVE_CHECK_BYTES - 1}",
+            "Accept-Encoding": "identity",
+        },
+        timeout=aiohttp.ClientTimeout(total=20),
+    ) as response:
+        if response.status >= 400:
+            return None
+        return (
+            response.headers.get("Content-Type", ""),
+            await response.content.read(_DRIVE_CHECK_BYTES),
+        )
+
+
+def _looks_like_html(content_type: str, body: bytes) -> bool:
+    if content_type.lower().startswith("text/html"):
+        return True
+    head = body[:512].lstrip().lower()
+    return head.startswith(b"<!doctype html") or head.startswith(b"<html")
 
 
 def parse_mp4_duration(header: bytes) -> tuple[bool, Optional[float]]:
