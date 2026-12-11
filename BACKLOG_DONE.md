@@ -1,5 +1,13 @@
 # Backlog — done
 
+## [Done 2026-12-11] WO-1993: a self-generated job's failure sends no admin alert; the daily report lists it
+
+**What was wrong.** Resend's free plan allows 3,000 emails a month and 100 a day, and the team went over on 2026-10-28. In the 15 days to 2026-12-11, 28 of the team's 140 sends were the admin alert "Transcription job N failed", the largest single source. Nearly all were for jobs the system queued for itself (priority 0). WO-1979 had already stopped the requester-facing emails for those jobs but kept this alert.
+
+**Fix.** `_send_failure_email()` in `worker/main.py` returns before both emails when `_is_self_generated()` is true. The worker daily report's "Failures, last 24 hours" section already lists every failed job with its reason, source URL, platform and chunk count, so nothing is lost. A visitor's job still sends both emails at once. Ryan approved this on 2026-12-11 (budget review).
+
+**Checked.** `tests/test_worker_email_notifications.py`: a self-generated failure sends no email; a visitor's failure sends both.
+
 ## [Done 2026-12-11] WO-1992: the audio lane uses a page's own YouTube video; a skip before any download no longer uses a daily slot
 
 **What was wrong.** 24 of the 54 pages the audio lane had tried were skipped with "no usable audio/video source on re-resolve". Four were checked by hand (Somerset, Lenox Township, Pittsfield, Clinton Township). Each page's source is a government home page with no video on it. The page also stores its own YouTube video, but `reresolve_for_transcription()` refuses a YouTube fallback on purpose (CLAUDE.md: YouTube is fetched only by the drip Mac, and the cloud worker and local scripts also call it). Each skip used one of the 3 daily slots, though it made no YouTube request.

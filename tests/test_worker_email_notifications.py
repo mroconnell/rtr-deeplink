@@ -344,7 +344,10 @@ async def test_completion_email_still_sent_for_visitor_job(monkeypatch):
     assert sent == ["ops@example.com"]
 
 
-async def test_failure_of_self_generated_job_sends_only_the_admin_alert(monkeypatch):
+async def test_failure_of_self_generated_job_sends_no_email(monkeypatch):
+    """WO-1993: neither the requester email (WO-1979) nor the admin alert.
+    The daily worker report's failure section lists the job instead."""
+
     async def _status(job_id):
         return _status_for(worker.main.crud.PRIORITY_LOW)
 
@@ -367,4 +370,29 @@ async def test_failure_of_self_generated_job_sends_only_the_admin_alert(monkeypa
     monkeypatch.setattr(worker.main.email_utils, "send_admin_job_failure_alert", _admin)
     await worker.main._send_failure_email(42)
     assert requester_called is False
-    assert admin_calls == [42]
+    assert admin_calls == []
+
+
+async def test_failure_of_visitor_job_sends_both_emails(monkeypatch):
+    async def _status(job_id):
+        return _status_for(worker.main.crud.PRIORITY_MEDIUM)
+
+    monkeypatch.setattr(worker.main.crud, "get_transcription_job_status", _status)
+    requester_calls = []
+    admin_calls = []
+
+    async def _requester(to, **kwargs):
+        requester_calls.append(to)
+        return True
+
+    async def _admin(**kwargs):
+        admin_calls.append(kwargs["job_id"])
+        return True
+
+    monkeypatch.setattr(
+        worker.main.email_utils, "send_transcription_failed_email", _requester
+    )
+    monkeypatch.setattr(worker.main.email_utils, "send_admin_job_failure_alert", _admin)
+    await worker.main._send_failure_email(43)
+    assert requester_calls == ["ops@example.com"]
+    assert admin_calls == [43]

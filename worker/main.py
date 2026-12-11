@@ -1090,8 +1090,13 @@ def _is_self_generated(status: dict) -> bool:
     "ready" / "snag" emails. They all went to one address (Ryan's), and in
     October 2026 they used up the Resend account's 3,000-a-month quota and
     hit its 100-a-day cap, which also blocks real visitors' emails. The
-    daily worker report now lists every finished and failed job instead,
-    and the admin failure alert below still goes out at once.
+    daily worker report now lists every finished and failed job instead.
+
+    WO-1993 (2026-12-11): the admin failure alert is skipped for these
+    jobs too. It was the largest single source of mail (28 of 140 sends
+    in the 15 days to 2026-12-11), and the daily report's "Failures, last
+    24 hours" section already lists every failed job with its reason,
+    source URL and chunk count. A visitor's job still sends it at once.
 
     A missing priority counts as a visitor's job, so the safe default is
     to keep sending.
@@ -1148,7 +1153,8 @@ async def _send_failure_email(job_id: int) -> None:
     # (shouldn't happen in practice: a job always belongs to an existing
     # MeetingPage, but matches the defensive style already used above).
     # Since WO-1979 a self-generated job skips the branded requester
-    # email below but still sends the admin alert (see _is_self_generated()).
+    # email below, and since WO-1993 the admin alert too: the daily worker
+    # report lists it instead (see _is_self_generated()).
     status = await crud.get_transcription_job_status(job_id)
     if status is None or not status.get("meeting_page_slug"):
         return
@@ -1166,21 +1172,26 @@ async def _send_failure_email(job_id: int) -> None:
         partial_coverage = crud._duration_words(status["transcribed_seconds"])
     # WO-1979: a self-generated job skips the branded requester email (it
     # only ever reached Ryan, with a CC, as a second copy of the admin
-    # alert below). The admin alert still goes out immediately.
+    # alert below). WO-1993: it skips the admin alert as well; the daily
+    # worker report's failure section lists it with the same diagnostics.
     if _is_self_generated(status):
-        logger.info("Job %s: self-generated job, no requester failure email", job_id)
-    else:
-        sent = await email_utils.send_transcription_failed_email(
-            status["requester_email"],
-            meeting_title=status.get("meeting_page_title") or "your meeting",
-            page_url=page_url,
-            partial_coverage=partial_coverage,
-        )
         logger.info(
-            "Job %s: failure email to Resend %s",
+            "Job %s: self-generated job, no failure emails "
+            "(listed in the daily worker report)",
             job_id,
-            "accepted" if sent else "FAILED (see prior log line)",
         )
+        return
+    sent = await email_utils.send_transcription_failed_email(
+        status["requester_email"],
+        meeting_title=status.get("meeting_page_title") or "your meeting",
+        page_url=page_url,
+        partial_coverage=partial_coverage,
+    )
+    logger.info(
+        "Job %s: failure email to Resend %s",
+        job_id,
+        "accepted" if sent else "FAILED (see prior log line)",
+    )
 
     # Separate operator-facing alert with the real diagnostics (job id,
     # source URL, requester, chunk progress, retry history) the branded
