@@ -1017,6 +1017,7 @@ async def transcribe_meeting(
     thermal_poll_seconds: float = 30.0,
     video_url: Optional[str] = None,
     on_youtube_downloaded: Optional[Callable[[], None]] = None,
+    allow_youtube_fallback: bool = False,
 ) -> dict:
     """Re-resolves `source_url` fresh (HLS/signed URLs can go stale, same
     reasoning as worker/main.py's own re-resolve-before-each-chunk), probes
@@ -1102,6 +1103,7 @@ async def transcribe_meeting(
                 platform=platform,
                 source_url=source_url,
                 video_url=video_url,
+                allow_youtube_fallback=allow_youtube_fallback,
             ),
             label=f"re-resolve of {source_url}",
             attempts=MEDIA_ATTEMPTS,
@@ -1768,8 +1770,13 @@ async def process_one(
     chunk_cooldown_seconds: float = 0.0,
     thermal_poll_seconds: float = 30.0,
     on_youtube_downloaded: Optional[Callable[[], None]] = None,
+    allow_youtube_fallback: bool = False,
 ) -> dict:
     """Returns {"slug", "status": "ingested"|"skipped"|"failed", "detail"}.
+
+    `allow_youtube_fallback` (WO-1992): only the YouTube drip Mac passes
+    True. A page whose own source finds no media may then be transcribed
+    from its stored YouTube `video_url`; see reresolve.py.
 
     `on_youtube_downloaded` (WO-1990): called once, as soon as a YouTube
     audio download has finished or failed. The drip uses it to end its
@@ -1829,6 +1836,7 @@ async def process_one(
         thermal_poll_seconds=thermal_poll_seconds,
         video_url=page.get("video_url"),
         on_youtube_downloaded=on_youtube_downloaded,
+        allow_youtube_fallback=allow_youtube_fallback,
     )
     if not result["ok"]:
         return {"slug": slug, "status": "skipped", "detail": result["reason"]}
