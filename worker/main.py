@@ -1091,7 +1091,8 @@ def _is_self_generated(status: dict) -> bool:
     October 2026 they used up the Resend account's 3,000-a-month quota and
     hit its 100-a-day cap, which also blocks real visitors' emails. The
     daily worker report now lists every finished and failed job instead,
-    and the admin failure alert below still goes out at once.
+    and since 2026-12-11 the admin failure alert is skipped too (only a
+    visitor's job alerts at once).
 
     A missing priority counts as a visitor's job, so the safe default is
     to keep sending.
@@ -1148,7 +1149,8 @@ async def _send_failure_email(job_id: int) -> None:
     # (shouldn't happen in practice: a job always belongs to an existing
     # MeetingPage, but matches the defensive style already used above).
     # Since WO-1979 a self-generated job skips the branded requester
-    # email below but still sends the admin alert (see _is_self_generated()).
+    # email below, and since 2026-12-11 the admin alert too: the daily
+    # worker report lists it (see _is_self_generated()).
     status = await crud.get_transcription_job_status(job_id)
     if status is None or not status.get("meeting_page_slug"):
         return
@@ -1166,7 +1168,7 @@ async def _send_failure_email(job_id: int) -> None:
         partial_coverage = crud._duration_words(status["transcribed_seconds"])
     # WO-1979: a self-generated job skips the branded requester email (it
     # only ever reached Ryan, with a CC, as a second copy of the admin
-    # alert below). The admin alert still goes out immediately.
+    # alert below).
     if _is_self_generated(status):
         logger.info("Job %s: self-generated job, no requester failure email", job_id)
     else:
@@ -1181,6 +1183,20 @@ async def _send_failure_email(job_id: int) -> None:
             job_id,
             "accepted" if sent else "FAILED (see prior log line)",
         )
+
+    # WO-1979 follow-up (2026-12-11): a self-generated job's failure is no
+    # longer emailed one at a time either. These alerts were 28 of the
+    # last 140 Resend emails (about 2 a day, all to Ryan), and every one of
+    # them is already in the worker daily report's failure section
+    # (crud.list_recent_transcription_failures(), which lists every failed
+    # job whatever path it took). A visitor's job still alerts at once.
+    if _is_self_generated(status):
+        logger.info(
+            "Job %s: self-generated job, no admin failure alert "
+            "(listed in the daily worker report)",
+            job_id,
+        )
+        return
 
     # Separate operator-facing alert with the real diagnostics (job id,
     # source URL, requester, chunk progress, retry history) the branded
