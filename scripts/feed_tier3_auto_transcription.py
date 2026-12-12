@@ -501,6 +501,13 @@ async def _push_if_has_video(
             **({"length_probe": length_probe} if length_probe else {}),
         )
     except Exception as e:
+        # WO-1993: _ingest() probes a video-only payload a second time
+        # (WO-156's gate). Drive can serve the file to the first probe and a
+        # page to the second; that is the same "refused for now" as above,
+        # so it must not become a [FAIL] the drip records in `fed` (and
+        # `advance` then drops). Seen live 2026-12-11 16:56.
+        if DRIVE_RETRY_MARKER in str(e):
+            return f"[RETRY-LATER] drive-not-served: {e} ({url})"
         return f"[FAIL] ingest failed: {url} ({e})"
 
     page_url = response.get("url") if response else None
