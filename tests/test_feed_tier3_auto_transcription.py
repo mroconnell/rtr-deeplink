@@ -946,6 +946,52 @@ def test_wo1993_drive_not_served_is_retry_later_and_kept():
     )
 
 
+@pytest.mark.parametrize(
+    "error_text, expected_prefix",
+    [
+        # The real message from the direct drip's log, 2026-12-11 16:56
+        # (Drive file 10KnJjMtSLxrqStAtxFa_uvKlB9B76EzL): the first probe
+        # passed, then _ingest()'s second probe got a page from Drive.
+        (
+            "[SKIP] reject-dead: Google Drive did not serve the file: it served a page",
+            "[RETRY-LATER] drive-not-served",
+        ),
+        # Any other rejection at ingest keeps failing as before.
+        ("[SKIP] reject-dead: ffprobe could not read a duration", "[FAIL]"),
+    ],
+)
+async def test_wo1993_drive_refusal_at_ingest_is_retry_later_not_fail(
+    monkeypatch, error_text, expected_prefix
+):
+    import scripts.feed_tier3_auto_transcription as mod
+    from scripts.bulk_ingest import IngestGateRejected
+
+    # Real queue line (Nekoosa School District, WI): the line's own gov_id
+    # is what lets a shared host like drive.google.com reach ingest.
+    url = (
+        "https://drive.google.com/file/d/10KnJjMtSLxrqStAtxFa_uvKlB9B76EzL/view"
+        "?usp=sharing"
+    )
+    source = "https://www.nekoosasd.net/district/board-of-education.cfm"
+    result = _FakeResolvedMeeting(video_url=url, source_url=url)
+
+    monkeypatch.setattr(mod, "detect_platform", lambda u: "direct_file")
+    monkeypatch.setattr(mod, "get_finder", lambda platform: _FakeFinder(result))
+    monkeypatch.setattr(mod, "probe_queue_entry", _accepting_probe_stub)
+    monkeypatch.setattr(mod, "append_probe_row", _noop_append_probe_row)
+
+    async def _refusing_ingest(session, payload, input_url_normalized, **kwargs):
+        raise IngestGateRejected(error_text)
+
+    monkeypatch.setattr(mod, "_ingest", _refusing_ingest)
+
+    outcome = await _push_if_has_video(
+        session=None, url=url, source_url_override=source, line_gov_id="us:sd:5510380"
+    )
+
+    assert outcome.startswith(expected_prefix), outcome
+
+
 async def test_push_if_has_video_keeps_a_line_403d_only_from_this_runner(
     monkeypatch,
 ):
