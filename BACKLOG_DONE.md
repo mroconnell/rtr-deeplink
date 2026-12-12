@@ -72282,3 +72282,26 @@ Also found: without `confirm=t` Drive serves a "Virus scan warning" page whose "
 **Checked.** 9 new tests (direct_file 3, queue_probe 4, feed 1, drip 1). Resolve and probe with the new code on 3 files that had failed (one from 2026-09-30, one from 2026-10-01, one from 2026-12-11): all accepted, real lengths 2,593 s, 1,069 s and 3,705 s. Nothing was ingested.
 
 **Caution.** The fix stops the loss; it cannot prove the morning's cause. If Drive refuses again, the drip log will now show the page title Drive served, which is the missing evidence.
+
+## [Done 2026-12-11] WO-1995: a chunk that times out is now split into smaller pieces instead of retried at the same size
+
+**What happened.** Job 14228 (Sandown NH, Board of Selectmen 9-14-2026, Cablecast on a bare IP) failed with `ffmpeg timed out after 120s` on chunk 0, three times out of three. Ryan had asked for it, so it emailed.
+
+**What was tested.** From the office Mac, a handful of polite requests against the source (`http://173.209.96.235/store-3/2486-Board-of-Selectmen-9-14-2026-v2/vod.mp4`):
+
+| Measure | Value |
+|---|---|
+| File | 1.6 GB MP4, 2,801 s, H.264 1080p, 4.62 Mbit/s in all |
+| Server speed | about 780 KB/s (6.2 Mbit/s), steady, no refusals |
+| Worker's 450 s chunk, same ffmpeg command | 283 s (budget 120 s) |
+
+The server was not rate-limiting us. ffmpeg cannot read only the audio of a progressive MP4, so a 450 s chunk moves about 260 MB of video too. At that speed it can never fit in 120 s. The HTTPS form of the host has a self-signed certificate, but the video URL is plain HTTP, so the certificate played no part.
+
+**What changed.**
+- `media_probe.extract_chunk_audio_splitting_on_timeout()`: calls `extract_chunk_audio()`. On a timeout only, it cuts the window in half and extracts each half on its own 120 s budget, recursively, never below 60 s (`_SPLIT_ON_TIMEOUT_MIN_SECONDS`). The pieces are joined with ffmpeg's concat demuxer (no re-encode). The caller still gets one file for one chunk, so the job's stored chunk layout and the timestamps do not change. Only the last piece of a final chunk is treated as final (WO-935's length check).
+- `worker/main.py` (both per-chunk paths) and `scripts/transcribe_backlog_locally.py` (all three per-chunk paths) use it.
+- The 120 s budget is unchanged (standing decision).
+
+**Checked.** `tests/test_split_chunk_on_timeout.py` (7 tests, synthetic extractor; one joins real ffmpeg tone pieces and checks the decoded length). The local re-run of job 14228 at 90 s chunks worked on all 32 chunks (683 segments, ingested to the existing page). Full suite: 11,076 passed.
+
+**Caution.** Not yet seen on a live slow job in the cloud: it needs a deploy of the worker. Each slow chunk still pays one timeout before it splits; see BACKLOG.md's "120s ffmpeg timeout is a flat value" entry for that residual.

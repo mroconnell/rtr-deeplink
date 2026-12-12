@@ -58,6 +58,7 @@ from app.platforms.embedded_captions import EMBEDDED_CAPTIONS_MARKER
 from app.platforms.media_probe import (
     chunk_size_seconds_for_platform,
     extract_chunk_audio,
+    extract_chunk_audio_splitting_on_timeout,
     extract_full_audio,
     is_plausible_meeting_duration,
     probe_duration,
@@ -569,7 +570,9 @@ CLAIM_HEARTBEAT_SECONDS = 60
 
 # WO-57 made this heartbeat unconditional -- a working worker refreshes
 # its claim "for as long as this genuinely runs" -- specifically because
-# ffmpeg extraction is bounded (2x _SUBPROCESS_TIMEOUT_SECONDS) but
+# ffmpeg extraction is bounded (2x _SUBPROCESS_TIMEOUT_SECONDS per call;
+# WO-1995's split-on-timeout makes at most 15 calls for a 900 s chunk with
+# a 60 s floor, at most about 60 min, under STUCK_JOB_THRESHOLD) but
 # faster-whisper transcription is not: engine.transcribe_chunk() ->
 # asyncio.to_thread(self._transcribe_sync, ...)
 # (worker/transcription_engine.py) has no wait_for and no timeout. That
@@ -883,22 +886,32 @@ async def process_next_chunk(engine: TranscriptionEngine) -> bool:
                         extraction_error,
                         chunk_index,
                     )
-                    extracted, extraction_error = await extract_chunk_audio(
+                    (
+                        extracted,
+                        extraction_error,
+                    ) = await extract_chunk_audio_splitting_on_timeout(
                         media_url,
                         start=start,
                         duration=duration,
                         source_page_url=source_url,
                         out_path=audio_path,
                         is_final_chunk=is_final_chunk,
+                        # The module-level name, looked up at call time,
+                        # so a test that replaces it controls every piece.
+                        extract=extract_chunk_audio,
                     )
             else:
-                extracted, extraction_error = await extract_chunk_audio(
+                (
+                    extracted,
+                    extraction_error,
+                ) = await extract_chunk_audio_splitting_on_timeout(
                     media_url,
                     start=start,
                     duration=duration,
                     source_page_url=source_url,
                     out_path=audio_path,
                     is_final_chunk=is_final_chunk,
+                    extract=extract_chunk_audio,
                 )
             if not extracted:
                 logger.warning(
