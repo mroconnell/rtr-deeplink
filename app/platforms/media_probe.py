@@ -1603,6 +1603,146 @@ async def extract_chunk_audio(
     return True, None
 
 
+# --- Split a chunk that times out (job 14228, 2026-12-11) -----------------
+#
+# The 120 s ffmpeg budget is per call, and a chunk's call has to move every
+# byte of its window: on a progressive MP4 ffmpeg cannot read the audio
+# track alone, so it downloads the video track too. A slow server with a
+# high-bitrate file can therefore NEVER fit one chunk inside the budget,
+# and the worker used to retry the same size until the job failed.
+#
+# Measured on the case that prompted this (Sandown NH, Cablecast on a bare
+# IP, http://173.209.96.235/store-3/2486-.../vod.mp4, from the office Mac):
+#
+#   file             1.6 GB, 2,801 s, H.264 1080p, 4.62 Mbit/s in all
+#   server speed     ~780 KB/s (~6.2 Mbit/s), steady, no refusals
+#   450 s chunk      283 s to extract (budget 120 s) -> 3 of 3 timeouts
+#   90 s chunks      all 32 worked in the local re-run
+#
+# So a timed-out window is cut in half and each half is extracted on its
+# own budget; a half that also times out is cut again, down to
+# _SPLIT_ON_TIMEOUT_MIN_SECONDS. The halves are joined back into one file,
+# so the caller still transcribes and reports ONE chunk: nothing about the
+# job's stored chunk layout changes, and the timestamps are the same.
+#
+# The 120 s budget itself is unchanged -- BACKLOG.md's standing decision
+# against raising it still holds. Only a timeout splits; any other failure
+# (404, undecodable output, short audio) is returned as before, because a
+# smaller window cannot fix those.
+_SPLIT_ON_TIMEOUT_MIN_SECONDS = 60.0
+
+
+def is_timeout_reason(reason: Optional[str]) -> bool:
+    """True for extract_chunk_audio()'s own 120 s timeout message."""
+    return bool(reason) and reason.startswith("ffmpeg timed out after")
+
+
+async def _concat_audio(
+    parts: Sequence[Path], out_path: Path
+) -> tuple[bool, Optional[str]]:
+    """Join same-format mp3 pieces into `out_path` without re-encoding."""
+    list_path = out_path.with_suffix(".concat.txt")
+    list_path.write_text("".join(f"file '{p.resolve()}'\n" for p in parts))
+    try:
+        returncode, _stdout, stderr = await _run(
+            "ffmpeg",
+            "-y",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            str(list_path),
+            "-c",
+            "copy",
+            str(out_path),
+        )
+    except (FileNotFoundError, asyncio.TimeoutError) as e:
+        return False, f"joining split chunk pieces failed: {type(e).__name__}"
+    finally:
+        list_path.unlink(missing_ok=True)
+    if returncode != 0 or not (out_path.exists() and out_path.stat().st_size > 0):
+        return False, (
+            f"joining split chunk pieces failed (exit {returncode}): "
+            f"{_stderr_tail(stderr, 300)}"
+        )
+    return True, None
+
+
+async def extract_chunk_audio_splitting_on_timeout(
+    media_url: str,
+    *,
+    start: float,
+    duration: float,
+    source_page_url: str,
+    out_path: Path,
+    is_final_chunk: bool = False,
+    extract=None,
+    min_piece_seconds: float = _SPLIT_ON_TIMEOUT_MIN_SECONDS,
+) -> tuple[bool, Optional[str]]:
+    """extract_chunk_audio(), but a window that times out is cut in half
+    and retried as two smaller windows (recursively, down to
+    `min_piece_seconds`). Same arguments and same `(ok, reason)` return.
+    See the block comment above for why and for the measurements.
+
+    `extract` is the single-window extractor to call; it defaults to
+    extract_chunk_audio(). Callers pass their own module-level name for it
+    so a test that replaces that name still controls every call.
+
+    Only the last piece of a final chunk is treated as final: every other
+    piece must hold its full length, the same WO-935 check a whole chunk
+    gets.
+    """
+    extract = extract or extract_chunk_audio
+    ok, reason = await extract(
+        media_url,
+        start=start,
+        duration=duration,
+        source_page_url=source_page_url,
+        out_path=out_path,
+        is_final_chunk=is_final_chunk,
+    )
+    if ok or not is_timeout_reason(reason) or duration / 2 < min_piece_seconds:
+        return ok, reason
+
+    half = duration / 2
+    logger.info(
+        "Chunk %s @ %ss (%ss) timed out -- splitting into two %ss pieces",
+        media_url,
+        start,
+        duration,
+        half,
+    )
+    parts: list[Path] = []
+    try:
+        for i, (piece_start, piece_duration) in enumerate(
+            ((start, half), (start + half, duration - half))
+        ):
+            piece_path = out_path.with_name(f"{out_path.stem}.part{i}{out_path.suffix}")
+            parts.append(piece_path)
+            piece_ok, piece_reason = await extract_chunk_audio_splitting_on_timeout(
+                media_url,
+                start=piece_start,
+                duration=piece_duration,
+                source_page_url=source_page_url,
+                out_path=piece_path,
+                is_final_chunk=is_final_chunk and i == 1,
+                extract=extract,
+                min_piece_seconds=min_piece_seconds,
+            )
+            if not piece_ok:
+                # Keep the original timeout as the headline: a split that
+                # still fails is the same slow-source problem.
+                return (
+                    False,
+                    f"{reason}; split into smaller pieces, still failed: {piece_reason}",
+                )
+        return await _concat_audio(parts, out_path)
+    finally:
+        for p in parts:
+            p.unlink(missing_ok=True)
+
+
 # --- Tail-silence sample (own-transcript early-end check) -----------------
 #
 # Our own transcription covers the whole audio, and the voice filter skips

@@ -2099,19 +2099,22 @@ actionability sections above.
   ~3.5 hours of retry against ~96 worker-hours available, about **4%**.
   Timeouts are not what caps real output at ~35 jobs/day (see "backlog
   keeps shrinking," below, for the actual cap).
-- **Next action**: detect the slow-source shape early — a job whose
-  first few chunks all need retries will need them throughout — and
-  widen or defer that job's timeout rather than grinding repeated
-  retries through the same slot. Not built: a real per-job adaptive-
-  timeout policy, bigger than a single-PR change (WO-936, 2026-09-21,
-  narrowed this entry to just this half — the other half, a real-5xx-
-  vs-timeout logging distinction, is done, see `BACKLOG_DONE.md`).
+- **Next action**: WO-1995 (2026-12-11) built the first half: a chunk
+  that times out is now cut in half, down to 60 s pieces, and finishes
+  within the same claim. What is left: the worker does not remember the
+  piece size that worked, so every chunk of a slow job pays one 120 s
+  timeout (two if it starts past 0, because of the output-side retry)
+  before it splits, and also retries the 360 s whole-file pull. Store
+  the working piece size on the job, and skip the whole-file pull once
+  it has failed for that job. Build it only if timeouts show up again in
+  the job failure list.
 - **Constraint**: whatever gets built must never starve a real
   user-submitted `PRIORITY_MEDIUM` job behind automated `PRIORITY_LOW`
   backlog work.
 - **History**: `BACKLOG_DONE.md` (WO-40, 2026-08-21) — same failure-
   pattern measurement this residual is drawn from; WO-936 (2026-09-21)
   closed the logging-distinction half of this entry's old Next action.
+  WO-1995 (2026-12-11): split-on-timeout, see `BACKLOG_DONE.md`.
 
 ### Transcription queue & workers
 

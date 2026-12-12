@@ -192,6 +192,7 @@ from app.platforms.queue_probe import (  # noqa: E402
 from app.platforms.media_probe import (
     chunk_size_seconds_for_platform,
     extract_chunk_audio,
+    extract_chunk_audio_splitting_on_timeout,
     extract_full_audio,
     is_plausible_meeting_duration,
     probe_duration,
@@ -1412,13 +1413,14 @@ async def transcribe_meeting(
                         "per-chunk extraction for the rest of this meeting",
                         reason,
                     )
-                    return await extract_chunk_audio(
+                    return await extract_chunk_audio_splitting_on_timeout(
                         media_url,
                         start=start,
                         duration=dur,
                         source_page_url=source_url,
                         out_path=out_path,
                         is_final_chunk=is_final_chunk,
+                        extract=extract_chunk_audio,
                     )
                 logger.info(
                     "    cached %s bytes of audio -- every remaining chunk of "
@@ -1447,21 +1449,23 @@ async def transcribe_meeting(
                 "straight from the source instead",
                 slice_reason,
             )
-            return await extract_chunk_audio(
+            return await extract_chunk_audio_splitting_on_timeout(
                 media_url,
                 start=start,
                 duration=dur,
                 source_page_url=source_url,
                 out_path=out_path,
                 is_final_chunk=is_final_chunk,
+                extract=extract_chunk_audio,
             )
-        return await extract_chunk_audio(
+        return await extract_chunk_audio_splitting_on_timeout(
             media_url,
             start=start,
             duration=dur,
             source_page_url=source_url,
             out_path=out_path,
             is_final_chunk=is_final_chunk,
+            extract=extract_chunk_audio,
         )
 
     chunks_done = first_chunk

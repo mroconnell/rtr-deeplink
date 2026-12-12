@@ -428,6 +428,15 @@ async def test_transcribe_meeting_retries_a_chunk_extraction_that_fails_once(
 
     local_media.setattr(tbl, "extract_chunk_audio", _extract)
 
+    # This test is about the whole-chunk retry. Since job 14228 a timeout
+    # first splits the window into smaller pieces
+    # (tests/test_split_chunk_on_timeout.py covers that), so the split is
+    # switched off here to keep the retry the only thing under test.
+    async def _no_split(media_url, *, extract, **kwargs):
+        return await extract(media_url, **kwargs)
+
+    local_media.setattr(tbl, "extract_chunk_audio_splitting_on_timeout", _no_split)
+
     engine = _FakeEngine()
     result = await tbl.transcribe_meeting(
         engine, _REAL_ESCRIBE_URL, "escribe", chunk_size_seconds=900
