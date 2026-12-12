@@ -30,272 +30,9 @@ https://vimeo.com/1233109217		us:sd:1200090	See All Posts
 https://vimeo.com/1229010286		us:sd:2628830	See All Posts
 https://vimeo.com/821090477	https://vimeo.com/821090477	us:sd:1700119	Organizational Meeting	2023-04-25	Board of Education
 https://vimeo.com/1012214426/a2a3825261	https://vimeo.com/1012214426/a2a3825261	us:sd:0405070	Work Session	2024-09-23	Governing Board
-https://download.avcaptureall.cloud/customer-dea65d40-6a44-4bb7-a683-3ec05ccf6abb/meetings/3ce81981-6381-4791-84e1-41b5ba3297e4/Commission%20Meeting_2024-01-22_05-30-35%20PM.mp4	https://media.avcaptureall.cloud/meeting/3ce81981-6381-4791-84e1-41b5ba3297e4	rtr:us:wa:port-of-olympia	Port of Olympia - Commission Meeting	2024-01-22	Executive
-https://katyisdtx.new.swagit.com/videos/400838	https://www.katyisd.org/board/board/board-meeting-videos	us:sd:4825170
-https://cap-az.granicus.com/MediaPlayer.php?view_id=5&clip_id=1021	meeting_finder_group4	rtr:us:az:central-arizona-water-conservation-district
-https://alamedactc.granicus.com/MediaPlayer.php?view_id=1&clip_id=995	meeting_finder_group4	rtr:us:ca:alameda-county-transportation-commission
-https://portofoakland.granicus.com/MediaPlayer.php?view_id=2&clip_id=451	meeting_finder_group4	rtr:us:ca:port-of-oakland
 https://player.vimeo.com/video/944183126	https://www.cityofcombes.com/	us:place:4816204	City Council
-https://www.stutsmancounty.gov/recordings/10.06.2026-budget.mp3	https://www.stutsmancounty.gov/departments/weed-board/	us:county:38093	Weed Board
-https://www.damascus.org/uploads/1/3/3/9/133901937/2026_october_7_town_council_meeting.mp3	https://www.damascus.org/town-council.html	us:place:5121184	Town Council
-https://www.newlenoxparks.org/rccms/wp-content/uploads/2021/01/January-20-2021-Audio.m4a?_=1	https://www.newlenoxparks.org/board-minutes-and-special-notices/	rtr:us:il:new-lenox-community-park-district
-https://boroughofoceanportnj.portal.civicclerk.com/event/2175/media		us:place:3454570
-https://archive.org/download/bctvpa-City_Council_Nominations_Appointments_Committee_Meeting_10_5_26_City_of_Read-9JdNzTTNDbE/City_Council_Nominations_Appointments_Committee_Meeting_10_5_26_City_of_Read-9JdNzTTNDbE.mp4	https://archive.org/details/bctvpa-City_Council_Nominations_Appointments_Committee_Meeting_10_5_26_City_of_Read-9JdNzTTNDbE	us:place:4263624	City Council Nominations & Appointments Committee Meeting 10/5/26 - City of Reading, PA	2026-10-05	council
-https://archive.org/download/hcpsfl-Hillsborough_School_Board_Workshop_9-29-26-PPkvgcgXDTI/Hillsborough_School_Board_Workshop_9-29-26-PPkvgcgXDTI.mp4	https://archive.org/details/hcpsfl-Hillsborough_School_Board_Workshop_9-29-26-PPkvgcgXDTI	us:sd:1200870	Hillsborough School Board Workshop (9-29-26)	2026-09-29	school committee
-https://archive.org/download/rccamwi-Grand_Rapids_Board_Meeting_Sept._9_2026-eN6VoNIp27s/Grand_Rapids_Board_Meeting_Sept._9_2026-eN6VoNIp27s.mp4	https://archive.org/details/rccamwi-Grand_Rapids_Board_Meeting_Sept._9_2026-eN6VoNIp27s	us:cousub:5514130125	Grand Rapids Board Meeting - Sept. 9, 2026	2026-09-23	board
-https://archive.org/download/stmacma-Stoughton_School_Committee_-_6_16_26/Stoughton_School_Committee_-_6_16_26.mp4	https://archive.org/details/stmacma-Stoughton_School_Committee_-_6_16_26	us:sd:2511250	Stoughton School Committee: 6/16/26	2026-06-17	school committee
-https://archive.org/download/catvma-Manchester_Essex_Regional_School_District_Committee_Meeting_January_7_2025/Manchester_Essex_Regional_School_District_Committee_Meeting_January_7_2025.mp4	https://archive.org/details/catvma-Manchester_Essex_Regional_School_District_Committee_Meeting_January_7_2025	us:sd:2500067	Manchester Essex Regional School District Committee Meeting - January 7, 2025	2025-01-23	committee
-https://download.avcaptureall.cloud/customer-29c7a993-9d17-4811-a991-939f912bcd1f/meetings/b714f919-6794-459b-bbbb-6ca2c12996e6/Council%20Meeting_2026-10-14_06-00-40%20PM.mp4	https://media.avcaptureall.cloud/meeting/b714f919-6794-459b-bbbb-6ca2c12996e6	us:place:3773140	Whispering Pines - Council Meeting	2026-10-14	Council Meeting
-https://download.avcaptureall.cloud/customer-29c7a993-9d17-4811-a991-939f912bcd1f/meetings/72fdbbd1-6f03-42dd-a69b-944f3599e332/PZ%20Board_2026-09-16_04-30-31%20PM.mp4	https://media.avcaptureall.cloud/meeting/72fdbbd1-6f03-42dd-a69b-944f3599e332	us:place:3773140	Whispering Pines - PZ Board	2026-09-16	PZ Board
-https://download.avcaptureall.cloud/customer-29c7a993-9d17-4811-a991-939f912bcd1f/meetings/3926182b-0804-49e9-ac3f-0b840fdf50f8/Tree%20Board_2025-02-18_09-00-39%20AM.mp4	https://media.avcaptureall.cloud/meeting/3926182b-0804-49e9-ac3f-0b840fdf50f8	us:place:3773140	Whispering Pines - Tree Board	2025-02-18	Tree Board
-https://download.avcaptureall.cloud/customer-bc747459-ebeb-4f90-8f15-151f2d136027/meetings/1ba29697-d66c-40b0-a3eb-31f15ab77caf/BOA%20Regular%20Session_2026-09-21_07-00-17%20PM.mp4	https://media.avcaptureall.cloud/meeting/1ba29697-d66c-40b0-a3eb-31f15ab77caf	us:place:2957278	Pevely - BOA Regular Session	2026-09-21	BOA Regular Session
-https://download.avcaptureall.cloud/customer-9dad24b3-ae52-497b-8729-d7d3f08d3e2d/meetings/a91f3ad0-0bea-4040-8659-418302c18fd0/Planning%20Commission_2026-09-22_06-00-12%20PM.mp4	https://media.avcaptureall.cloud/meeting/a91f3ad0-0bea-4040-8659-418302c18fd0	us:place:5344725	Medina - Planning Commission	2026-09-22	Planning Commission
-https://download.avcaptureall.cloud/customer-9dad24b3-ae52-497b-8729-d7d3f08d3e2d/meetings/02dd7cb0-d65e-43c7-bfd6-2dfa96b42ef2/City%20Council_2025-07-14_06-00-26%20PM.mp4	https://media.avcaptureall.cloud/meeting/02dd7cb0-d65e-43c7-bfd6-2dfa96b42ef2	us:place:5344725	Medina - City Council	2025-07-14	City Council
-https://download.avcaptureall.cloud/customer-db20f499-e51a-42d4-9822-9c4a174406c8/meetings/04b7a658-61f2-447c-972e-a39dabd0d821/Council_Meeting_-_1st_2020-10-13_07-00-07_PM.mp4	https://media.avcaptureall.cloud/meeting/04b7a658-61f2-447c-972e-a39dabd0d821	us:place:5357220	Rainier - Council Meeting - 1st	2020-10-13	Council Meeting - 1st
-https://download.avcaptureall.cloud/customer-db20f499-e51a-42d4-9822-9c4a174406c8/meetings/f8620d89-18bf-4745-a31b-8407cfd6a7b5/Planning_Commission_2020-09-21_07-00-46_PM.mp4	https://media.avcaptureall.cloud/meeting/f8620d89-18bf-4745-a31b-8407cfd6a7b5	us:place:5357220	Rainier - Planning Commission	2020-09-21	Planning Commission
-https://download.avcaptureall.cloud/customer-05eb689a-b585-418e-a42d-9b042a285cb6/meetings/e8130b9d-5ef0-47f8-803a-0a3c39ad72f3/Burlington_City_Council_Meeting_2020-03-17_07-00-12_PM.mp4	https://media.avcaptureall.cloud/meeting/e8130b9d-5ef0-47f8-803a-0a3c39ad72f3	us:place:3709060	Burlington - Burlington City Council Meeting	2020-03-17	Burlington City Council Meeting
-https://download.avcaptureall.cloud/customer-05eb689a-b585-418e-a42d-9b042a285cb6/meetings/7ee3ce3a-acdf-42c6-9767-08f2cecf2b7b/Planning_and_Zoning_2020-02-24_06-33-11_PM.mp4	https://media.avcaptureall.cloud/meeting/7ee3ce3a-acdf-42c6-9767-08f2cecf2b7b	us:place:3709060	Burlington - Planning and Zoning	2020-02-24	Planning and Zoning
-https://download.avcaptureall.cloud/customer-bc77dc13-e9e8-4a19-8b01-33ebab1663b6/meetings/d69fc6ea-978d-489a-af1f-222388693edf/Commissioner's_Meeting_2020-03-17_01-00-43_PM.mp4	https://media.avcaptureall.cloud/meeting/d69fc6ea-978d-489a-af1f-222388693edf	us:county:53027	Grays Harbor County - Commissioner's Meeting	2020-03-17	Commissioner's Meeting
-https://download.avcaptureall.cloud/customer-bc77dc13-e9e8-4a19-8b01-33ebab1663b6/meetings/1db8c743-d71e-4fc4-9e49-8f0499f5905d/Board_of_Adjustment_2020-03-09_06-30-30_PM.mp4	https://media.avcaptureall.cloud/meeting/1db8c743-d71e-4fc4-9e49-8f0499f5905d	us:county:53027	Grays Harbor County - Board of Adjustment	2020-03-09	Board of Adjustment
-https://download.avcaptureall.cloud/customer-bc77dc13-e9e8-4a19-8b01-33ebab1663b6/meetings/02b82e6f-20d9-4a1e-81cb-9aeec37402f5/Planning_Commission_2020-03-03_06-30-34_PM.mp4	https://media.avcaptureall.cloud/meeting/02b82e6f-20d9-4a1e-81cb-9aeec37402f5	us:county:53027	Grays Harbor County - Planning Commission	2020-03-03	Planning Commission
-https://download.avcaptureall.cloud/customer-0917c4f4-4bb7-4aab-a3d2-020623129537/meetings/1f6f22b6-547f-4004-8ed9-aa94e380c2ed/Commissioners%20Meetings_2026-10-05_10-00-14%20AM.mp4	https://media.avcaptureall.cloud/meeting/1f6f22b6-547f-4004-8ed9-aa94e380c2ed	us:county:30109	Wibaux County - Commissioners Meetings	2026-10-05	Commissioners Meetings
-https://download.avcaptureall.cloud/customer-0917c4f4-4bb7-4aab-a3d2-020623129537/meetings/382976b5-6972-4edf-98cb-60da5b0bb979/Board%20of%20Health_2025-10-20_11-30-21%20AM.mp4	https://media.avcaptureall.cloud/meeting/382976b5-6972-4edf-98cb-60da5b0bb979	us:county:30109	Wibaux County - Board of Health	2025-10-20	Board of Health
-https://download.avcaptureall.cloud/customer-947337c9-f271-4ddc-a736-021c1a33465e/meetings/a2fdb1dd-5562-4959-aa08-c9374f7a56b1/Zoning_Board_2021-07-29_12-00-31_PM.mp4	https://media.avcaptureall.cloud/meeting/a2fdb1dd-5562-4959-aa08-c9374f7a56b1	us:place:3011397	Butte-Silver Bow - Zoning Board	2021-07-29	Zoning Board of Adjustment
-https://download.avcaptureall.cloud/customer-947337c9-f271-4ddc-a736-021c1a33465e/meetings/d0568983-6681-48c3-a81c-ece48a06e0a2/Council_Meeting_2021-07-06_06-00-46_PM.mp4	https://media.avcaptureall.cloud/meeting/d0568983-6681-48c3-a81c-ece48a06e0a2	us:place:3011397	Butte-Silver Bow - Council Meeting	2021-07-06	Council of Commissioners
-https://download.avcaptureall.cloud/customer-947337c9-f271-4ddc-a736-021c1a33465e/meetings/a8187f54-219f-4e6e-ade5-802ca3be1234/Planning_Board_2021-04-08_05-30-03_PM.mp4	https://media.avcaptureall.cloud/meeting/a8187f54-219f-4e6e-ade5-802ca3be1234	us:place:3011397	Butte-Silver Bow - Planning Board	2021-04-08	Planning Board
-https://download.avcaptureall.cloud/customer-947337c9-f271-4ddc-a736-021c1a33465e/meetings/65c35657-3449-4483-9ce0-16dd495e2959/Historic_Preservation_2021-03-02_05-30-21_PM.mp4	https://media.avcaptureall.cloud/meeting/65c35657-3449-4483-9ce0-16dd495e2959	us:place:3011397	Butte-Silver Bow - Historic Preservation	2021-03-02	Historic Preservation Commission
-https://download.avcaptureall.cloud/customer-1f480985-3417-42a0-a2f2-1de632492bae/meetings/4cc95c4a-776a-43d8-aee7-a5150755b478/RTCM_2024-12-17_05-00-07%20PM.mp4	https://media.avcaptureall.cloud/meeting/4cc95c4a-776a-43d8-aee7-a5150755b478	rtr:us:wi:stockbridge-munsee-community	Stockbridge-Munsee Community - RTCM	2024-12-17	RTCM
-https://westamwelltwpnj.portal.civicclerk.com/event/1021/media	https://www.westamwelltwp.org/agendacenter	us:cousub:3401978230
-https://portcanaveral.granicus.com/MediaPlayer.php?view_id=2&clip_id=973	meeting_finder_group4	rtr:us:fl:canaveral-port-authority
-https://ieua.granicus.com/MediaPlayer.php?view_id=1&clip_id=1483	meeting_finder_group4	rtr:us:ca:inland-empire-utilities-agency
-https://nctpa.granicus.com/MediaPlayer.php?view_id=1&clip_id=115	https://nctpa.granicus.com/ViewPublisher.php?view_id=1	rtr:us:ca:napa-valley-transportation-authority
-https://www.municipalitescott.com/wp-content/uploads/2021/05/GMT20210503-225851_Recording.mp3	https://www.municipalitescott.com/seances-du-conseil/gmt20210503-225851_recording/	ca:csd:2426048
-https://vplus-documents.s3.ca-central-1.amazonaws.com/entrelacs/_publication/fichiers/2022-01-12-budget.mp3	https://www.entrelacs.com/publication/seances-du-conseil-proces-verbaux-et-ordre-du-jour	ca:csd:2462053
-https://archive.org/download/G-DUX-BOS-100526/G-DUX-BOS-100526.mp4	https://archive.org/details/G-DUX-BOS-100526	us:cousub:2502317895	Duxbury Selectboard: 10/5/26	2026-10-05	select board
-https://archive.org/download/ED-PEM-PSC_061626LIVE/ED-PEM-PSC_061626LIVE.mp4	https://archive.org/details/ED-PEM-PSC_061626LIVE	us:sd:2509420	Pembroke School Committee: 6/16/26	2026-06-16	school committee
-https://archive.org/download/WSCS_SASD_Board_Meeting_2026-09-23/SASD_Board_Meeting_2026-09-23.mp4	https://archive.org/details/WSCS_SASD_Board_Meeting_2026-09-23	us:sd:5513650	SASD Board Meeting 2026-09-23	2026-09-23	board
-https://floodauthorityeast.new.swagit.com/videos/401340	http://floodauthority.org	rtr:us:la:southeast-louisiana-flood-protection-authority-east
-https://planetariumauthority.org/video/2026PlanetariumAuthorityAnnualMeeting.mp4	https://planetariumauthority.org/	rtr:us:ny:natural-history-planetarium-authority
-https://www.nychdc.com/sites/default/files/2026-06/NYCHDC%20Audit%20Committee%20Meeting-20260327%201500-1.mp3	https://www.nychdc.com/public-meetings	rtr:us:ny:new-york-city-housing-development-corporation
-https://wanorthshoreny.gov/wp-content/uploads/2026/01/a25cae61149023feb7eca4a2bb4825bdbcf0b8fa.mp4	https://wanorthshoreny.gov/public-information/	rtr:us:ny:water-authority-of-north-shore
-https://www.essexcountyida.com/wp-content/uploads/2026/09/GMT20260918-130720_Recording_640x360.mp4	https://www.essexcountyida.com/ida-board-minutes/	rtr:us:ny:essex-county-ida
-https://www.albanycountylandbank.org/s/GMT20200421-143328ACLB-April-202.mp3	https://www.albanycountylandbank.org/board-meetings	rtr:us:ny:albany-county-land-bank-corporation
-https://archive.org/download/cosefl-September_23_2026_-_Regular_City_Council_Meeting_w_CRA-ydtPzW0uojQ/September_23_2026_-_Regular_City_Council_Meeting_w_CRA-ydtPzW0uojQ.mp4	https://archive.org/details/cosefl-September_23_2026_-_Regular_City_Council_Meeting_w_CRA-ydtPzW0uojQ	us:place:1264825	September 23, 2026 - Regular City Council Meeting w/CRA	2026-09-24
-https://archive.org/download/montbca-This_Is_the_City_of_Montebello_City_Council_Meeting_09_23_26-trqNCJQ_Tro/This_Is_the_City_of_Montebello_City_Council_Meeting_09_23_26-trqNCJQ_Tro.mp4	https://archive.org/details/montbca-This_Is_the_City_of_Montebello_City_Council_Meeting_09_23_26-trqNCJQ_Tro	us:place:0648816	This Is the City of Montebello City Council Meeting (09/23/26)	2026-09-24
-https://archive.org/download/tularca-Tulare_City_Council_Meeting_-_October_6_2026-Kodt8J45f44/Tulare_City_Council_Meeting_-_October_6_2026-Kodt8J45f44.mp4	https://archive.org/details/tularca-Tulare_City_Council_Meeting_-_October_6_2026-Kodt8J45f44	us:place:0680644	Tulare City Council Meeting - October 6, 2026	2026-10-07
-https://archive.org/download/belcitx-Belton_City_Council_Meeting-20260923/Belton_City_Council_Meeting-20260923.mp4	https://archive.org/details/belcitx-Belton_City_Council_Meeting-20260923	us:place:4807492	Belton City Council Meeting	2026-09-23
-https://archive.org/download/mcpsfl-Marion_County_School_Board_Work_Session_October_8_2026-79VLq8L_Zzk/Marion_County_School_Board_Work_Session_October_8_2026-79VLq8L_Zzk.mp4	https://archive.org/details/mcpsfl-Marion_County_School_Board_Work_Session_October_8_2026-79VLq8L_Zzk	us:sd:1201260	Marion County School Board Work Session, October 8, 2026	2026-10-09
-https://archive.org/download/catv6ct-Sharon_Board_of_Selectmen_May_28/Sharon_Board_of_Selectmen_May_28.mp4	https://archive.org/details/catv6ct-Sharon_Board_of_Selectmen_May_28	us:cousub:0916067960	Sharon Board of Selectmen May 28	2013-05-31
-https://archive.org/download/catv6ct-Norfolk_Annual_Town_Meeting_May_13/Norfolk_Annual_Town_Meeting_May_13.mp4	https://archive.org/details/catv6ct-Norfolk_Annual_Town_Meeting_May_13	us:cousub:0916053470	Norfolk Annual Town Meeting May 13	2013-05-15
-https://archive.org/download/catv6ct-Sharon_Board_of_Education_May_13/Sharon_Board_of_Education_May_13.mp4	https://archive.org/details/catv6ct-Sharon_Board_of_Education_May_13	us:sd:0904020	Sharon Board of Education May 13	2013-05-14
-https://archive.org/download/catv6ct-North_Canaan_Board_of_Selectmen_May_6/North_Canaan_Board_of_Selectmen_May_6.mp4	https://archive.org/details/catv6ct-North_Canaan_Board_of_Selectmen_May_6	us:cousub:0916054030	North Canaan Board of Selectmen May 6	2013-05-07
-https://archive.org/download/cmnva-Culpeper_County_School_Board_Meeting_-_August_10_2026/Culpeper_County_School_Board_Meeting_-_August_10_2026.mp4	https://archive.org/details/cmnva-Culpeper_County_School_Board_Meeting_-_August_10_2026	us:sd:5101050	Culpeper County School Board Meeting - August 10, 2026	2026-08-11
-https://archive.org/download/fpatvny-Fredonia_Trustees_Work_Shop_and_Meeting_October_5_2020/Fredonia_Trustees_Work_Shop_and_Meeting_October_5_2020.mp4	https://archive.org/details/fpatvny-Fredonia_Trustees_Work_Shop_and_Meeting_October_5_2020	us:place:3627419	Fredonia Trustees Work Shop and Meeting October 5 , 2020	2020-10-06
-https://becity.org/media/audios/2026/10/02/10.1.26-special-council-meeting.mp3	https://becity.org/index.php/government/council-meeting-audio-recordings	us:place:2706688	City Council Meeting Audio Recordings
 https://vimeo.com/321604076		rtr:us:ca:solano-transportation-authority	STA Board
-https://archive.org/download/cocorv-07_20_2026_Corvallis_City_Council_Meeting/07_20_2026_Corvallis_City_Council_Meeting.mp4	https://archive.org/details/cocorv-07_20_2026_Corvallis_City_Council_Meeting	us:place:4115800	07/20/2026 Corvallis City Council Meeting	2026-07-21
-https://sldg.ca/sldg/wp-content/uploads/2022/01/video1228943596.mp4	http://sldg.ca/services-aux-citoyens/greffe-et-administration/proces-verbaux/video1228943596/	ca:csd:2470035
-https://www.municipaliteeastbroughton.com/fichiersUpload/fichiers/20210305142817-seance-speciale-24-fevrier-2021.m4a	https://www.municipaliteeastbroughton.com/fr/municipalite/conseil-municipal/proces-verbaux/	ca:csd:2431122
-https://www.gracefield.ca/fichiersUpload/fichiers/20260319110503-seance-extraordinaire-du-16-decembre-2025.m4a	https://www.gracefield.ca/fr/hotel-de-ville/le-conseil/proces-verbaux/	ca:csd:2483032
-https://www.ghid.gov/files/75a0737c7/GMT20260120-220003_Recording.m4a	https://www.ghid.gov/board-meetings	rtr:us:ut:granger-hunter-improvement-district
-https://villageofeggharbor.granicus.com/MediaPlayer.php?view_id=1&clip_id=222	https://villageofeggharbor.granicus.com/MediaPlayer.php?view_id=1&clip_id=222	us:place:5522850
-https://lonestargcd.new.swagit.com/videos/400293	https://lonestargcd.new.swagit.com/views/58	rtr:us:tx:lone-star-groundwater-conservation-district
-https://scgtv.new.swagit.com/videos/19946	https://scgtv.new.swagit.com/views/11	rtr:us:ga:supreme-court-of-georgia
-https://archivesvilledelaval.webtv.coop/assemblee-extraordinaire-de-la-ville-de-laval-du-27-avril-2026/		ca:csd:2465005	Assemblée extraordinaire de la Ville de Laval du 27 avril 2026	2026-04-27
-https://kirbytx.new.swagit.com/videos/402036		us:place:4839448
-https://greeceny.new.swagit.com/videos/401409		us:cousub:3605530290
-https://delriotx.new.swagit.com/videos/402013		us:place:4819792
-https://charlestownwv.granicus.com/MediaPlayer.php?view_id=1&clip_id=2174		us:place:5414610
-https://townofnashville.granicus.com/MediaPlayer.php?view_id=1&clip_id=191		us:place:3746000
-https://archive.org/download/cokinv-Common_Council_-_June_8_2026/Common_Council_-_June_8_2026.mp4	https://archive.org/details/cokinv-Common_Council_-_June_8_2026	us:place:1840392	Common Council - June 8, 2026	2026-06-09
-https://archive.org/download/Whitman_Select_Board_Budget_Subcommittee_-_August_12_2026_meeting/Whitman_Select_Board_Budget_Subcommittee_-_August_12_2026_meeting.mp4	https://archive.org/details/Whitman_Select_Board_Budget_Subcommittee_-_August_12_2026_meeting	us:cousub:2502379530	Whitman Select Board Budget Subcommittee - August 12, 2026 meeting	2026-08-18
-https://www.townofirmosc.com/Government/Council/2026/Feb 3 2026 Workshop Audio.mp3?t=202602051529520	https://www.townofirmosc.com/government/meetings___agendas.php	us:place:4535890
-https://bellca.new.swagit.com/videos/401321		us:place:0604870
-https://ennistx.new.swagit.com/videos/396054		us:place:4824348
-https://glennheightstx.new.swagit.com/videos/401002		us:place:4829840
-https://la-habra-heights.granicus.com/MediaPlayer.php?view_id=4&clip_id=1172		us:place:0639304
-https://irvingtx.new.swagit.com/videos/349424		us:place:4837000
-https://andersontownship48.in.gov/wp-content/uploads/2025/08/Township-Board-meeting-2025_08_21_205741UTC-Meeting-Recording.mp4	https://andersontownship48.in.gov/board-minutes/	us:cousub:1809501486
-https://gtm.milford.nh.gov/internetchannel/show/3194?channel=1		us:sd:3304830
-https://pleasanttwp.com/index.php/2019/12/30/2019-december-special-meeting/	https://pleasanttwp.com/index.php/2019/12/30/2019-december-special-meeting/	us:cousub:2001556200
-http://www.leecova.org/Audio/2020/November%2017,%202020%20Regular%20Meeting.mp3	https://www.leecova.com/meeting-minutes	us:county:51105
-https://www.dextertownshipmi.gov/township-board/	https://www.dextertownshipmi.gov/township-board/	us:cousub:2616122180	Township Board
-https://franklintownshipindiana.org/meeting-videos/board-meeting-video-september-24-2026/	https://franklintownshipindiana.org/meeting-videos/board-meeting-video-september-24-2026/	us:cousub:1809725504
-https://apps.lacrossecounty.org/CountyMeetingDocuments/MeetingDocuments/1County%20Board/2010/December/December%206%20Audio.mp3	https://apps.lacrossecounty.org/countymeetingdocuments/	us:county:55063
-https://bristolbayboroughak.us/8.13.26 P&Z Meetinng.mp3?t=202608140004150	https://bristolbayboroughak.us/departments/planning___zoning/agendas___minutes.php	us:county:02060
-https://conroetx.new.swagit.com/videos/402706		us:place:4816432
-https://applevalleymn.new.swagit.com/videos/325468		us:place:2701900
-https://cleburnetx.new.swagit.com/videos/400296		us:place:4815364
-https://bartlesvilleok.new.swagit.com/videos/237889		us:place:4004450
-https://raytownmo.new.swagit.com/videos/401217		us:place:2960788
-https://fatetx.new.swagit.com/videos/312091		us:place:4825572
-https://lodinj.new.swagit.com/videos/395922		us:place:3441100
-https://morrisville.granicus.com/MediaPlayer.php?view_id=5&clip_id=383		us:place:3744520
-https://highlandvillagetx.new.swagit.com/videos/395828		us:place:4833848
-https://beachwoodoh.new.swagit.com/videos/391053		us:place:3904500
-https://belgrademt.new.swagit.com/videos/396395		us:place:3004975
-https://amherstoh.new.swagit.com/videos/402513		us:place:3901798
-https://thecolony.granicus.com/MediaPlayer.php?view_id=3&clip_id=1524		us:place:4872530
-https://cityofdeerpark.legistar.com/MeetingDetail.aspx?LEGID=3346&GID=325&G=49659AA2-821F-4242-8BE9-62747C4A02D2		us:place:4819624
-https://lucastx.new.swagit.com/videos/399295		us:place:4845012
-https://canfieldoh.new.swagit.com/videos/392540		us:place:3911360
-https://prairieviewtx.new.swagit.com/videos/360389		us:place:4859336
-https://amblerpa.new.swagit.com/videos/386011		us:place:4202264
-https://codywy.new.swagit.com/videos/401969		us:place:5615760
-https://altavistava.new.swagit.com/videos/387275		us:place:5101528
-https://rockwalltx.new.swagit.com/videos/395048		us:place:4862828
-https://roswellcityga.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3685		us:place:1367284
-https://crestwood.granicus.com/MediaPlayer.php?view_id=1&clip_id=802		us:place:2917218
-https://nogalesaz.granicus.com/MediaPlayer.php?view_id=1&clip_id=1778		us:place:0449640
-https://mountolivetownshipnj.new.swagit.com/videos/393713		us:cousub:3402749080
-https://warringtonpa.new.swagit.com/videos/387621		us:cousub:4201781048
-https://williamstownshippa.new.swagit.com/videos/400535		us:cousub:4209585256
-https://charlestonil.new.swagit.com/videos/301165		us:place:1712567
-https://ferristx.new.swagit.com/videos/400983		us:place:4825752
-https://pgcpsmd.new.swagit.com/videos/392681	https://www.pgcps.org/offices/board-of-education/video	us:sd:2400510	Board Business Meeting	2026-06-11	Board of Education
-https://collincountytx.new.swagit.com/videos/355402		us:county:48085
-https://eriecountyny.new.swagit.com/videos/402767		us:county:36029
-https://bellcountytx.new.swagit.com/videos/396877		us:county:48027
-https://sandovalcountynm.new.swagit.com/videos/402685		us:county:35043
-https://wallercountytx.new.swagit.com/videos/402671		us:county:48473
-https://taoscounty.granicus.com/MediaPlayer.php?view_id=4&clip_id=807		us:county:35055
-https://ccsdschools.granicus.com/MediaPlayer.php?view_id=1&clip_id=132		us:sd:4501440
-https://irvingisdtx.new.swagit.com/videos/401720		us:sd:4824420
-https://pusd.granicus.com/MediaPlayer.php?view_id=15&clip_id=986		us:sd:0629940
-https://wichitafallsisdtx.new.swagit.com/videos/401663		us:sd:4845780	School Board
-https://mankatoaps.new.swagit.com/videos/401668		us:sd:2718780	School Board
-https://alamedausdca.new.swagit.com/videos/259035		us:sd:0601770	A group of community members at a public meeting
 https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
-https://spusd.granicus.com/MediaPlayer.php?view_id=2&clip_id=387		us:sd:0637500	Board of Education
-https://cvisd.new.swagit.com/videos/394211		us:sd:4813590
-https://yolocountyca.new.swagit.com/videos/389312		us:county:06113
-https://hidalgocountytx.new.swagit.com/videos/355589		us:county:48215
-https://butlercountyoh.iqm2.com/Citizens/SplitView.aspx?Mode=Video&MeetingID=2831&Format=Agenda	https://butlercountyoh.iqm2.com/Citizens/Default.aspx	us:county:39017
-https://roanokecountyva.iqm2.com/Citizens/SplitView.aspx?Mode=Video&MeetingID=1280&Format=Agenda	https://roanokecountyva.iqm2.com/Citizens/Default.aspx	us:county:51161
-https://samtrans.granicus.com/MediaPlayer.php?view_id=3&clip_id=1538		rtr:us:ca:peninsula-corridor-joint-powers-board	JPB Technology, Operations, Planning, and Safety (TOPS) Committee	2026-09-23	Peninsula Corridor Joint Powers Board TOPS Committee
-https://samtrans.granicus.com/MediaPlayer.php?view_id=1&clip_id=1540		rtr:us:ca:san-mateo-county-transit-district	SamTrans Citizens Advisory Committee	2026-10-01	SamTrans Citizens Advisory Committee
-https://samtrans.granicus.com/MediaPlayer.php?view_id=2&clip_id=1542		rtr:us:ca:san-mateo-county-transportation-authority	SMCTA Board of Directors	2026-10-02	SMCTA Board of Directors
-https://alamedactc.granicus.com/MediaPlayer.php?view_id=1&clip_id=1004		rtr:us:ca:alameda-county-transportation-commission	Alameda County Transportation Commission (Commission)	2026-09-24	Alameda CTC Commission
-https://marin.granicus.com/MediaPlayer.php?view_id=31&clip_id=13304		rtr:us:ca:marin-county-transit-district	Marin Transit Board	2026-09-14	Marin Transit Board
-https://marin.granicus.com/MediaPlayer.php?view_id=24&clip_id=13316		rtr:us:ca:transportation-authority-of-marin	TAM Board of Commissioners Meeting	2026-09-24	TAM Board of Commissioners
-https://pgsk12.new.swagit.com/videos/394547		us:sd:5103090
-https://slt.granicus.com/player/clip/2339?view_id=6&redirect=true	https://slt.granicus.com/ViewPublisherRSS.php?view_id=6&mode=video	us:place:0673108	10 06 2026 City Council - Oct 06, 2026	2026-10-06
-https://loudoun.granicus.com/player/clip/8231?view_id=44&redirect=true	https://loudoun.granicus.com/ViewPublisherRSS.php?view_id=44&mode=video	us:county:51107	August 19, 2026 Hearings - Aug 19, 2026	2026-08-19
-https://wsscwater.granicus.com/player/clip/1528?view_id=2&redirect=true	https://wsscwater.granicus.com/ViewPublisherRSS.php?view_id=2&mode=video	rtr:us:md:washington-suburban-sanitary-commission	WSSC Water Commission Meeting - September 16, 2026 - Sep 16, 2026	2026-09-16
-http://carrollcounty.us/SiteMedia/audio/2026/2026May19QCMtg.MP3	http://carrollcounty.us/QuorumCourt/Agenda	us:county:05015
-http://cityofhamburgmn.com/Meetings/9_22_2026_RM.mp3	http	us:place:2726666
-http://krvm-1.shs.lane.edu/4j_board_meetings/Board_Special_20250402.mp3	https://4j.lane.edu/boardmeetings	us:sd:4104740
-http://loraine.esc14.net/uploads/1/0/5/2/105225727/september_22_2025.mp3	http://loraine.esc14.net/board-agendasminutes.html	us:sd:4828170
-http://municipalitelejeune.com/2022_01_10_20_02_41.mp3	https://municipalitelejeune.com/proces-verbaux	ca:csd:2413050	Lejeune (Québec) — Procès-verbaux (enregistrement audio)		Conseil municipal
-http://stepetronille.com/wp-content/uploads/2022/08/Conseildu11janvier2021.mp3	https://stepetronille.com/seances-du-conseil/	ca:csd:2420030	Sainte-Pétronille (Québec) — Séances du conseil : Conseildu11janvier2021 (enregistrement audio)	2021-01-11	Conseil municipal
-http://villageofparish-ny.us/wp-content/uploads/2025/01/Parish-village-board-meeting-Wednesday-January-15-2025-audio.mp3		us:place:3656341
-http://www.co.bertie.nc.us/commissioners/meetings/2025/audio/01-13-25audio.mp3	http://www.co.bertie.nc.us/commissioners/meetings/minutes.html	us:county:37015
-http://www.crowwingcountymn.iqm2.com/Citizens/Detail_Meeting.aspx?ID=21876	http://www.crowwingcountymn.iqm2.com/Citizens/Detail_Meeting.aspx?ID=21876	us:county:27035
-http://www.fromberg-mt.com/tcmd/202606230000_recording.mp3	http://www.fromberg-mt.com/council	us:place:3029575	Council
-http://www.northhatley.org/wp-content/uploads/2020/08/Séance-du-Conseil-du-3-aout-2020-mono.mp3	https://www.northhatley.org/fr/municipalite/le-conseil-municipal/seances-du-conseil-municipal/	ca:csd:2445050	North Hatley (Québec) — Séances du conseil : Séance du Conseil du 3 aout 2020 mono (enregistrement audio)	2020-08-03	Conseil municipal
-http://www.valleycity.us/wp-content/uploads/2025/03/3.18.2025-Commission-Meeting.mp4?_=1	https	us:place:3881180
-https://4.files.edl.io/01f7/08/20/26/220238-98c33165-721d-48e7-863a-e5cb33c21efa.m4a		us:sd:0200570		2026-08-11
-https://4.files.edl.io/07e1/05/22/24/164547-951bbadf-d6f0-434d-a876-c8f9b910a673.mp3	https://www.orogrande.net/apps/pages/index.jsp?uREC_ID=4379480&type=d&pREC_ID=2583590	us:sd:0628950
-https://4.files.edl.io/089f/06/15/19/135804-fd6c2f80-86d0-4549-8919-7455fc78d217.mp4	https://www.tipton-county.com/apps/pages/index.jsp?uREC_ID=652060&type=d&pREC_ID=1107810	us:sd:4704080
-https://4.files.edl.io/0f30/04/27/20/181411-d2aeab88-1a25-49af-97f8-b251cab730cd.mp3	https://www.alcoaschools.net/apps/pages/index.jsp?uREC_ID=1364994&type=d&pREC_ID=1565365	us:sd:4700060
-https://4.files.edl.io/1a54/10/14/25/143031-0db128d6-db67-490b-af0d-1a35abc4169d.m4a	https://www.isisd.net/apps/pages/index.jsp?uREC_ID=2613918&type=d&pREC_ID=2266334	us:sd:4824330
-https://4.files.edl.io/2c98/05/08/26/195237-d3102132-c4c5-4618-a743-ea1a85d4e17e.mp4	https://www.pycsd.org/apps/pages/index.jsp?uREC_ID=952459&type=d&pREC_ID=1278747	us:sd:3622740
-https://4.files.edl.io/480d/08/03/23/001006-f389d078-f34a-4d9f-b509-d45034c14d1c.mp3	https://www.rowlandschools.org/apps/pages/index.jsp?uREC_ID=40406&type=d&pREC_ID=2758188	us:sd:0633750
-https://4.files.edl.io/4b40/04/17/25/134318-51ab3108-1c2a-4702-b684-98c4d30a28b7.m4a	https://www.rochellepark.org/apps/pages/index.jsp?uREC_ID=4358341&type=d&pREC_ID=2555911	us:sd:3414070
-https://4.files.edl.io/56b9/02/02/26/155611-0f88cded-5db3-41c2-a366-5b619c632146.mp4	https://www.bsd29j.com/apps/pages/index.jsp?uREC_ID=1300858&type=d&pREC_ID=2163059	us:sd:0802430
-https://4.files.edl.io/5c27/09/13/23/175617-a09f45f6-e0c3-48c3-a83f-33242c30aba3.mp4	https://www.fcsk12.net/apps/pages/index.jsp?uREC_ID=309456&type=d&pREC_ID=738459	us:sd:4701170
-https://4.files.edl.io/5e4b/08/31/26/151359-fb95d8ca-c3b4-4c67-acc1-109d1a0ceed9.mp3	https://www.fillmoreusd.org/apps/pages/index.jsp?uREC_ID=369855&type=d&pREC_ID=831830	us:sd:0613800
-https://4.files.edl.io/6423/08/11/26/225933-e7b9c1c8-4cea-493d-83e8-f46d8de43f51.mp3	https://www.k12k.com/apps/pages/index.jsp?uREC_ID=4471142&type=d&pREC_ID=2746860	us:sd:4702190
-https://4.files.edl.io/6b18/09/10/26/190934-456c4d09-8375-4b1c-8217-a2792fe17fa8.mp3	https://www.nohum.org/apps/pages/index.jsp?uREC_ID=1476087&type=d&pREC_ID=1626233	us:sd:0603030
-https://4.files.edl.io/703f/09/15/23/141542-5a842fb2-3297-4909-b7b2-770dda44d384.mp4	https://www.burnetcisd.net/apps/pages/index.jsp?uREC_ID=460012&type=d&pREC_ID=2156690	us:sd:4812220
-https://4.files.edl.io/8ffb/01/29/26/213823-40c6442e-a776-422c-b669-518a4e2b3ec9.m4a	https://www.bgisd.org/apps/pages/index.jsp?uREC_ID=420347&type=d	us:sd:4810470
-https://4.files.edl.io/a90c/02/05/26/140544-a9fee439-b781-488b-b6a2-b80cf9966acb.m4a	https://www.rallsisd.org/apps/pages/index.jsp?uREC_ID=216873&type=d&pREC_ID=477822	us:sd:4836390
-https://4.files.edl.io/ba4f/09/12/25/135621-e210e3ee-1d7d-494a-9a2a-4eb01307f9de.mp4	https://www.jacksoncoschools.com/apps/pages/index.jsp?uREC_ID=1394515&type=d&pREC_ID=1572795	us:sd:4702070
-https://4.files.edl.io/be4a/09/01/26/165604-f0830d56-3170-4176-b6ce-f42158cd4aa1.mp3	https://www.troupisd.org/apps/pages/index.jsp?uREC_ID=1580549&type=d&pREC_ID=2695174	us:sd:4843230
-https://4.files.edl.io/d3cc/04/02/24/154515-67d58c6e-44dc-429d-866f-d82a84370077.mp4	https://www.blackwellhornets.org/apps/pages/index.jsp?uREC_ID=82659&type=d	us:sd:4800005
-https://4.files.edl.io/dd8c/09/19/23/195752-0d2a0dfd-454c-477c-ab0b-3adc0e2c05bb.mp4	http://www.miamiusd40.org/apps/pages/index.jsp?uREC_ID=1538529&type=d&pREC_ID=1668385	us:sd:0405030
-https://4.files.edl.io/df2f/08/01/19/173024-7230d29b-60f2-4758-93f3-af2ab0d66487.mp4	https://www.grapecreekisd.net/apps/pages/index.jsp?uREC_ID=786356&type=d&pREC_ID=1181580	us:sd:4821600
-https://4.files.edl.io/e2ed/03/26/20/161445-003f5776-d93b-441f-9048-5c9d3455dc16.mp4	https://www.gananda.org/apps/pages/index.jsp?uREC_ID=1035590&type=d&pREC_ID=1338166	us:sd:3611740
-https://4.files.edl.io/e9be/07/10/22/182237-28bf2c46-ec54-473e-9d8b-0893cef600a8.mp4	https://www.bayheadschool.org/apps/pages/index.jsp?uREC_ID=1431030&type=d&pREC_ID=1596159	us:sd:3401230
-https://4.files.edl.io/eda3/06/10/20/010021-fb09594c-36cc-4948-b36e-6d87e79f82c5.mp4	https://uinta1.com/en-US?orgId=c936cc91-6260-4f63-81fe-cc403df498c0	us:sd:5602760
-https://4.files.edl.io/f5ea/02/20/26/221306-43233ddb-fbbf-4b37-ae20-f236c194d8e3.m4a		us:sd:4827270		2026-01-20
-https://4.files.edl.io/f994/08/22/25/143308-5b57276a-c19f-4c4d-9479-750e3f964213.mp4	https://www.dist159.com/apps/pages/index.jsp?uREC_ID=861658&type=d&pREC_ID=2120225	us:sd:1736300
-https://aftonwy.portal.civicclerk.com/event/66/media		us:place:5600245
-https://albertonmontana.com/wp-content/uploads/2026/09/260915_1900.mp3		us:place:3000700
-https://aledotx.portal.civicclerk.com/event/75/media	https://aledotx.gov/departments/city_secretary_office/agendas_and_minutes.php	us:place:4801744
-https://alpinecountyca.iqm2.com/Citizens/SplitView.aspx?Mode=Video&MeetingID=3412&Format=Agenda	https://alpinecountyca.iqm2.com/Citizens/Default.aspx	us:county:06003
-https://antigowi.portal.civicclerk.com/event/2220/media	meeting_finder_group4	us:place:5502250
-https://appleton.maine.gov/vertical/sites/%7B5CBE9B20-93F0-4ECA-B07C-188D88398A31%7D/uploads/250318_004.MP3		us:cousub:2301301465
-https://archive.org/download/cattvvt-Bennington_Select_Board_8_14_23/Bennington_Select_Board_8_14_23.HD.mov	https://benningtonvt.org/government/select_board/agendas___minutes.php	us:cousub:5000304825
-https://baie-trinite.quebec/s/Audio-20220112.m4a	https://baie-trinite.quebec/proces-verbaux	ca:csd:2496005	Baie-Trinité (Québec) — PROCÈS-VERBAUX (enregistrement audio)		Conseil municipal
-https://bartlettcitytn.iqm2.com/Citizens/SplitView.aspx?Mode=Video&MeetingID=1973&Format=Agenda	https://bartlettcitytn.iqm2.com/Citizens/Default.aspx	us:place:4703440
-https://baycitytx.portal.civicclerk.com/event/1202/media		us:place:4805984
-https://bcms-files.s3.amazonaws.com/J5p0q5O049-1715/docs/board/select-board/03-27-2026-SB-Meeting-3.m4a	https://www.weld-maine.org/municipal-meetings	us:cousub:2300781300
-https://bonneylakewa.portal.civicclerk.com/event/1259/media		us:place:5307170
-https://bristolct.portal.civicclerk.com/event/4452/media		us:place:0908420
-https://builder1.revize.com/revize/bentoncountywa/Documents/Government/Boards%20and%20Commissions/-%20Meeting%20Recordings/BOCC/2026/09%20(September)/Benton%20County%20Commissioners-20260922%201624-1.mp3?t=202609221827230	https://www.bentoncountywa.gov/government/elected_officials/commissioners/index.php	us:county:53005
-https://cabotvt.us/wp-content/uploads/2025/12/GMT20251211-222107_Recording_1920x1020.mp4	https://cabotvt.us/streambank-project-materials-equipment-notice/	us:cousub:5002311125
-https://cacouna.ca/documents/audios/vie_democratique/enregistrement_de_la_seance_reguliere_du_7_juin_2021.mp3	https://cacouna.ca/administration_municipale_et_developpement/?id=e20205635	ca:csd:2412057	Cacouna (Québec) — Enregistrements des séances : enregistrement de la seance reguliere du 7 juin 2021 (enregistrement audio)	2021-06-07	Conseil municipal
-https://casscoin.portal.civicclerk.com/event/1271/media		us:county:18017
-https://cecilcomd.portal.civicclerk.com/event/5902/media		us:county:24015	County Council Work Session
-https://chambord.ca/uploads/32_proces-verbaux-2022-audio/audio1788206743.m4a	https://chambord.ca/proces-verbaux	ca:csd:2491020	Chambord (Québec) — Procès-verbaux (enregistrement audio)		Conseil municipal
-https://charlescitycova.portal.civicclerk.com/event/237/media		us:county:51036	Board of Supervisors Work Session
-https://charlottesvilleva.portal.civicclerk.com/event/2617/media		us:place:5114968
-https://chartierville.ca/wp-content/uploads/2026/05/05.04.2026.m4a	https://chartierville.ca/sample-page/seances-du-conseil/	ca:csd:2441020	Chartierville (Québec) — Séances du Conseil municipal (enregistrement audio)		Conseil municipal
-https://chesterheights.org/wp-content/uploads/2026/08/2026.08.17_16.48_01.mp3	https://chesterheights.org/government/audio/	us:place:4213232
-https://cityoflakecity.com/document/04-13-2026-city-council-meeting-video/	https://cityoflakecity.com/document/04-13-2026-city-council-meeting-video/	us:place:2644480
-https://cityofronan.org/city-audio/09-02-2026_special-mtg.mp4	https://cityofronan.org/your-government/city-of-ronan-audio-recordings/	us:place:3064150
-https://cleveland.ca/wp-content/uploads/2020/07/CONSEIL-10-JANVIER-2022-20220110-Enregistrement-de-la-reunion.mp4	https://cleveland.ca/seances-du-conseil/	ca:csd:2442110	Cleveland (Québec) — Séances du conseil : CONSEIL 10 JANVIER 2022 20220110 Enregistrement de la reunion (enregistrement vidéo)	2022-01-10	Conseil municipal
-https://cms.washingtoncopa.gov/uploads/08_28_2025_BOC_SPECIAL_Mtg_No_1214_aedd9fce16.mp3	https://www.washcopa.gov/board-of-commissioners	us:county:42125
-https://cms8.revize.com/revize/pattonvillage/Document%20Center/Recording/2021/Jul_29th_Special_Council_Meeting.mp3		us:place:4856156
-https://cmsv2-assets.apptegy.net/uploads/11133/file/6579593/07a9de13-a32a-4cdb-bd26-ebe94d1b152e.mp4	https://www.westg.org/o/wgls/page/board-of-education-new	us:sd:3904722
-https://cmsv2-assets.apptegy.net/uploads/11847/file/6437265/64555613-61d5-40ab-8ac2-e7f7fca5267c.mp4	https://www.sd170.com/documents/about-us/school-board/agendas%2Fminutes/board-minutes/340141	us:sd:1709960
-https://cmsv2-assets.apptegy.net/uploads/14437/file/5657942/66732bc6-fee0-4a6e-95a9-b4a61bf2f907.mp4	https://www.powhatan.k12.va.us/o/pcps/page/school-board	us:sd:5103030
-https://cmsv2-assets.apptegy.net/uploads/14783/file/5662805/4bf11b9a-74cf-49b2-aa10-a7459705aa9d.mp4	https://www.cumbyisd.net/page/board-of-trustees	us:sd:4816020
-https://cmsv2-assets.apptegy.net/uploads/15696/file/6114218/794bc4d7-623a-44a5-b01f-0781a7741125.mp4	https://www.ccr2.org/page/board-filing	us:sd:2910410
-https://cmsv2-assets.apptegy.net/uploads/18183/file/6494150/2b6b44ae-4108-43cb-b216-6387848ade08.mp4	https://www.dpsk12.org/o/dps/page/board-of-education	us:sd:0803360
-https://cmsv2-assets.apptegy.net/uploads/1846/file/6308361/ab5f88da-7366-44ba-8c20-6a8bd19d0eae.mp4	https://www.saltcreek48.org/page/archived-board-meetings	us:sd:1735220
-https://cmsv2-assets.apptegy.net/uploads/20817/file/6402311/65909208-b4bf-492c-ae7d-10064543bc51.mp4	https://www.springisd.org/page/2026-board-meetings	us:sd:4841220
-https://cmsv2-assets.apptegy.net/uploads/21556/file/6433388/10b9c168-3daa-452c-ba18-c10565d6eb5d.mp4	https://www.rsd66.org/page/governing-board	us:sd:0407080
-https://cmsv2-assets.apptegy.net/uploads/23258/file/5095344/64a715c7-466d-4c79-aa88-046e285e757f.mp4	https://www.claytonps.org/page/board-of-education	us:sd:3403180
-https://cmsv2-assets.apptegy.net/uploads/23525/file/5515187/f6921eff-f57f-4042-9fff-2406d703a05c.mp4	https://www.nusd.k12.az.us/page/governing-board	us:sd:0405530
-https://cmsv2-assets.apptegy.net/uploads/2364/file/6122651/1cd2aafd-f888-4489-a8af-9a6fc9b4a5d8.mp4	https://www.delhiusd.org/documents/board-agendas--%26-committees/board-agendas-and-minutes-2026-2027/28637870	us:sd:0600039
-https://cmsv2-assets.apptegy.net/uploads/23713/file/5243669/380409fe-74c1-4128-9985-31101491d03f.mp4	https://www.salidaschools.com/o/ssd/page/board-of-education	us:sd:0806330
-https://cmsv2-assets.apptegy.net/uploads/25991/file/6106444/adf95bc1-fd34-47bc-bc3d-269837219be5.mp4	https://www.dutchmen.us/page/school-board	us:sd:2923340
-https://cmsv2-assets.apptegy.net/uploads/27988/file/6474846/b6a551bd-f99b-47c9-b3c3-38bb91e8d988.mp4	https://www.littletonpublicschools.net/o/lps/page/board-of-education	us:sd:0805310
-https://cmsv2-assets.apptegy.net/uploads/29130/file/6177661/df2b255b-5c24-442c-ba1a-f80ca2ce30de.mp4	https://www.woodbridgeblueraiders.com/page/board-meetings	us:sd:1001850
-https://cmsv2-assets.apptegy.net/uploads/29189/file/6390389/1e00af7c-ec8c-4297-8574-c309c8253a64.mp4	https://www.greenvilleisd.com/page/school-board	us:sd:4821720
-https://cmsv2-assets.apptegy.net/uploads/29929/file/5992563/cf229666-b4f0-4442-848d-ebc9d41b0a57.mp4	https://www.tcaps.net/page/board-meetings	us:sd:2633870
-https://cmsv2-assets.apptegy.net/uploads/30443/file/6142112/39f4b7f2-302b-4af5-bd38-78b3bc5df144.mp4	https://www.g-pisd.org/live-feed/	us:sd:4821780
-https://cmsv2-assets.apptegy.net/uploads/30481/file/6433338/fdc11be3-21f3-48fe-b5fc-ed8ffe3b5aa9.mp4	https://www.d214.org/page/agendas-minutes	us:sd:1704170
-https://cmsv2-assets.apptegy.net/uploads/32803/file/6055707/1af95b0d-4afc-4a8a-a758-d970486fbe06.mp4	https://www.eraisd.net/page/school-board	us:sd:4818600
-https://cmsv2-assets.apptegy.net/uploads/3806/file/5159631/12e14b6e-055a-4245-a29b-c2c1b6e1cad3.mp4	https://www.ducorschool.com/page/school-board-meetings	us:sd:0611550
-https://cmsv2-assets.apptegy.net/uploads/4506/file/6449989/7b0ad40b-054d-4db6-ad22-9aab8823b4bb.mp4	https://www.robeson.k12.nc.us/page/board-of-education	us:sd:3703930
-https://cmsv2-assets.apptegy.net/uploads/521/file/5651462/78b2dacd-10d0-4a71-8345-8d6d77fe7af5.mp4	https://www.cpcsc.k12.in.us/page/board-of-school-trustees	us:sd:1801890
-https://cmsv2-assets.apptegy.net/uploads/6198/file/6283338/0720b96e-93af-424b-95fd-d9104e310a07.mp4	https://www.d83.org/browse/182080	us:sd:1724330
-https://co-parkcounty2.civicplus.com/DocumentCenter/View/10002/GMT20260522-200246_Recording		us:county:08093
-https://colonieny.portal.civicclerk.com/event/101/media		us:cousub:3600117343
-https://columbiacity.net/wp-content/uploads/2026/08/Board-of-Works-07-28-2026.mp3	https	us:place:1814716
-https://content.myconnectsuite.com/api/documents/068bd87981c4441b9429de36e9047a2f.m4a	https://www.ezzellisd.org/boardoftrustees	us:sd:4818890
-https://content.myconnectsuite.com/api/documents/1b527ef895f64614a23d2761e1863111.mp4	https://www.brockton.k12.mt.us/schoolboard	us:sd:3005040
-https://content.myconnectsuite.com/api/documents/4d5ec62891d04aa8b667eed24e3bd2f1.mp4	https://www.newmilfordps.org/meeting-schedule-agendas/	us:sd:0902850
-https://content.myconnectsuite.com/api/documents/5e97c48f32e34e468a8e978d9b632ed7.m4a	https://www.csd.k12.or.us/agendasminutes	us:sd:4103260
-https://content.myconnectsuite.com/api/documents/938f99d809c04fd7ab8543320af5e75a.mp4	https://www.bgs.k12.mt.us/board	us:sd:3004380
-https://content.myconnectsuite.com/api/documents/fae829c5e3424aacbd147273649663fb.mp4	https://www.royschools.org/boardmeetingnotesanddocuments	us:sd:3502280
-https://content.schoolinsites.com/api/documents/9e08ed5043814a39b9b62c8407f9896a.mp4	https://www.jccschools.com/schoolboard	us:sd:2700231
-https://copleytwpoh.portal.civicclerk.com/event/214/media		us:cousub:3915318658
-https://core-docs.s3.amazonaws.com/documents/asset/uploaded_file/3065/NPS/2304155/July_26_2022.mp4	https://www.wearenorwood.org/page/boe-meetings-videos-copy/	us:sd:3411850
-https://coteau-du-lac.com/storage/app/media/vie-municipale/vie-democratique/seances-ordres-du-jour-et-proces-verbaux/proces-verbaux/2026/ASSEMBLEE-SPECIALE-17-06-2026.mp3	https://coteau-du-lac.com/vie-municipale/vie-democratique/seances-ordres-du-jour-et-proces-verbaux	ca:csd:2471040	Coteau-du-Lac (Québec) — Séances, ordres du jour et procès-verbaux : ASSEMBLEE SPECIALE 17 06 2026 (enregistrement audio)		Conseil municipal
-https://cowleycoks.portal.civicclerk.com/event/1069/media		us:county:20035
-https://cpmedia.azureedge.net/stillwatercomt/f885eb43-f102-4f38-acbd-d7edf64d28e6.mp4	https://www.stillwatercountymt.gov/166/Board-of-County-Commissioners	us:county:30095
-https://crcog.org/wp-content/uploads/2023/10/EV-Event-20231018_081648-Meeting-Recording-1.mp3	https://crcogct.gov/meetings-and-events/	us:county:09110
-https://d3id26kdqbehod.cloudfront.net/ROBSTOWN-D/2026/01/29/4fU6tICmSG7lhyhf1GnchPAboQkOF6AH3CjQ92ogd8EKmqj90IXOWSRN4ELj/January+2026+-+State+of+the+Budget+Intro+%281%29-480p.mp4		us:sd:4837440
-https://denisonia.com/wp-content/uploads/July_22_2026_Second_Regular_Council_Meeting.mp3	https://denisonia.com/?page_id=832	us:place:1919945
-https://deschambault-grondines.com/upload/seances-du-conseil/seances_du_conseil_-_doc__comple/19_janvier_2026.mp3	https://deschambault-grondines.com/fr/ma-municipalite/conseil-municipal/seances-du-conseil	ca:csd:2434058	Deschambault-Grondines (Québec) — Séances du conseil : 19 janvier 2026 (enregistrement audio)	2026-01-19	Conseil municipal
-https://desmoinescounty.iowa.gov/files/meetings/audio/2026-09-15_audio_6837.mp3	https://desmoinescounty.iowa.gov/board_of_supervisors/meetings_minutes/	us:county:19057
-https://dixville.ca/upload/proces_verbaux/Enregistrement-2022-01-17.m4a	https://dixville.ca/municipalite/proces-verbaux.php	ca:csd:2444023	Dixville (Québec) — Procès-verbaux et séances du conseil (enregistrement audio)	2022-01-17	Conseil municipal
-https://drive.google.com/file/d/1-4OTXoDL56oIV_JRUlRgMVBwcf8J8uaO/view?usp=sharing		us:sd:3622020
-https://drive.google.com/file/d/1-8WGOgfH5-HUhbgx3wRmESNo7IBXjji3/view?usp=sharing		us:sd:0620310
 https://drive.google.com/file/d/10KnJjMtSLxrqStAtxFa_uvKlB9B76EzL/view?usp=sharing	https://www.nekoosasd.net/district/board-of-education.cfm	us:sd:5510380	Board of Education
 https://drive.google.com/file/d/10nrjv7irK00ws47c18DbwdiDFwMpR6Ud/view?usp=drive_link	https://bethel.k12.or.us/52367_3	us:sd:4102040
 https://drive.google.com/file/d/10xgZaCXbx5zD0lm90-Q7mAlzsHlzkNto/view?usp=drive_link	https://www.sharonsd.org/page/board-of-education	us:sd:4221330	Board of Education
@@ -304,82 +41,52 @@ https://drive.google.com/file/d/11yvfVWlySXDoyjEIa3LVfnM4EdFpPamz/view?usp=drive
 https://drive.google.com/file/d/12DdBL9atkwsgb9au0qKVSfR70q4Xutri/view?usp=sharing	https://www.kingsland.k12.mn.us/page/3047	us:sd:2700007	School Board
 https://drive.google.com/file/d/12UEfUVFJWGJcLI9hL6b4kaktoOaDAT-H/view?usp=sharing	https://whitingindiana.com/government/agendas_minutes/board_of_public_works_and_safety.php	us:place:1884122
 https://drive.google.com/file/d/14ceMPIvbWnXbxglyaJNLgSFM2YvK5XwW/view?usp=sharing	https://www.wm.k12.mn.us/about-us/school-board/meeting-info	us:sd:2741910
-https://drive.google.com/file/d/16fNEVHDVx-4M5hWmcQRGStBF1StuH-mu/view?usp=sharing	https://bigforkschools.org/about/board-meetings/	us:sd:3003820
 https://drive.google.com/file/d/17NUNBQcaUoE6iakusf_cE-DlzQfO42tu/view?usp=drive_link		us:sd:4828890
 https://drive.google.com/file/d/186ECbJ6fmMHJvovmKZoCqSkTVmsybo_y/view		us:sd:0904740
 https://drive.google.com/file/d/18cSNCRhc5jrFUMR7bagCjeBkgdBVqll1/view?usp=drive_link		us:sd:4218840
 https://drive.google.com/file/d/18y7v1kxpgWxl_EbS0hv5O0APo5F06zYy/view?usp=sharing	https://www.whitehallcoplay.org/departments/food-service/wellness-committee-meeting-minutes	us:sd:4226250
-https://drive.google.com/file/d/19Bdaz_KUkzBNB7ijRKOpmNsVyvPLT6QS/view?usp=sharing	https://www.halifax.k12.nc.us/about/board-of-education	us:sd:3701950	Board of Education
-https://drive.google.com/file/d/19F4gJas0QcSt8h1bex8n6wR8xHEv8vfd/view?usp=sharing	https://www.dist102.k12.il.us/page/board-of-information	us:sd:1721600	Board of Education
-https://drive.google.com/file/d/19M3LfscTrJCM_it0ZXp1oxBZ6O3hQzkS/view?usp=drive_link	https://www.camphillsd.k12.pa.us/board/board-meeting-information	us:sd:4204860
 https://drive.google.com/file/d/19NOlRVEFbzVhea7cqszIC-0qCSpBNDIJ/view?usp=sharing	https://www.delano.k12.mn.us/our-district/school-board/meeting-webcasts	us:sd:2710170	Meeting Webcasts
-https://drive.google.com/file/d/1Agjd9nb21PimL4iOB7qnQ4XNpl7Nj_sy/view?usp=sharing	https://www.milwaukeepublicschools.org/about/board/previous-meetings	us:sd:5509600	Regular Monthly Board Meeting	2026-06-18	Board of School Directors
 https://drive.google.com/file/d/1Amr3VNGwPjEfZolz4Z0ff02FCVKgWHIG/view?usp=sharing		us:sd:3400720
 https://drive.google.com/file/d/1B5to8QvCLLzPV9e5ZW6mLrKwDsaTBoxX/view?usp=sharing	https://www.shepherd.k12.mt.us/athletics/ad-page/nfhs-live-streaming-information	us:sd:3023970
 https://drive.google.com/file/d/1BKL8yBlixm-vVs4-KI9Iy7XeKeGr0gBW/view?usp=sharing	https://fernridge.k12.or.us/school-board	us:sd:4104950	School Board
-https://drive.google.com/file/d/1BSvM22bratwDLNQLX6IDQ1asiFNxIZTB/view?usp=sharing	https://www.townofwartrace.com/mayorandaldermen	us:place:4778120
-https://drive.google.com/file/d/1BuXptY3F__FP5nF_71icXlPhJbzHOdZI/view?usp=sharing	https://www.howellschools.com/services/board_of_education/board_of_education_video	us:sd:2618720
 https://drive.google.com/file/d/1CCplXjwkmOUVb-kncr0UND5Or5A-blsK/preview		us:sd:3006112
 https://drive.google.com/file/d/1CkueunHAZX4vlDUQ4-HNHRHBwKBWY_Uf/view?usp=sharing	https://haverhill-ps.org/consentino-school-building-committe	us:sd:2505970
-https://drive.google.com/file/d/1DCA_CQQQkmxpYDHzZkDZDU_tckn76Svt/view?usp=drive_link	https://scsd2.k12.in.us/about/board	us:sd:1810020	School board
 https://drive.google.com/file/d/1DTbUEcy7o4u84TN76Ivxd5VO8IB66M0h/view?usp=sharing	https://scsd2.com/board-meeting-minutes	us:sd:5605695
 https://drive.google.com/file/d/1Dl76W-PxyMWJq8W0NrQ5kP8hBpaLrJ1t/view?usp=sharing		us:sd:4704200
 https://drive.google.com/file/d/1EXvCSKyv25ygCAFQkQfhumYXv1XaNOzJ/view?usp=sharing		us:sd:0630720
-https://drive.google.com/file/d/1FKVRKSJ9SlREsVCHgAUUfB7GyBjnFsY2/view?usp=sharing	https://www.sd129.org/district/board-of-education	us:sd:1704710	Board of Education
 https://drive.google.com/file/d/1FxzkUeiNDtdgydr5z3dqRP_AR1ALFeuM/view?usp=sharing		us:sd:3615510
 https://drive.google.com/file/d/1GEnQbHNS7pDo-AMfOZpmKTKgj5obrQYK/view?usp=sharing	https://www.amsterdamschool.org/board-meetings	us:sd:3001980
 https://drive.google.com/file/d/1GzTstDqfY_9-DzLNlYfpNYBVHad7Cc06/view?usp=sharing		us:sd:4809410
-https://drive.google.com/file/d/1I22Kd5i4CJvr1FI9U43zvoXodz5gTEl3/view?usp=drive_link	meeting_finder_group4	us:sd:4217010
 https://drive.google.com/file/d/1IMm1eZTobxYw5l-waW_4rcBJZyaalT_W/view?usp=drive_web	http://www.bensonvermont.gov/select-board-meeting-voice-recordings-added-to-documents-page/	us:cousub:5002105200
 https://drive.google.com/file/d/1K3kT_MNQsazHJ8Ju42HCplF03v3ykqPc/view?usp=sharing	https://www.gcssk12.net/board-of-education	us:sd:1302310	Board of Education
 https://drive.google.com/file/d/1L2NO7QolB4AIL0HHM-fldwg93mjxInZ4/view?usp=sharing	https://www.madisoncentralny.org/board-of-education/index	us:sd:3618080	Board of Education
-https://drive.google.com/file/d/1L3TNlQ-s8B581_Wa6SWdgOtLXGKkO6Jf/view?usp=sharing	https://www.donaldoregon.gov/councilmeetings	us:place:4120100
-https://drive.google.com/file/d/1LnJIGAxGc0DNfzrcs022elV_BD7qDuW-/view?usp=sharing	meeting_finder_group4	us:sd:3607770
-https://drive.google.com/file/d/1Mc6tfjKiBod0Hwe6DAUcmFU1hWuc-aud/view?usp=drive_link	https://www.kelloggschools.org/o/kjd/page/school-board	us:sd:1601650	School Board
 https://drive.google.com/file/d/1MxvA82SOVJbft6f0tcuu60-uKkLoF9EO/view	https://www.berkshireschools.org/board-of-education/board-of-education-contact-information	us:sd:3904716	Board of Education
 https://drive.google.com/file/d/1N_Rqkh7apBRaC9fw6Lc0uOI2D-t24PZz/view?usp=sharing	https://www.wem.k12.mn.us/school-board/	us:sd:2700013
 https://drive.google.com/file/d/1OIrMxRwKwVLL2ZLlHEP9DPWDeXHFQ8ly/view?usp=sharing	https://www.fcboe.org/departments/public-relations/board-meeting-recordings	us:sd:1302130	Board Meeting Recordings(opens in new window/tab)
 https://drive.google.com/file/d/1OOZ3WJNStJ0jVYN4b_rjI4pTR8wylxFt/view?usp=sharing	https://www.lapoynorisd.net/boardoftrustees	us:sd:4826220	Board of Trustees
 https://drive.google.com/file/d/1PVI8cDZGRbyFt5aJ2_owJB-SsjXmCxT4/view?usp=sharing	https://www.potomacschoolmontana.us/general-5-1	us:sd:3021330
 https://drive.google.com/file/d/1Pjj3EgJ8L6jIJQ6bAohQUspPcM9ETt2w/view?usp=drive_link	https://cityofkrum.com/government/agendas-and-minutes/	us:place:4839928
-https://drive.google.com/file/d/1PwTtyylujs6Z58vu1VG0KtQQpkCMwKJa/view?usp=sharing	https://www.dodgevilleschools.org/district/meeting-notes.cfm	us:sd:5503690	Meeting Videos & Notes
-https://drive.google.com/file/d/1QxPfWQ08HXPZqXJMBA3lxFQIKP2TOCnG/view?usp=sharing	https://www.tarkingtonisd.net/school-board/board-meetings	us:sd:4842210	Board Meeting Recordings
 https://drive.google.com/file/d/1RzIRCcM_faD0IcpJGaNfa8pFFunSTE15/view?usp=sharing	https://www.baugo.org/school_board/online_board_meetings	us:sd:1800420	Online Board Meetings
-https://drive.google.com/file/d/1T5iFYqI4YhHTTA3Tb1mI2NNkJp_IFeGM/view?usp=drive_link	https://www.fruitvaleisd.com/page/Board	us:sd:4820070	School Board
-https://drive.google.com/file/d/1TTV1YIrjnKHTZzuYxydKHN1ucAQRxOb5/view?usp=sharing	https://richlandtownship.com/departments/planning___zoning.php#outer-386	us:cousub:2614568340
-https://drive.google.com/file/d/1VPLr1La_gy1Hv3ULXqkdYyvftutK_EtK/view?ts=60ffff0f	https://millstone.k12.nj.us/board_of_education/board_of_education_members/2021-2022_board_meeting_agendas__minutes_and_videos	us:sd:3410230
-https://drive.google.com/file/d/1VlSpOCb1oj1pASMXHNQ8s3GXG2hs4Kl5/view?usp=sharing	meeting_finder_group4	us:sd:2506540
 https://drive.google.com/file/d/1Vo-beHXku6JdMTVhLytwRqFsbDpFvZBf/view	https://www.itasca10.org/apps/pages/index.jsp?uREC_ID=4380150&type=d&pREC_ID=2584245	us:sd:1720220	School Board
 https://drive.google.com/file/d/1W0Bsw6DnawTTV_ugSkHqAvtysmGD1LKY/view?usp=sharing	https://www.flasher.k12.nd.us/schoolboard	us:sd:3806930	School Board
-https://drive.google.com/file/d/1WAeRdjx2dWjZK9-xg-OKwRjRxeZBidkQ/view?ts=6a343c1a	https://www.isd100.org/school-board	us:sd:2744190	School Board
 https://drive.google.com/file/d/1WMMJT3ezOZLFVZUfNIxEVZC8s0tLxfr0/view?usp=drive_link		us:sd:4811220
 https://drive.google.com/file/d/1XXdm3g-1ArvjFYFn2TWdVsCJAXpsKb2Y/view?usp=drive_link	https://www.riverdaleschool.com/about-us/school-board-policy	us:sd:4110560	School Board & Policy
-https://drive.google.com/file/d/1Z2ir3mX1Fjhz3XlYpc-yLSXbD0dBdloI/view?usp=sharing	meeting_finder_group4	us:sd:3606210
 https://drive.google.com/file/d/1_e_wJjuV1EEjKUYKQF5sgRBUnXJykGDU/view?usp=sharing	https://camdenschools.org/board-of-education-2	us:sd:3606240	Board of Education
 https://drive.google.com/file/d/1c1lrAEh2QVdcyZnTxnKfZEqDT22Whdmh/view	https://pilotpointisd.com/school-board-recording	us:sd:4834920
-https://drive.google.com/file/d/1c3KijWuk48iEwIGgN21h4YIMAjl2ZM_B/view?usp=sharing	https://www.frankstonisd.net/boardoftrustees	us:sd:4819770	Board of Trustees
 https://drive.google.com/file/d/1cXZJQ9XwiwkhAzAI_MG_D7ARgw2O6OCo/view	https://www.austinisd.org:443/board	us:sd:4808940
 https://drive.google.com/file/d/1dTxvz7NFdnkKWiuANqqebRjfCpom6G9_/preview	https://www.buckeyeschools.org/board-of-education	us:sd:3904847	Board of Education
 https://drive.google.com/file/d/1dcYSaumotBIM3BlcNrq4iCxTvBJK3KN2/view?usp=sharing	https://www.cortez.k12.co.us/our-district/board-of-education/index	us:sd:0803090	Board of Education
 https://drive.google.com/file/d/1e6JsPLreMHwWgYB9ZJMmrJPb-mr3smrU/view?usp=sharing	https://www.gallatin.kyschools.us/our-district/board-of-education	us:sd:2102130	Board of Education
-https://drive.google.com/file/d/1fEVynlAjN1h4uvtnIyGgkfMH4_hloYLk/view?usp=sharing	https://wyandanch.k12.ny.us/98815_2	us:sd:3631800	Board of Education
-https://drive.google.com/file/d/1fJ3RSpw8npthfIw75i_aJMlvLFY5t0st/view	https://www.eesd.org/district/board-of-trustees/board-meetings/schedule	us:sd:0613140
 https://drive.google.com/file/d/1fkfV-e7hCldnQ-F_1Owq1Ijftk2AXiFx/view?usp=sharing		us:sd:0604530
 https://drive.google.com/file/d/1fng7j-rKDCn0XJW__6x6l7eVNnwIGZhm/view?usp=sharing	https://www.wascocountyor.gov/departments/board_of_county_commissioners/agendas,_board_packets,_minutes.php	us:county:41065
 https://drive.google.com/file/d/1g0Vo6eFODFCO2dfQWPHxa8M-3lAfihH_/view?usp=sharing	https://wellsvilleschools.org/11729_4	us:sd:3630480
 https://drive.google.com/file/d/1gRPMRPTtWYtwI--i6AEjqtIqWiLsv1JH/view?usp=sharing	https://www.smasd.org/apps/pages/index.jsp?uREC_ID=450807&type=d&pREC_ID=972159	us:sd:4220640
 https://drive.google.com/file/d/1h4rMRhl4nsIBc92OYukjSIeNoo_-IBjW/view?usp=sharing	https://www.lawrence.org/live-feed/	us:sd:3616830	See All Posts
-https://drive.google.com/file/d/1hZ_vQNouCZR4SQxRd1bTi-xx-BBiDwGX/view	https://www.fpsd91.org/page/board-of-education	us:sd:1715450	Standards Based Grading
 https://drive.google.com/file/d/1hkQKCDZnjE3yFRCyKKvZQjz42oJNtynv/view?usp=drive_link	https://www.mcisd.net/apps/pages/index.jsp?uREC_ID=217519&type=d&pREC_ID=526112	us:sd:4831040
 https://drive.google.com/file/d/1joxXIO9ObnCubpa7kesq3h0eDGl2SCnn/view?usp=sharing	https://www.willardschools.net/leadership/board-of-education/board-meeting-recordings	us:sd:2932010	Board Meeting Recordings
 https://drive.google.com/file/d/1k6AmO8awLkiLtoYjbo3dfcOJYS6hII_8/preview		us:sd:5004590
-https://drive.google.com/file/d/1kT412mlgwo6zJEF9REdcJqheEvMUwq-n/view?usp=drive_link	https://www.washk12.org/district/board-of-education/	us:sd:4901140	Board of Education
-https://drive.google.com/file/d/1kdi-UYPXA5gCP5srrmFj2f6wSe3HjA70/view	https://orangebeachal.gov/292/Council-Recordings	us:place:0157144
 https://drive.google.com/file/d/1lGpK-s2T6x1AZ3OYgFuiLxO3f8c7oOPI/view?usp=sharing	https://www.normandysc.org/about-nsc/jegb/board-meeting-recordings	us:sd:2922650	Board Meeting Recordings
-https://drive.google.com/file/d/1lyDpxBL7HsN61jURil3Peqjd2mNRlqh8/view?usp=sharing	https://dossccsd.org/board-of-trustees/	us:sd:4817400	Board of Trustees
-https://drive.google.com/file/d/1n6SCuIee0ZHuHk6OKzU5eqekiulHuWnp/view?usp=drive_link	https://www.hssdschools.org/district/board-of-education	us:sd:5506630	Board of Education
 https://drive.google.com/file/d/1nFkwMZredR-CrnRC0ZURhsDxRZRCSEdM/view	https://www.millbrookcsd.org/our-district1/board-of-education1	us:sd:3619380	Board of Education
-https://drive.google.com/file/d/1o-MzT5Hn8G3kJ1pVWVyTTNE-8n_tM79i/view?usp=sharing	https://gustine.esc14.net/19938_4	us:sd:4821990	SHAC Minutes and Recordings 2024/2025
 https://drive.google.com/file/d/1o8i8J_FYw3QJv60tTMtvrsRAfcMhjht4/view?usp=sharing	https://www.lakecountyschools.net/meetings-and-minutes/	us:sd:0805190
 https://drive.google.com/file/d/1oBCnUxtiUMbXqE2Pzl39Ys5pT7D_mN_i/view?usp=drivesdk		us:sd:4702340
 https://drive.google.com/file/d/1pDUCRs8GhYLbqBuNRRE05R96UsTZT_X2/view?usp=sharing	https://www.mifflinburg.org/our-district/school-board-information/recorded-board-meetings	us:sd:4226010	Recorded Board Meetings
@@ -387,11 +94,7 @@ https://drive.google.com/file/d/1py4gz95heUCKSzaufDFYwB_nVgbW1kex/view?usp=shari
 https://drive.google.com/file/d/1qd5Vw-Jiw2iWXgNXtj6YeXN7sSVHGJOk/view?usp=sharing	https://www.marlborough.k12.ct.us/district1/board-of-education/minutes	us:sd:0902370
 https://drive.google.com/file/d/1qiBTXzfZx9jVZO87q-mEDUCPfnhsarR8/view?usp=sharing	https://www.threeriversschools.org/departments/board-of-education-2/video-stream-archives-74/	us:sd:3904739
 https://drive.google.com/file/d/1r08w2LOR9CuhUDFBsicArW-S7d_joD_G/view	https://bridgehampton.k12.ny.us/71291_3	us:sd:3605370
-https://drive.google.com/file/d/1rcQtDdmm7h_by0Ibv4ElXLU5dOqqQBV9/view?usp=drive_link	https://camcosd.org/332010_2	us:sd:4204830	School Board
-https://drive.google.com/file/d/1sJrGY_h-z5XuydS9Z45M1qoidPAe1xZo/view?usp=sharing	https://lacenterschools.org/school-board-minutes-and-agendas/	us:sd:5304170
 https://drive.google.com/file/d/1tKIIgysI0lh5eENOQ15zrOm_ciYGTupj/view?usp=sharing	https://www.gastonk12.org/district/school-board/agendas-and-minutes	us:sd:4105430
-https://drive.google.com/file/d/1uo9Zw3WfvgW0ZG8IbnuLmJdCPb4GMs_y/view?usp=sharing	meeting_finder_group4	us:sd:3904761
-https://drive.google.com/file/d/1vMBu8K0kTMRNwCUf2hFqPCYjav0_yBVe/view?usp=drive_link	https://www.epc.k12.ar.us/live-feed/	us:sd:0500048
 https://drive.google.com/file/d/1vWXko92M3MLgnwLlMNxbQUmrjEM20ctt/view?usp=sharing	https://wyomissingboro.org/188/Borough-Council	us:place:4286880
 https://drive.google.com/file/d/1wTmxlcMak0A3kh5H8Ri06yI3nGtly3HY/view?usp=sharing	https://www.rushcity.k12.mn.us/apps/pages/index.jsp?uREC_ID=4433742&type=d&pREC_ID=2674229	us:sd:2732550	Board Meeting: Work Session	2026-08-05
 https://drive.google.com/file/d/1wYclgIBiyB0dQvejnRL5XAHffDaVjEwg/view?usp=sharing	https://www.verdenschools.org/vnews/display.v/SEC/Administration%7CBoard%20of%20Education	us:sd:4031080	Administration - Board of Education
@@ -399,7 +102,6 @@ https://drive.google.com/file/d/1wvWIi8kOctSiwmnP7apzHRihVKr8VKG5/view?usp=shari
 https://drive.google.com/file/d/1yAPtthEiWLIQ8GlzKFtHKPlmycD1OIg8/view?usp=drive_link	https://islelamotte.us/selectboard/	us:cousub:5001335875
 https://drive.google.com/file/d/1yrxEhvjnBBNdI8dzewIz6T3Z3El9uzYY/view?usp=sharing	https://www.maplelake.k12.mn.us/about-us/school-board/maple-lake-school-board	us:sd:2718810	School Board
 https://drive.google.com/file/d/1zOsR93keJglYXoh5ZVevik-R43musOgv/view?usp=sharing	https://keithcountyne.gov/residents/2026_board_meeting_minutes-agendas-claims-audio.php	us:county:31101
-https://drive.google.com/file/d/1zr114yI_Ff1IdNYoZ7efhNZ_y8ysSL1W/view?usp=sharing	https://www.vernonpublicschools.org/page/minutes	us:sd:0904680
 https://drive.usercontent.google.com/download?id=116ru3koIoZQylHqODVdVoQmBj16tj1vi&export=download&confirm=t	https://drive.google.com/file/d/116ru3koIoZQylHqODVdVoQmBj16tj1vi/view?usp=sharing	us:cousub:0911006260
 https://drive.usercontent.google.com/download?id=1CVeRVpK9I06fHc_x2z0qLfyBa9dtRw0C&export=download&confirm=t	https://drive.google.com/file/d/1CVeRVpK9I06fHc_x2z0qLfyBa9dtRw0C/view?usp=sharing	us:sd:2703870
 https://drive.usercontent.google.com/download?id=1GL08zj-FwbIKva77y0rHzs7q8xN1SUTY&export=download&confirm=t	https://drive.google.com/file/d/1GL08zj-FwbIKva77y0rHzs7q8xN1SUTY/view	us:sd:0900720
@@ -408,58 +110,6 @@ https://drive.usercontent.google.com/download?id=1OWAWdBszw_7vGzmSDnNjcslk2i6icJ
 https://drive.usercontent.google.com/download?id=1ZXRHwzEFlorhxVH-KurMLXIRgKaPZTxG&export=download&confirm=t	https://drive.google.com/file/d/1ZXRHwzEFlorhxVH-KurMLXIRgKaPZTxG/view?usp=sharing	us:sd:5513800
 https://drive.usercontent.google.com/download?id=1affodoIsgIKb2aFlQZoQFJXI0Z2eORTb&export=download&confirm=t	https://drive.google.com/file/d/1affodoIsgIKb2aFlQZoQFJXI0Z2eORTb/view?usp=sharing	us:place:0812900
 https://drive.usercontent.google.com/download?id=1iR1qnejaMvrJu0pZ4aWPBygFDGLTyojh&export=download&confirm=t	https://drive.google.com/file/d/1iR1qnejaMvrJu0pZ4aWPBygFDGLTyojh/view?usp=sharing	us:cousub:5000941425
-https://drive.usercontent.google.com/download?id=1ihL3lIhjtgxhc4jJ8aq487LGx9Q0QYV0&export=download&confirm=t	https://drive.google.com/file/d/1ihL3lIhjtgxhc4jJ8aq487LGx9Q0QYV0/view?usp=sharing	us:place:1832818
-https://dts.podtrac.com/redirect.mp3/media.blubrry.com/4586470/content.blubrry.com/4586470/345_How_Pony_Races_Track_Progress_in_Standardized_Science_Testing.mp3?_=1	https://jordandistrict.org/board/meetings/	us:sd:4900420
-https://eldoradoks.portal.civicclerk.com/event/1249/media		us:place:2020075
-https://elfridaschools.org/files/user/1/file/March-Board-Meeting-1.mp4	https://elfridaschools.org/District/1112-Governing-Board.html	us:sd:0402760	Governing Board
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1043/Hsd/3b22223b-c1ee-4116-9e4e-997329f5e072/2023-11-06_0HSCmtg.MP3?disposition=inline	https://www.hsd.hermon.net/documents/school-committee/recordings/542853	us:sd:2306510
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1262/Westbyasd/0cd39a8e-84de-4507-9463-2a7d307adec9/Recording__34.mp4?disposition=inline	https://www.westby-norse.org/documents/school-board/audio-recordings/196794	us:sd:5516410
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1283/Wscuhsd/b1048b70-cf00-4a76-bb86-aafe6920cbc1/VID_20251029_103939_186.mp4?disposition=inline	https://www.wscuhsd.org/documents/videos/860405	us:sd:0602670
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1376/Naps/75937b18-bf2d-47d0-9d9b-54cb0918723c/Family_Forum_8.26.21.mp4?disposition=inline	https://www.napsk12.org/documents/family-forum-videos/199075	us:sd:2508670
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1381/Plains_Isd/8bb55b1d-34d2-4b2d-a859-2123555f485f/260119_0020.mp3?disposition=inline	https://www.plainsisd.net/documents/school-board/audio-recordings/854242	us:sd:4835040
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1566/Greenland/4eff31e0-6425-4b89-b56a-8b095590f151/Audio_11_07_2023_11_44_37.mp3?disposition=inline	https://www.greenlandsd.com/documents/ppc/recordings/532519	us:sd:0506930
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1632/Fps/e4843055-6297-41db-964c-0d26abbd7c92/Feb_Special_Board_Meeting_-_2_10_22__12.29_PM.mp3?disposition=inline	https://www.farmcards.org/documents/school-board-meeting-recordings/292959	us:sd:0506090
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1799/Upshur_County/fbe1ea1b-037b-4335-81bf-0ffff42ee374/August_9__2022.mp3?disposition=inline	https://www.upshurschools.com/documents/board-of-education/board-meeting-recordings/362453	us:sd:5401470
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1820/Asd/89016f06-cf3a-4af8-997f-cfaee35c91d6/GMT20210609-185813_Recording_640x360.mp4?disposition=inline	https://www.anacondaschools.org/documents/fred-moodry-intermediate-school/recordings-2021/219960	us:sd:3002030
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/196/District/349e1b65-466d-41b1-873d-a4797f023fab/SHAC_Meeting_11.13.23AudioReccording__2_.mp3?disposition=inline	https://www.nixonsmiley.net/documents/departments/health-and-wellness/shac-minutes-and-recordings/shac-meetings-2023-2024/543805	us:sd:4832740
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1969/Northamptoncps/ae16b753-9c34-4cc7-8f92-9eb6f78395e1/SB_Recording_for_May_19_2021_School_Renovation.mp3?disposition=inline	https://www.ncpsk12.com/documents/school-board/school-board-meeting-recordings-/200256	us:sd:5102710
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/209/District/9a3b5ce2-e30a-45e0-a4c1-48d07a408da5/8_27_2025_Regular_Board_Meeting.mp4?disposition=inline	https://www.bishopschools.org/documents/school-board/board-meeting-recordings-(archived)/2025-2026-board-meeting-recordings/836138	us:sd:0601409
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/2145/Rochester3_A/b86b8af2-d660-45b0-ac4b-314a1fe5da33/2020-Aug-17_Board_of_Education_Meeting.mp4?disposition=inline	https://www.rochester3a.net/documents/district/3a-board/board-meeting-recordings/board-meeting-recordings-2020---2021/224065	us:sd:1734320
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/231/Bchs/4696b569-012c-4961-a0af-99d90f652223/09.08.2025_Special_Board_Meeting.mp4?disposition=inline	https://www.bchsmt.com/documents/school-board/school-board-2025/board-meeting-videos/852806	us:sd:3003090
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/2396/Obs/6acbb5b4-88ef-4517-88dc-f8c8a849a6b3/GMT20241014-233240_Recording_640x360.mp4?disposition=inline	https://www.olneybissellschool.com/documents/school-board-agendas-&-minutes/24-25-board-meeting--agendas--&-videos/688718	us:sd:3010950
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/2418/Mhsd/35c64f4f-82d9-4656-a4b5-0166fd0e4e22/06.27.23_Special_Work_Session.mp3?disposition=inline	https://www.mhbombers.com/documents/website-required-documents/school-board-meeting-recordings/2022-2023/405058	us:sd:0500043
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/2468/Ncs/142cd233-3406-454b-a0ce-d4e95b9511df/9_8_2025_Regular_Board_Meeting-20250908_170011.mp4?disposition=inline	https://boe.nich.k12.wv.us/documents/board-members/notice-of-meetings,-minutes,-recordings,-and-agendas/school-year-2025-2026-recordings/841914	us:sd:5401020
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/2486/Gccs/0fce3d78-7b09-4049-bb26-865d6ebf4c5f/Regular_Board_Meeting_1.6.26.mp4?disposition=inline	https://www.gccs.k12.nm.us/documents/board-of-education/board-meeting-recordings/2026-recordings/866201	us:sd:3501170
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/2558/Mcs/68af5d04-090f-464d-9a35-fac43ce16b05/vff20144d6dbb27ff2285.highres.mp4?disposition=inline	https://boe.merc.k12.wv.us/documents/departments/pupil-services/body-safety-videos/294882	us:sd:5400840
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/2675/Somerset_Isd/a4d6fe09-e322-4445-8abe-92ca063dd104/09-22-2022_Zoom_Recording-Video.mp4?disposition=inline	https://www.sisdk12.net/documents/departments/school-health-and-wellness-services/school-health-advisory-council-(shac)/meeting-audio/video/311346	us:sd:4840740
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/2681/Ncsd/079da117-d189-46e7-87c3-f2cc9307f200/BOE_Meeting_9.5.2024__2_.mp3?disposition=inline	https://www.newfieldschools.org/documents/--board-of-education/meeting-recordings/706707	us:sd:3620790
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/2755/Ccsd/798cf29d-dfbc-47a3-89c6-31fa943d02f0/July_7__2025_Annual_Reorganizational_Board_of_.mp4?disposition=inline	https://www.corinthcsd.org/documents/school-board/school-board-meeting-recordings/2025-2026-recordings/833452	us:sd:3608370
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/2770/Scsd2/5caf8acd-1e9c-4c40-ab32-c1cef570b282/September_17__2025_Special_Board_Meeting_-_Aud.mp3?disposition=inline	https://www.swcsd2.org/documents/community/alumni/board/board-audio-/-video-files/2025-2026-school-year/835359	us:sd:5605762
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3116/Rgccisd/9a9ad80c-c078-4bc1-a7b2-26244d6e45af/rgccisd_special_board_meeting_1-28-2019.mp4?disposition=inline	https://www.myrgcgisd.org/documents/board/board-meeting-videos-archive/2018-2019/353882	us:sd:4837140
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3162/Ucs/e002a7f6-ac82-4485-a2c3-4df1cca5e759/Board_Meeting_3_24_25.mp4?disposition=inline	https://www.union.k12.sc.us/documents/videos/422382	us:sd:4503750
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3172/Besd/94f7bfd3-3999-4cd3-a74e-6afa67055516/9.25.2023_Board_Meeting.mp3?disposition=inline	https://www.be.wednet.edu/documents/school--board/board-meeting-recordings/525382	us:sd:5300780
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3211/Mssd/d893aecb-bc29-42dd-8600-6e8518d37648/August-2026-Board-Meeting.mp3?disposition=inline	https://www.milanssd.org/documents/board/board-meetings/audio/588225	us:sd:4702970	Board Meeting Audio
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3469/Svls/65c3647c-6292-4336-96d8-94c7d587b0ea/2023-01-10_Board_Meeting_Audio_Part_2.mp3?disposition=inline	https://www.piketon.k12.oh.us/documents/board-of-education/board-minutes/2023-board-minutes/audio-recordings/419123	us:sd:3904913
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3476/Csisd/a06bf421-086c-4472-9c88-934e30072c36/9-18-23_Board_Meeting.mp3?disposition=inline	https://www.chinaspringisd.net/documents/about-us/school-board/school-board-meeting-recordings/2023/760172	us:sd:4813960
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3538/Cammack/85dd89b8-f8b7-4947-8f90-126df7a7258f/October_17_Council_Meeting.mp4?disposition=inline	https://www.cammackvillage.org/documents/audio-recordings/city-council-mtg-audio-recordings/426112	us:place:0510780
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3552/Dlsisd/c8b8345c-eac0-4d09-932a-8ef4772feea2/GMT20230912-163515_Recording.cutfile.202309191.mp4?disposition=inline	https://www.dlsisd.org/documents/parents/shac/shac-minutes-and-recordings/534984	us:sd:4816180
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3682/Dps/12b59789-02f7-442a-956f-4235aba83bad/04112024_SCMeetingRecording.mp4?disposition=inline	https://www.duxbury.k12.ma.us/documents/school-committee/videos-(non-streaming-meetings)/608856	us:sd:2504410
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3702/Exsu19/835166c8-8066-4719-a95c-7e529c23b678/NEK_spec_meeting_2025-01-23.mp3?disposition=inline	https://www.ensuvt.org/documents/school-boards/nek-choice-board/board-meeting-recordings/661777	us:sd:5000415
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3707/Swsd/765362d6-8793-4622-86eb-bca53986c508/10.8.24_Special_Board_Meeting_Recording.mp4?disposition=inline	https://www.swsd.k12.wa.us/documents/district/school-board-information/2024-2025-board-documents/2024-2025-board-meeting-recording/694276	us:sd:5307740
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3718/Dps/670ba73a-09a3-4eb6-81ef-ae58cb4212d9/Classified_PPC_September_3__2025.mp3?disposition=inline	https://www.dardanellepublicschools.org/documents/state-required-information/ppc-/recordings/844090	us:sd:0504930
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3723/Cwcps/636eaae9-f14b-478c-8988-b9f16660376d/February_8__2021_Meeting.mp4?disposition=inline	https://www.cwcboe.org/documents/board-of-education/meeting-minutes-prior-years/2021-2022-school-year/meeting-recordings-2020-2021-school-year/478581	us:sd:3402580
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3783/Sisd/03e1f6e4-69a1-4af3-b244-10dd739dd0b0/SHAC_Meeting_2-20231018_084547-Meeting_Recordi.mp4?disposition=inline	https://www.sisd.net/documents/about-us/district-transparency/school-health-advisory-council-/meeting-recordings/483845	us:sd:4840710
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3801/Cscsd/4cdfe347-0df5-45de-b04d-02eb53cd6d3c/May_10_2021_21-22_Budget_Hearing_Recording.mp4?disposition=inline	https://www.cscsd.org/documents/board-of-education/board-meeting-recordings/479418	us:sd:3600020
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3855/Oisd/24def9c8-0cec-48e4-b1f4-ea6f6376c15b/10.10.22_SHAC_Meeting_Recording.mp3?disposition=inline	https://www.orangefieldisd.net/documents/oisd-departments/curriculum-and-instruction/shac/meeting-agendas,-minutes,-&-recordings/shac-2022-2023/582275	us:sd:4833780
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3907/Scsd/a633131b-6b5a-4200-86fb-14c6ebdbcc6d/Regina_Eastman_s_Personal_Room-20250211_2342-1.mp4?disposition=inline	https://www.salemcsd.org/documents/budget-video/777464	us:sd:3625470
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/3962/Rufsd/2e3922b2-37c4-4d1f-a8c0-68f87fde239c/Virtual_Video_Emergency_Meeting_7-10-2020.mp4?disposition=inline	https://www.rooseveltufsd.org/documents/board/meeting-recordings/469790	us:sd:3624990
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4083/Csd/8a37349d-2322-4030-ad3c-4fb80ac28df2/CSC_Zoom_December_8__2021.mp4?disposition=inline	https://www.calaisschools.org/page/school-board	us:sd:2303870	School board
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4206/Msd55/693dc114-85d2-4c0f-997e-9b787120e367/video1820131547.mp4?disposition=inline	https://www.mitchell.k12.or.us/documents/board-meetings-videos/745957	us:sd:4108280
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4347/Sisd/b1042a90-2ba6-43fa-9745-58aa833a9aaf/Shepherd_ISD_Board_Meeting__March_27__2020_.mp4?disposition=inline	https://www.shepherdisd.net/documents/school-board/board-meeting-recordings/533958	us:sd:4840020
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4557/Aisd/118236d9-28a1-41e2-ae7e-4349899f43ad/2.2.26-SLAC-Meeting-Recording.mp3?disposition=inline	https://www.abileneisd.org/documents/departments/library-services/slac/recordings/861535	us:sd:4807440
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4601/District/44415e2a-3492-4db8-81a7-f4a73b296ef3/GMT20260826-004335_Recording.mp3?disposition=inline	https://www.9mile.org/page/board-meeting-audio-recordings/	us:sd:5305640
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4737/Aisd/a3ba75d0-9d8d-407a-8f87-1cc6d6d9738a/01292024.mp3?disposition=inline	https://www.angletonisd.net/documents/departments/health-services/school-health-advisory-council/recordings/702368	us:sd:4808310
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4807/Lgusd_245/1226ed6e-753f-4dd7-be57-4a6023d63957/AQMhVqwfSRcZAdqh3nH-boDaGDY34FH2zh00itZhyyij8K.mp4?disposition=inline	https://www.usd245ks.org/documents/-district-office/videos/720698	us:sd:2008670
 https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4831/Ats/515440b5-21c8-4c94-a6e4-a59f1bf038a5/260826_0306.MP3?disposition=inline	https://www.alexandriaschools.org/documents/board-of-ed/meeting-recordings/618434	us:sd:3400690	Meeting Recordings
 https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/5160/Aps/e97d7dbb-3eeb-4c21-8878-109115151c68/2023_061423_learning_report_at_boe_meeting.mp4?disposition=inline	https://www.abileneschools.org/documents/board-of-education/meeting-minutes/video-summaries/708596	us:sd:2003180
 https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/5468/Clsd/50ff8a64-d5d9-4a9b-aa50-a420113496fc/Open_Enrollment_Meeting_RX_nGO-Meeting_Recordi.mp4?disposition=inline	https://www.clsd.k12.pa.us/documents/human-resources/videos/852711	us:sd:4206840
@@ -627,372 +277,6 @@ http://madrivertwp.org/wp-content/uploads/2026/01/Mad-River-Township-Meeting-02-
 https://vimeo.com/1253767107	https://www.espmediasn.com/columbia-township	us:cousub:3906116882
 https://vimeo.com/1243086369	https://www.espmediasn.com/city-of-reading	us:place:3965732
 https://beckercountymn.gov/government/meetings/planning_zoning/planning_commission/2026/03-25-2026_Audio.mp3	https://beckercountymn.gov/government/meetings/planning_zoning/planning_commission/	us:county:27005	Planning Commission
-https://www.youtube.com/watch?v=EDH4SCFRzqA		us:place:2112016
-https://www.youtube.com/watch?v=OaNPgJw2Fjk		us:place:4260712
-https://www.youtube.com/watch?v=Gh6hRcUJ_Wk		us:place:1840374
-https://www.youtube.com/watch?v=rShrKnHIUNw		us:place:2704114
-https://www.youtube.com/watch?v=fs1kLOcuJzU		us:place:4070350
-https://www.youtube.com/watch?v=CkkJmBGQqMw		us:place:2163264
-https://www.youtube.com/watch?v=WQU12I63rV8		us:place:4148650
-https://www.youtube.com/watch?v=S8aTvH4KJZM		us:county:36081
-https://www.youtube.com/watch?v=p-YC_E5crL4		us:place:0514140
-https://www.youtube.com/watch?v=LYap5pE03wM		us:sd:1723730
-https://www.youtube.com/watch?v=RcfXVf4jTzw		us:sd:1808160
-https://www.youtube.com/watch?v=L0--TtPwGHs		us:sd:2313970
-https://www.youtube.com/watch?v=KYpicxt8bhg		us:sd:2712420
-https://www.youtube.com/watch?v=yUVzflPV3QE		us:sd:4503916
-https://www.youtube.com/watch?v=CTHlFKkyF1U		us:sd:5303750
-https://www.youtube.com/watch?v=oW5OvLhxzG0		us:sd:5514640
-https://www.youtube.com/watch?v=bsc24VbgLls		us:sd:5600730
-https://www.youtube.com/watch?v=fqffejKj-rQ		us:sd:2700104
-https://www.youtube.com/watch?v=-G-U9sBoSvA		us:sd:4214250
-https://www.youtube.com/watch?v=3UCPhoU5dSs		us:sd:4215330
-https://www.youtube.com/watch?v=ADo_9oWLs5w		us:sd:4218150
-https://www.youtube.com/watch?v=fcvrd1-rmO8		us:place:5601695
-https://www.youtube.com/watch?v=F_DMAEeeBGI		us:cousub:5500706200
-https://www.youtube.com/watch?v=6l6HOMEE6Wc		us:cousub:3612105936
-https://www.youtube.com/watch?v=iBMGNT9xUy8		us:cousub:0917004580
-https://www.youtube.com/watch?v=qNlOrVZezYk		us:place:3808700
-https://www.youtube.com/watch?v=VpX1TgFgLd4		us:cousub:3608310275
-https://www.youtube.com/watch?v=VqDRM50i_qw		us:place:4111600
-https://www.youtube.com/watch?v=aqIlTepEyRQ		us:place:4145700
-https://www.youtube.com/watch?v=bHsoQkeLbtk		us:place:2744422
-https://www.youtube.com/watch?v=rU0yf6s8XrU		us:place:4774860
-https://www.youtube.com/watch?v=ggs37LIBh-o		us:place:3075025
-https://www.youtube.com/watch?v=mFLgkhTDK4k		us:place:2974284
-https://www.youtube.com/watch?v=58_0ueA5I_4		us:place:1817002
-https://www.youtube.com/watch?v=sROM1unlQ7I		us:county:02068
-https://www.youtube.com/watch?v=ZrCKZgYmR1A		us:cousub:3605530290
-https://www.youtube.com/watch?v=lOepNnEFyM0		ca:csd:5905042
-https://www.youtube.com/watch?v=S-IEP5ebgZo		us:place:1839438
-https://www.youtube.com/watch?v=DgeJapX5d00		us:place:1236475
-https://www.youtube.com/watch?v=zDamw8QQWys		us:cousub:2603343480
-https://www.youtube.com/watch?v=9dU1q8zuDWw		us:cousub:3300740420
-https://www.youtube.com/watch?v=9n2s9ER90VI		us:cousub:4204941984
-https://www.youtube.com/watch?v=qSssmxlZf6A		us:place:2655220
-https://www.youtube.com/watch?v=irCjbDPO6cw		us:place:1850958
-https://www.youtube.com/watch?v=4O_DcI2p65o		us:place:3550370
-https://www.youtube.com/watch?v=G6rJ4TKgxGk		us:cousub:1707751466
-https://www.youtube.com/watch?v=OO2oxxqSiS4		us:place:3747845
-https://www.youtube.com/watch?v=g03qr7IWyHw		us:cousub:3600161181
-https://www.youtube.com/watch?v=Kut9MVO8adA		us:cousub:3400363990
-https://www.youtube.com/watch?v=xJfE3nE5T5g		us:cousub:5500169275
-https://www.youtube.com/watch?v=r5BL3bvg-Us		us:cousub:5002760850
-https://www.youtube.com/watch?v=KZ4xAHGAVkE		us:cousub:2300566145
-https://www.youtube.com/watch?v=1AwjFoIkS64		us:cousub:3611166674
-https://www.youtube.com/watch?v=aoZ50gmCVkE		us:place:3764160
-https://www.youtube.com/watch?v=hYdgRQuY30I		us:place:3603188
-https://www.youtube.com/watch?v=Y8KPTqGjvW4		us:place:1813438
-https://www.youtube.com/watch?v=h_3iSLTe2_I		us:place:3713000
-https://www.youtube.com/watch?v=cbRaYGUnPhI		us:place:1816300
-https://www.youtube.com/watch?v=JVg7SIPkMoA		us:place:3630675
-https://www.youtube.com/watch?v=zJsHBAsNnmY		us:cousub:3606332490
-https://www.youtube.com/watch?v=5-70_kFIOpI		us:place:1840698
-https://www.youtube.com/watch?v=PfUzbwgKRyY		us:place:4749740
-https://www.youtube.com/watch?v=ZNECQ6Bteco		us:cousub:3605564144
-https://www.youtube.com/watch?v=YFJAYteH11U		us:cousub:5502972600
-https://www.youtube.com/watch?v=sL51UcsNSfI		us:cousub:2300977345
-https://www.youtube.com/watch?v=irM57HWxEJQ		us:cousub:3401375815
-https://www.youtube.com/watch?v=S6Il3YCM_JQ		us:place:3647273
-https://www.youtube.com/watch?v=VzKVY-UQWhQ		us:cousub:4202984104
-https://www.youtube.com/watch?v=qcrD0ND_i3o		us:cousub:2502300170
-https://www.youtube.com/watch?v=fy6Lzbh3CHc		us:cousub:2603705900
-https://www.youtube.com/watch?v=VrlYyM1CpWA		us:cousub:0919004720
-https://www.youtube.com/watch?v=V38VFMa5bFk		us:cousub:2502109175
-https://www.youtube.com/watch?v=4tPdU6jvrjE		us:cousub:2601919180
-https://www.youtube.com/watch?v=l1WkJhdGGwE		us:cousub:2609335060
-https://www.youtube.com/watch?v=m0TrmtWZPnI		ca:csd:2439010
-https://www.youtube.com/watch?v=fnCYuXUoJHs		us:cousub:2612538080
-https://www.youtube.com/watch?v=zNcfp26wcd8		us:cousub:2605549240
-https://www.youtube.com/watch?v=AAqvqTc77p0		us:cousub:2502338855
-https://www.youtube.com/watch?v=kxVH9PuGI1Q		ca:csd:2499015
-https://www.youtube.com/watch?v=2x6pZBUVtTQ		ca:csd:2412065
-https://www.youtube.com/watch?v=cmPAcWd-5Yk		us:cousub:3401353680
-https://www.youtube.com/watch?v=WlNoOSFiP-Y		ca:csd:2434135
-https://www.youtube.com/watch?v=NVsE6uxEwAI		ca:csd:2470005
-https://www.youtube.com/watch?v=bG63E0g7RJY		ca:csd:2415030
-https://www.youtube.com/watch?v=0I-sLdG4H64		ca:csd:2468045
-https://www.youtube.com/watch?v=aEZ_ParDtzM		ca:csd:2413090
-https://www.youtube.com/watch?v=lQcu6qH8Qhg		ca:csd:2492045
-https://www.youtube.com/watch?v=PnpZFA3qSVQ		us:cousub:2603180880
-https://www.youtube.com/watch?v=YdVUMjpWl84		us:cousub:2615781860
-https://www.youtube.com/watch?v=U4FfzrA1BiU		us:cousub:0911078250
-https://www.youtube.com/watch?v=FPnocypTjYQ		us:place:4082500
-https://www.youtube.com/watch?v=RXcadRfGpjw		us:place:1809244
-https://www.youtube.com/watch?v=nHLsE7QJiS8		us:cousub:4204178736
-https://www.youtube.com/watch?v=y8wQDHCM36Y		us:cousub:2502141515
-https://www.youtube.com/watch?v=eqpJL4qb4KE		us:place:4202184
-https://www.youtube.com/watch?v=xj4RpcKemX4		us:place:2706616
-https://www.youtube.com/watch?v=C8eWmEDcDQE		us:place:4516405
-https://www.youtube.com/watch?v=-akzTA8Lj9s		us:place:0645022
-https://www.youtube.com/watch?v=aOGQwEpNENg		us:place:2937000
-https://www.youtube.com/watch?v=R8NyxygPzJY		us:place:1262100
-https://www.youtube.com/watch?v=_ZZImorCf98		us:place:3767420
-https://www.youtube.com/watch?v=p1aNMeEomBM		us:place:2960752
-https://www.youtube.com/watch?v=dyHysPhJdmo		us:place:4864112
-https://www.youtube.com/watch?v=svQr149VYao		us:place:1279225
-https://www.youtube.com/watch?v=thv6JyU2yho		us:place:0415500
-https://www.youtube.com/watch?v=AYclk87n2QM		us:place:4174850
-https://www.youtube.com/watch?v=OEONfOSg1lw		us:place:3654881
-https://www.youtube.com/watch?v=63G-Yqqx_cc		us:place:1251650
-https://www.youtube.com/watch?v=d8BG_pJAA8E		us:place:4866392
-https://www.youtube.com/watch?v=ca8UNiHcoz4		us:place:2843280
-https://www.youtube.com/watch?v=r98kIEXzaT0		us:place:4153000
-https://www.youtube.com/watch?v=p5cefBnaoO8		us:place:4244128
-https://www.youtube.com/watch?v=X0MKTPX3Ujc		us:place:0843110
-https://www.youtube.com/watch?v=kjll0mpbnt0		us:place:5181280
-https://www.youtube.com/watch?v=UUH4FYztke8		us:place:1276525
-https://www.youtube.com/watch?v=pqY3Mef2bPU		us:place:1256150
-https://www.youtube.com/watch?v=R60QtSpcj_M		us:place:2147476
-https://www.youtube.com/watch?v=svn0FA-R4EE		us:place:4172500
-https://www.youtube.com/watch?v=1bD3K8SB0nY		us:place:3729160
-https://www.youtube.com/watch?v=vqoRFS-xm2c		us:place:2423025
-https://www.youtube.com/watch?v=wXXl_gyk2Vg		us:place:1320932
-https://www.youtube.com/watch?v=Apca04BQPFw		us:place:5349415
-https://www.youtube.com/watch?v=BevflEKGZCw		us:place:4834862
-https://www.youtube.com/watch?v=Yvu2F3m3nEs		us:county:20177
-https://www.youtube.com/watch?v=l3p34I7-BbE		us:county:36093
-https://www.youtube.com/watch?v=-36rZ6SzlkM		us:county:47157
-https://www.youtube.com/watch?v=R9CQJyI_j8o		us:county:45045
-https://www.youtube.com/watch?v=bWIO3lc7-6E		us:county:23031
-https://www.youtube.com/watch?v=CEXiLca2NkY		us:county:20209
-https://www.youtube.com/watch?v=pmS2TGqdMI4		us:county:13073
-https://www.youtube.com/watch?v=UBpMUv09ld0		us:county:42025
-https://www.youtube.com/watch?v=nMzqGKuDx0A		us:county:42095
-https://www.youtube.com/watch?v=-AawY4mNFVo		us:county:13045
-https://www.youtube.com/watch?v=MWgpXL2_MnM		us:county:27035
-https://www.youtube.com/watch?v=duoGwAMysfU		us:county:51093
-https://www.youtube.com/watch?v=Bbvb_EreUyY		us:county:27027
-https://www.youtube.com/watch?v=ZZ4e1LNxrfg		us:county:33019
-https://www.youtube.com/watch?v=VIgGYiEgRtA		us:county:13145
-https://www.youtube.com/watch?v=jrXRaAyLFYg		us:county:13205
-https://www.youtube.com/watch?v=Dw566TkDKfk		us:county:51063
-https://www.youtube.com/watch?v=_IaAurDBLFA		us:place:2749966
-https://www.youtube.com/watch?v=Qeyj7GHBs1w		ca:csd:2468040
-https://www.youtube.com/watch?v=dll8xCXpw38		ca:csd:3558051
-https://www.youtube.com/watch?v=FFD-Ah37tHQ		ca:csd:3558054
-https://www.youtube.com/watch?v=nbmLvbWjYlc		ca:csd:2427050
-https://www.youtube.com/watch?v=9OhTeWER_6U		ca:csd:5953012
-https://www.youtube.com/watch?v=bKN7gutUssc		ca:csd:5933015
-https://www.youtube.com/watch?v=nbgeOrtznBk		ca:csd:1302052
-https://www.youtube.com/watch?v=_CqsVctYjLE		ca:csd:4819059
-https://www.youtube.com/watch?v=omPp7jg8whA		ca:csd:4813029
-https://www.youtube.com/watch?v=LQ4Pdhq_ksU		ca:csd:2444037
-https://www.youtube.com/watch?v=OKyK9DKXugE		ca:csd:5926005
-https://www.youtube.com/watch?v=rD4004pO2LM		ca:csd:3543072
-https://www.youtube.com/watch?v=IcQKYonCcx0		ca:csd:4613043
-https://www.youtube.com/watch?v=M5aTQeYvHBc		ca:csd:1102080
-https://www.youtube.com/watch?v=t-As79qKCxo		ca:csd:2491042
-https://www.youtube.com/watch?v=F3s8cI5y484		ca:csd:2412072
-https://www.youtube.com/watch?v=U0BwH60ImzY		ca:csd:3546015
-https://www.youtube.com/watch?v=sbhFCcKgrig		ca:csd:3515044
-https://www.youtube.com/watch?v=GEOYLT2NEi8		ca:csd:4819038
-https://www.youtube.com/watch?v=1imyEZxqB1M		ca:csd:4811031
-https://www.youtube.com/watch?v=qp0cTEvbI4g		ca:csd:5926014
-https://www.youtube.com/watch?v=TuM4E0wKHB0		ca:csd:5921023
-https://www.youtube.com/watch?v=x2l9cwWct7o		ca:csd:2494240
-https://www.youtube.com/watch?v=Y7xWVG2h6-U		ca:csd:2464008
-https://www.youtube.com/watch?v=kR7eLMja2VU		ca:csd:5937028
-https://www.youtube.com/watch?v=eyMuj5IK-qY		ca:csd:2482035
-https://www.youtube.com/watch?v=sVruKdOXnQo		ca:csd:5929005
-https://www.youtube.com/watch?v=ULJLXlYz24I		ca:csd:3507008
-https://www.youtube.com/watch?v=wW6ydtRTZRs		ca:csd:1215002
-https://www.youtube.com/watch?v=rd_8TrV-oRM		ca:csd:3538043
-https://www.youtube.com/watch?v=h9GPRAkuMzw		ca:csd:4817093
-https://www.youtube.com/watch?v=Q5_KBDK0NqE		ca:csd:2444071
-https://www.youtube.com/watch?v=FL05rnj6zUM		ca:csd:3558044
-https://www.youtube.com/watch?v=9l_BWTB2MvQ		ca:csd:4812004
-https://www.youtube.com/watch?v=eFdmX9vG8rc		ca:csd:2488055
-https://www.youtube.com/watch?v=huR-koYQgjE		ca:csd:1206009
-https://www.youtube.com/watch?v=dN21_5KdU4M		ca:csd:3546024
-https://www.youtube.com/watch?v=gHHcsaZTExc		ca:csd:4809015
-https://www.youtube.com/watch?v=k3-H3YXde14		ca:csd:2459035
-https://www.youtube.com/watch?v=u1LkXQ2hWdI		ca:csd:2415013
-https://www.youtube.com/watch?v=E_dKqbejVKc		ca:csd:3548034
-https://www.youtube.com/watch?v=Wug6d_UFiUE		ca:csd:3560042
-https://www.youtube.com/watch?v=QUvvkdgE-Q0		ca:csd:2432033
-https://www.youtube.com/watch?v=scs9C0HtkCc		ca:csd:2435027
-https://www.youtube.com/watch?v=mXTf8Ehi9So		ca:csd:2480050
-https://www.youtube.com/watch?v=qBNgDEsNCxY		ca:csd:4802013
-https://www.youtube.com/watch?v=KlzrVrzYeOo		ca:csd:2456055
-https://www.youtube.com/watch?v=3aY8PMrqnNs		ca:csd:2453040
-https://www.youtube.com/watch?v=lEFdItKgjCE		ca:csd:4803026
-https://youtu.be/W3cSHrIr4WU	https://baltimore.legistar.com/MeetingDetail.aspx?LEGID=5391&GID=140&G=14BCFA42-2F78-4BCF-8819-CD3B96A3ECE2	us:county:24510
-https://www.youtube.com/watch?v=ePuLlKgvzEU	https://pub-beavercreekcityschools.escribemeetings.com/Meeting.aspx?Id=a9a814d6-eeec-46e1-8a71-249b3be238a2	us:sd:3904724
-https://www.youtube.com/watch?v=EZ1whP-F6s4		us:cousub:5002355825
-https://www.youtube.com/watch?v=BnfkbR3sTy8		us:county:25013
-https://www.youtube.com/watch?v=73be0KjCSIc		us:county:47165
-https://www.youtube.com/watch?v=eyHfe_8aL-o		us:county:17019
-https://www.youtube.com/watch?v=KvRgt1zFKc0		us:county:13021
-https://www.youtube.com/watch?v=TTrgKbqPq5U		us:county:36075
-https://www.youtube.com/watch?v=u8mcTkpPd_0		us:county:55117
-https://www.youtube.com/watch?v=4xGY-y9rF-8		us:county:41019
-https://www.youtube.com/watch?v=dEj-r6hi-Eo		us:county:53021
-https://www.youtube.com/watch?v=LqqlnJBy9y4		us:county:36003
-https://www.youtube.com/watch?v=U1EPNdUJ1n4		us:county:27005
-https://www.youtube.com/watch?v=izx8Ht9MfqI		us:county:45037
-https://www.youtube.com/watch?v=Ig_YrQPpFN0		us:county:51169
-https://www.youtube.com/watch?v=vOL5DtqLzSc		us:county:17181
-https://www.youtube.com/watch?v=RBlLXak-YNM		us:county:01075
-https://www.youtube.com/watch?v=qNNFANxWUKg		ca:csd:3538035
-https://www.youtube.com/watch?v=1GWu8G6g8wI		us:place:4861196
-https://www.youtube.com/watch?v=i49T1-Tlg8M		ca:csd:3512020
-https://www.youtube.com/watch?v=mUzJkOiBkbk		us:place:1648790
-https://www.youtube.com/watch?v=WoIVt5vYMTg		us:place:2669400
-https://www.youtube.com/watch?v=08j5jl1GyMM		us:place:3734300
-https://www.youtube.com/watch?v=O9Ozkqfq0-A		us:place:4174000
-https://www.youtube.com/watch?v=3jm-ZSAZx8Y		us:place:3664485
-https://www.youtube.com/watch?v=QpZmj1GbNko		us:place:5542450
-https://www.youtube.com/watch?v=l9mbH9MQ8tI		us:place:5371785
-https://www.youtube.com/watch?v=7NfT-4j4S7I		us:place:1361040
-https://www.youtube.com/watch?v=7ra3uBpMsrs		us:place:3703150
-https://www.youtube.com/watch?v=suOnwhYlGCY		us:place:5148488
-https://www.youtube.com/watch?v=a3Wv_yWsfs8		us:cousub:0915073420
-https://www.youtube.com/watch?v=fzcCwi0qGIk		us:cousub:0913022490
-https://www.youtube.com/watch?v=ogIfyVZfizs		us:cousub:0914014160
-https://www.youtube.com/watch?v=qZMqYaba-tc		us:cousub:2300560685
-https://www.youtube.com/watch?v=ExH3wjdYQi8		ca:cd:5931
-https://www.youtube.com/watch?v=jAVcyKqA-CE		us:cousub:2302549835
-https://www.youtube.com/watch?v=6YqVo5IjfFU		us:cousub:2301186970
-https://www.youtube.com/watch?v=h2rO_fhy0v0		ca:cd:5933
-https://www.youtube.com/watch?v=sW8wpTFmYyo		us:cousub:2500945175
-https://www.youtube.com/watch?v=yrI_WLvKZII		us:cousub:2500549970
-https://www.youtube.com/watch?v=zkBYsgDH6wQ		us:cousub:2502775015
-https://www.youtube.com/watch?v=xT4BlfQKjzE		us:cousub:2502717685
-https://www.youtube.com/watch?v=gfBoJLCofdE		us:cousub:2500525240
-https://www.youtube.com/watch?v=GnXcBvZCV8Y		us:cousub:2500321360
-https://www.youtube.com/watch?v=ivqaQYFBfRs		us:cousub:2610351920
-https://www.youtube.com/watch?v=c45N6wD__sM		us:cousub:2502773090
-https://www.youtube.com/watch?v=hGFAKG1Tqc4		us:cousub:3400781740
-https://www.youtube.com/watch?v=aJUikyFpMNQ		us:cousub:3301540100
-https://www.youtube.com/watch?v=7d39hvJ87yk		us:cousub:3403504450
-https://www.youtube.com/watch?v=U_iAoue7qAk		us:cousub:3402576460
-https://www.youtube.com/watch?v=B1rkvgbHlKI		us:cousub:3602721996
-https://www.youtube.com/watch?v=Pg2S0ss6W0c		us:cousub:3606925406
-https://www.youtube.com/watch?v=VH2a9f9TokQ		us:cousub:3602929828
-https://www.youtube.com/watch?v=mZwAW5y3-kQ		us:cousub:3611178828
-https://www.youtube.com/watch?v=Ttd-RygRujw		us:cousub:4400727460
-https://www.youtube.com/watch?v=hVfegU9M_BQ		us:cousub:4209545104
-https://www.youtube.com/watch?v=e5XrlkuyuVQ		us:sd:0603840
-https://www.youtube.com/watch?v=oNULUrPeQZY		us:sd:0611280
-https://www.youtube.com/watch?v=IaqaK8ramcE		us:sd:0636800
-https://www.youtube.com/watch?v=Bug-0rEwIFI		us:place:2761888
-https://www.youtube.com/watch?v=XfB7Bd6nLBw		ca:cd:5927
-https://www.youtube.com/watch?v=fKw9tNbxFu0		us:place:0845955
-https://www.youtube.com/watch?v=ckXATgePA5A		us:place:1773391
-https://www.youtube.com/watch?v=sxoNwCbLnbo		us:place:3965592
-https://www.youtube.com/watch?v=K5D2MarbML0		us:place:3530490
-https://www.youtube.com/watch?v=E796aaH9h4M		us:place:4507255
-https://www.youtube.com/watch?v=x9ehHhr9R-U		us:place:3678168
-https://www.youtube.com/watch?v=LI4k5GWdT8s		us:cousub:3607175781
-https://www.youtube.com/watch?v=b1JaaRs7Jtc		us:county:04003
-https://www.youtube.com/watch?v=fkEEuADmnUI		ca:csd:3502023
-https://www.youtube.com/watch?v=UAgSc6HZ8dw		ca:csd:5924029
-https://www.youtube.com/watch?v=B7iS_l-eIDE		ca:csd:3526037
-https://www.youtube.com/watch?v=9yytjHiep5U		us:place:3816380
-https://www.youtube.com/watch?v=dlpx0Bdh57M		us:place:2540675
-https://www.youtube.com/watch?v=VybT6x-m0JQ		us:place:3929106
-https://www.youtube.com/watch?v=F_EocFsqw_A		us:place:1227322
-https://www.youtube.com/watch?v=9ep0KGEa8AQ		us:place:5346685
-https://www.youtube.com/watch?v=8HewMDXtP5c		us:place:3974076
-https://www.youtube.com/watch?v=LZoBOAwlErM		us:place:3340180
-https://www.youtube.com/watch?v=qR-6qSovQtk		us:place:3634495
-https://www.youtube.com/watch?v=6F6_BkKqjr4		us:place:1258600
-https://www.youtube.com/watch?v=GrBTt9X3_5g		ca:csd:4808001
-https://www.youtube.com/watch?v=cNGyd_af4ZI		us:cousub:2500123105
-https://www.youtube.com/watch?v=BhBWkGs3ws8		us:place:0504600
-https://www.youtube.com/watch?v=3Vyra21Jgzc		us:place:0641124
-https://www.youtube.com/watch?v=SZ4i34Jo8pg		us:place:0641152
-https://www.youtube.com/watch?v=mZDZVIkmq-Q		us:place:1726350
-https://www.youtube.com/watch?v=KtYsWTFppPk		us:place:2739230
-https://www.youtube.com/watch?v=x4iFnNa4RE8		us:place:4707180
-https://www.youtube.com/watch?v=DaQFZ4jtmoM		us:place:4772540
-https://www.youtube.com/watch?v=K1z8zqysqsQ		us:place:4947950
-https://www.youtube.com/watch?v=mk8-M7_nkfA		us:place:5625620
-https://youtu.be/lvoesZ5DfgQ		us:place:1665260
-https://www.youtube.com/watch?v=rD-JpXAZAYA		us:place:2218650
-https://www.youtube.com/watch?v=Cnscrst16uw		us:place:1765442
-https://www.youtube.com/watch?v=em1HM4Ft4FU		us:place:3433150
-https://www.youtube.com/watch?v=3YQL7tVbJhA		us:cousub:2301955565
-https://www.youtube.com/watch?v=chBIsi82_dc		us:cousub:2300515430
-https://youtu.be/LA7G77oUBss?si=gJ2wDCjkYPg5YJkS		us:cousub:3602760905
-https://www.youtube.com/live/ffgRc-07yUw?si=OB29-NWm2pMAn4WJ		us:cousub:3910978456
-https://www.youtube.com/watch?v=YsnE0mVeXrU		us:sd:2504500
-https://youtu.be/ET_P2oaD0hs		us:place:5343150
-https://www.youtube.com/watch?v=Tc_rJy9ztb8		us:place:3110110
-https://www.youtube.com/watch?v=mut0iHrLask		us:place:0877510
-https://youtu.be/SzkH0Dne2bM?si=NWEO-Z6Foep_6Mgl		us:place:1745434
-https://www.youtube.com/watch?v=jWER8sCLpKE		us:place:2047225
-https://www.youtube.com/watch?v=5ew2agYVfro		us:place:1776935
-https://youtu.be/ILSH-VfLTIs		us:place:1901990
-https://www.youtube.com/watch?v=HdyPBwBjIBI		us:place:4139150
-https://www.youtube.com/watch?v=3kz2tMhrQ74		us:place:5178736
-https://www.youtube.com/watch?v=SsbRKMtt1tE		ca:csd:2429112
-https://www.youtube.com/watch?v=x4c47VIDPk8		ca:csd:2496025
-https://www.youtube.com/watch?v=Uk62ZUEEie0		us:place:4778320
-https://www.youtube.com/watch?v=-Z2aUtqIEMA		us:place:3770780
-https://youtu.be/BbbZ7If4SS0		ca:csd:2420020
-https://www.youtube.com/watch?v=2Uh08BqZITQ		us:place:1719226
-https://www.youtube.com/watch?v=gqc-EnngRYw		us:place:5011425
-https://www.youtube.com/watch?v=hRsh_gwzKjg		ca:csd:2430015
-https://www.youtube.com/watch?v=_HqJMzQXwdE		us:cousub:0911045820
-https://www.youtube.com/watch?v=xUs_SHjpZ1A		us:cousub:3402359010
-https://www.youtube.com/watch?v=3OdEZEGOGV0		us:cousub:3609351264
-https://www.youtube.com/watch?v=ut_1IYMCJAc		us:cousub:2611787880
-https://www.youtube.com/watch?v=kFGG5wfXkbE		us:cousub:3301507220
-https://www.youtube.com/watch?v=Nu_LCmoLm4I		us:cousub:2302739755
-https://www.youtube.com/watch?v=hhiBPZqC0eA		us:cousub:2301945810
-https://www.youtube.com/watch?v=KlIIt-Detj4		us:cousub:3901752080
-https://www.youtube.com/watch?v=1kxq1KRTPjI		us:cousub:4200360272
-https://www.youtube.com/watch?v=uBHm4g_7_Es		us:cousub:4212559608
-https://www.youtube.com/watch?v=_66BAB1YsSs		us:cousub:3908518196
-https://www.youtube.com/watch?v=7iqMY_71rZA		us:place:1254200
-https://www.youtube.com/watch?v=Hc0_2_Fu9eI		us:sd:2501740
-https://www.youtube.com/watch?v=LmqYGINFqYw		us:sd:3500060
-https://www.youtube.com/watch?v=N4EHVLA9rhQ		rtr:us:az:arizona-schools-for-the-deaf-and-the-blind
-https://www.youtube.com/watch?v=mkeKjNDDa-0		us:sd:5300480
-https://www.youtube.com/watch?v=38DdLMuTi1E		rtr:us:ca:desert-healthcare-district
-https://www.youtube.com/watch?v=https://www.youtube.com/watch?v=O6L6KGh46ro&list=PLRpvYk4gjB0VtcvOutphj33SLikq2F7Lx&index=1		us:sd:5302700
-https://www.youtube.com/watch?v=h7E1xePs0Bg		ca:csd:3510005
-https://www.youtube.com/watch?v=RhSHhsAcKCA		us:sd:2400360
-https://www.youtube.com/watch?v=0caoY-m-UuI		us:sd:1729010
-https://www.youtube.com/watch?v=m4YjC8Eotug		us:sd:3613950
-https://www.youtube.com/watch?v=byRelaMsxTQ		us:sd:3303900
-https://www.youtube.com/watch?v=mpMqb0TgkGY		us:sd:4823910
-https://www.youtube.com/watch?v=FVjPI53WmxU		us:sd:0403780
-https://www.youtube.com/watch?v=LXBcShPjtnM		rtr:us:wa:kitsap-regional-library
-https://www.youtube.com/watch?v=6qbflyGUEbQ		us:sd:5507320
-https://www.youtube.com/watch?v=tFXJ5EPyzh0		us:sd:4502700
-https://www.youtube.com/watch?v=ra0Ev4uTuZM		us:place:3945066
-https://www.youtube.com/watch?v=yjKtOtYdCKY		rtr:us:md:st-marys-county-metropolitan-commission
-https://www.youtube.com/watch?v=TFZ2iv1B1z4		us:sd:2200900
-https://www.youtube.com/watch?v=RrUrdVWUYJw		us:sd:4503030
-https://www.youtube.com/watch?v=XFu6QIwV1Sg		us:sd:3305280
-https://www.youtube.com/watch?v=NKKVnG_i6V4		us:sd:0902790
-https://www.youtube.com/watch?v=Y1qOb4OuM00		us:place:2658980
-https://www.youtube.com/watch?v=1YTZ7kIpuHE		us:sd:1201380
-https://www.youtube.com/watch?v=2xETEX_NGZ4		us:sd:1734990
-https://www.youtube.com/watch?v=yCredhv_Bk0		us:sd:1734510
-https://www.youtube.com/watch?v=Az0I7r971vc		us:county:35049
-https://www.youtube.com/watch?v=Nez91d-jOP8		rtr:ca:bc:school-district-70-pacific-rim
-https://www.youtube.com/watch?v=ZTG0rFwHTxM		us:sd:5307710
-https://www.youtube.com/watch?v=87TQYxEB6gw		rtr:us:mo:st-charles-city-county-library-district
-https://www.youtube.com/watch?v=nYPM7eTEiMY		us:county:24037
-https://www.youtube.com/watch?v=eRJGOiUeBBk		us:sd:5605302
-https://www.youtube.com/watch?v=evdwiVPZap0&si=Up_oAiJoKDYw3nGC		us:sd:1738460
-https://www.youtube.com/watch?v=P_nr3QTZqQs		us:sd:2400630
-https://www.youtube.com/watch?v=L6A3nxS9GAk		us:sd:0805400
-https://www.youtube.com/watch?v=V1zvW1VyU9U		us:sd:0408800
-https://www.youtube.com/watch?v=iVWRCk5O_5k		us:sd:1812090
-https://www.youtube.com/watch?v=X2NHEmhmzrc		rtr:us:il:winnetka-park-district
-https://www.youtube.com/watch?v=zk3WRCIrnNs		us:sd:5100036
-https://www.youtube.com/watch?v=z-1SqxGWCoU		us:sd:0803060
-https://www.youtube.com/watch?v=AkacIQZJnJ0		rtr:us:wa:jefferson-county-public-utility-district-1
-https://www.youtube.com/watch?v=0oNoiJsYa_s		us:sd:4826670
-https://www.youtube.com/watch?v=RZEB-dsH4X0		us:sd:1723070
-https://www.youtube.com/watch?v=6jrf_C2xTAc		us:sd:1201500
-https://www.youtube.com/watch?v=tA7QRPCzxQw		us:place:4781560
-https://www.youtube.com/watch?v=4SAk5woq1k4		us:cousub:0911027600
 https://www.youtube.com/watch?v=jWaGwekooYs		us:place:2526150
 https://www.youtube.com/watch?v=X9YssdlsJPs		us:place:5548750
 https://www.youtube.com/watch?v=zvZH5Hi9oc4		us:place:2200100
@@ -1112,7 +396,6 @@ https://www.youtube.com/watch?v=GMuE-HeoWtM		ca:csd:3551011
 https://www.youtube.com/watch?v=8Wg1a1fEve0		ca:csd:3547096
 https://www.youtube.com/watch?v=2HGkbPBT-z0		us:place:4829876
 https://youtu.be/OupkjQ4Q6Vc		us:sd:4205760
-https://youtu.be/Ri6kQUZfvl8		us:cousub:3607156185
 https://www.youtube.com/watch?v=nEixMZIMqXc		us:sd:3900094
 https://www.youtube.com/watch?v=Ac4GoUcIksE		us:sd:4212170
 https://www.youtube.com/embed/em932qgjLI8?feature=oembed		ca:csd:2427065
@@ -1279,7 +562,6 @@ https://www.youtube.com/live/ycfTl7_1QX8		us:place:3969652
 https://youtu.be/GUe5M2OFMrk		us:place:4184250
 https://youtu.be/s0AhMUjCeEE		us:place:4259152
 https://www.youtube.com/watch?v=UM2uQjw6Mfg		us:place:0428380
-https://www.youtube.com/watch?v=Idnn5YYfooo		us:place:1367984
 https://www.youtube.com/watch?v=eaixfXJGaB0		us:place:5577975
 https://www.youtube.com/watch?v=I5vu0wQrbCQ		us:cousub:2300510180
 https://www.youtube.com/watch?v=PpMwsh3Xxf4		us:place:4118850
@@ -1301,7 +583,6 @@ https://www.youtube.com/watch?v=1WCUg-5gatE		us:place:2622000
 https://www.youtube.com/watch?v=VYkRUvBzeQ8		us:place:4971290
 https://www.youtube.com/watch?v=JaN62lvLhDg		us:place:1717458
 https://youtube.com/live/Kh2b2GavdDg		rtr:us:wv:west-virginia-board-of-education
-https://www.youtube.com/watch?v=hGkHytoAVlE		us:place:3140780
 https://www.youtube.com/watch?v=TJEy2IH64nQ		us:place:4260000
 https://www.youtube.com/watch?v=tHJkQ9Z_6O0		us:sd:0641160
 https://www.youtube.com/watch?v=bx0qzVmNvWo		us:sd:3200480
@@ -1332,7 +613,6 @@ https://www.youtube.com/watch?v=OJddgftW3lw		us:county:26125
 https://www.youtube.com/watch?v=sLrkHuYRaZs		us:county:26139
 https://www.youtube.com/watch?v=HwafgqI4yRs		us:county:37051
 https://www.youtube.com/watch?v=0YSsfUL5M84		us:county:45091
-https://youtu.be/zKkrgXCpdAE?si=cKssnRbdlzm4K3Pv		us:sd:2504260
 https://www.youtube.com/watch?v=P9NkFsUo5M4		rtr:us:md:friendship-heights-village
 https://www.youtube.com/watch?v=7AOAkIB_gtw		ca:csd:1217030
 https://www.youtube.com/watch?v=pSGLWraSC-U		us:place:4254696
@@ -1419,8 +699,17 @@ https://www.youtube.com/watch?v=ZylMOsQ4Tsg		us:sd:5500300
 https://youtu.be/M5AnHEkk2B0?si=ACOhIop6RyWpBWy3		us:sd:5300990
 https://youtu.be/UX7MVrlr_OY		us:sd:5513500
 https://www.youtube.com/watch?v=NT8msevn4X4		us:sd:4700154
-https://alisoviejoca.granicus.com/MediaPlayer.php?view_id=2&clip_id=283	https://alisoviejoca.granicus.com/MediaPlayer.php?view_id=2&clip_id=283	us:place:0600947
-https://altoona.granicus.com/MediaPlayer.php?view_id=1&clip_id=839	https://altoona.granicus.com/MediaPlayer.php?view_id=1&clip_id=839	us:place:5501550
-https://evansville.granicus.com/MediaPlayer.php?view_id=1&clip_id=8744	https://evansville.granicus.com/MediaPlayer.php?view_id=1&clip_id=8744	us:place:1822000
-https://greenevilletn.granicus.com/MediaPlayer.php?view_id=2&clip_id=9	https://greenevilletn.granicus.com/MediaPlayer.php?view_id=2&clip_id=9	us:place:4730980
-https://hiddenhillscity.granicus.com/MediaPlayer.php?view_id=1&clip_id=424	https://hiddenhillscity.granicus.com/MediaPlayer.php?view_id=1&clip_id=424	us:place:0633518
+https://www.youtube.com/watch?v=31xvhQfRzBk		us:sd:4700152
+https://www.youtube.com/watch?v=kwngVGK9oIs		us:sd:2634950
+https://www.youtube.com/watch?v=68kgJVZa3JI		us:sd:3412900
+https://youtube.com/playlist?list=PLwxhL468YwQVo1zIBGIgmVYsS_0El2q88&si=sPsGBJZfRjdkcUem		us:sd:4812780
+https://www.youtube.com/playlist?list=PLP2Mkfsve8OIbMEsLOVKTqS6W4nw9BwZn		us:sd:4222620
+https://www.youtube.com/playlist?list=PLla4uWWfzRco2ONOeWIUHhq52OYcDyJ-P		us:sd:0621000
+https://www.youtube.com/playlist?list=PLy245zLFRoeV6NiHznQqMPZzuJnQ8Qrj7		us:sd:5514220
+https://www.youtube.com/watch?v=cp4tt3ocQNE		us:sd:4226370
+https://www.youtube.com/watch?v=Ho5F19NpcgU		us:sd:4700360
+https://www.youtube.com/watch?v=E7sxew9zLBw		us:sd:3622140
+https://www.youtube.com/watch?v=Za3Zvo9Stp4		us:sd:2508160
+https://www.youtube.com/watch?v=82ZDw0tMDEo		us:sd:2507920
+https://www.youtube.com/watch?v=yzKwqD27ZDU		us:sd:0801920
+https://www.youtube.com/watch?v=H93IPOJJMXs		us:sd:4208060
