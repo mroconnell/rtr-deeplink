@@ -32,18 +32,6 @@ https://vimeo.com/821090477	https://vimeo.com/821090477	us:sd:1700119	Organizati
 https://vimeo.com/1012214426/a2a3825261	https://vimeo.com/1012214426/a2a3825261	us:sd:0405070	Work Session	2024-09-23	Governing Board
 https://player.vimeo.com/video/944183126	https://www.cityofcombes.com/	us:place:4816204	City Council
 https://vimeo.com/321604076		rtr:us:ca:solano-transportation-authority	STA Board
-https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
-https://drive.google.com/file/d/10KnJjMtSLxrqStAtxFa_uvKlB9B76EzL/view?usp=sharing	https://www.nekoosasd.net/district/board-of-education.cfm	us:sd:5510380	Board of Education
-https://drive.google.com/file/d/10nrjv7irK00ws47c18DbwdiDFwMpR6Ud/view?usp=drive_link	https://bethel.k12.or.us/52367_3	us:sd:4102040
-https://drive.google.com/file/d/10xgZaCXbx5zD0lm90-Q7mAlzsHlzkNto/view?usp=drive_link	https://www.sharonsd.org/page/board-of-education	us:sd:4221330	Board of Education
-https://drive.google.com/file/d/11gKrj_CzLgdpM44QhyxYkGSjxxCqrNPQ/view?usp=sharing	https://www.talladega-cs.net/apps/pages/index.jsp?uREC_ID=779043&type=d&pREC_ID=1588441	us:sd:0103150
-https://drive.google.com/file/d/11yvfVWlySXDoyjEIa3LVfnM4EdFpPamz/view?usp=drive_link	https://www.armadaschools.org/our-district/board-of-education/boe-meeting-recordings/	us:sd:2603240	Board Meeting Recordings
-https://drive.google.com/file/d/12DdBL9atkwsgb9au0qKVSfR70q4Xutri/view?usp=sharing	https://www.kingsland.k12.mn.us/page/3047	us:sd:2700007	School Board
-https://drive.google.com/file/d/12UEfUVFJWGJcLI9hL6b4kaktoOaDAT-H/view?usp=sharing	https://whitingindiana.com/government/agendas_minutes/board_of_public_works_and_safety.php	us:place:1884122
-https://drive.google.com/file/d/14ceMPIvbWnXbxglyaJNLgSFM2YvK5XwW/view?usp=sharing	https://www.wm.k12.mn.us/about-us/school-board/meeting-info	us:sd:2741910
-https://drive.google.com/file/d/17NUNBQcaUoE6iakusf_cE-DlzQfO42tu/view?usp=drive_link		us:sd:4828890
-https://drive.google.com/file/d/186ECbJ6fmMHJvovmKZoCqSkTVmsybo_y/view		us:sd:0904740
-https://drive.google.com/file/d/18cSNCRhc5jrFUMR7bagCjeBkgdBVqll1/view?usp=drive_link		us:sd:4218840
 https://drive.google.com/file/d/18y7v1kxpgWxl_EbS0hv5O0APo5F06zYy/view?usp=sharing	https://www.whitehallcoplay.org/departments/food-service/wellness-committee-meeting-minutes	us:sd:4226250
 https://drive.google.com/file/d/19NOlRVEFbzVhea7cqszIC-0qCSpBNDIJ/view?usp=sharing	https://www.delano.k12.mn.us/our-district/school-board/meeting-webcasts	us:sd:2710170	Meeting Webcasts
 https://drive.google.com/file/d/1Amr3VNGwPjEfZolz4Z0ff02FCVKgWHIG/view?usp=sharing		us:sd:3400720
@@ -714,3 +702,12 @@ https://www.youtube.com/watch?v=82ZDw0tMDEo		us:sd:2507920
 https://www.youtube.com/watch?v=yzKwqD27ZDU		us:sd:0801920
 https://www.youtube.com/watch?v=H93IPOJJMXs		us:sd:4208060
 https://drive.google.com/file/d/1rcQtDdmm7h_by0Ibv4ElXLU5dOqqQBV9/view?usp=drive_link	https://camcosd.org/332010_2	us:sd:4204830	School Board
+https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
+https://drive.google.com/file/d/10KnJjMtSLxrqStAtxFa_uvKlB9B76EzL/view?usp=sharing	https://www.nekoosasd.net/district/board-of-education.cfm	us:sd:5510380	Board of Education
+https://drive.google.com/file/d/10nrjv7irK00ws47c18DbwdiDFwMpR6Ud/view?usp=drive_link	https://bethel.k12.or.us/52367_3	us:sd:4102040
+https://drive.google.com/file/d/10xgZaCXbx5zD0lm90-Q7mAlzsHlzkNto/view?usp=drive_link	https://www.sharonsd.org/page/board-of-education	us:sd:4221330	Board of Education
+https://drive.google.com/file/d/11gKrj_CzLgdpM44QhyxYkGSjxxCqrNPQ/view?usp=sharing	https://www.talladega-cs.net/apps/pages/index.jsp?uREC_ID=779043&type=d&pREC_ID=1588441	us:sd:0103150
+https://drive.google.com/file/d/11yvfVWlySXDoyjEIa3LVfnM4EdFpPamz/view?usp=drive_link	https://www.armadaschools.org/our-district/board-of-education/boe-meeting-recordings/	us:sd:2603240	Board Meeting Recordings
+https://drive.google.com/file/d/12DdBL9atkwsgb9au0qKVSfR70q4Xutri/view?usp=sharing	https://www.kingsland.k12.mn.us/page/3047	us:sd:2700007	School Board
+https://drive.google.com/file/d/12UEfUVFJWGJcLI9hL6b4kaktoOaDAT-H/view?usp=sharing	https://whitingindiana.com/government/agendas_minutes/board_of_public_works_and_safety.php	us:place:1884122
+https://drive.google.com/file/d/14ceMPIvbWnXbxglyaJNLgSFM2YvK5XwW/view?usp=sharing	https://www.wm.k12.mn.us/about-us/school-board/meeting-info	us:sd:2741910
