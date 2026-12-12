@@ -926,6 +926,26 @@ def test_route_kept_line_sorts_youtube_from_not_reachable():
     assert route_kept_line("[OK] https://x -> /m/y") is None
 
 
+def test_wo1993_drive_not_served_is_retry_later_and_kept():
+    from app.platforms.queue_probe import DRIVE_RETRY_MARKER
+    from scripts.feed_tier3_auto_transcription import retry_later_reason
+
+    probe = _probe(
+        reason=f"{DRIVE_RETRY_MARKER}: it served the file's first bytes but "
+        "ffprobe could not read a duration",
+        probe_method="head+ffprobe",
+    )
+    assert retry_later_reason(probe) == "drive-not-served"
+    assert blocked_from_github_reason(probe) is None
+    assert (
+        retry_later_reason(_probe(reason="ffprobe could not read a duration")) is None
+    )
+    assert (
+        route_kept_line("[RETRY-LATER] drive-not-served: ... (https://x)")
+        == "not-reachable"
+    )
+
+
 async def test_push_if_has_video_keeps_a_line_403d_only_from_this_runner(
     monkeypatch,
 ):

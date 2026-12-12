@@ -2253,3 +2253,113 @@ def test_web_source_url_keeps_a_web_address():
 
     assert web_source_url("https://x.example/meetings") == "https://x.example/meetings"
     assert web_source_url(" http://x.example/m ") == "http://x.example/m"
+
+
+# --- WO-1993: Google Drive serving a page instead of the file ---------------
+#
+# The file id and first bytes are real (a queued school-board recording,
+# fetched 2026-12-11: HTTP 206, video/mp4, an `ftypisom` box). The warning
+# page is the real one saved in tests/fixtures/direct_file/.
+
+_DRIVE_ID = "11gKrj_CzLgdpM44QhyxYkGSjxxCqrNPQ"
+_DRIVE_URL = (
+    f"https://drive.usercontent.google.com/download?id={_DRIVE_ID}"
+    "&export=download&confirm=t"
+)
+_DRIVE_FORM_URL = _DRIVE_URL + "&uuid=65375383-8f1d-44f3-af55-139b56b3fcbe"
+_DRIVE_MP4_HEAD = bytes.fromhex(
+    "000000206674797069736f6d0000020069736f6d69736f32617663316d703431"
+)
+_DRIVE_HEAD_OK = {
+    _DRIVE_URL: FakeResponse(
+        status=200, headers={"Content-Type": "video/mp4", "Content-Length": "9"}
+    )
+}
+
+
+async def _async_none(*args, **kwargs):
+    return None
+
+
+def _drive_media():
+    return FakeResponse(
+        status=206, headers={"Content-Type": "video/mp4"}, raw=_DRIVE_MP4_HEAD
+    )
+
+
+def _drive_warning_page():
+    return FakeResponse(
+        status=200,
+        headers={"Content-Type": "text/html; charset=utf-8"},
+        text=load_fixture("direct_file", "drive_virus_scan_warning.html"),
+    )
+
+
+async def test_drive_probe_follows_drives_download_anyway_form(monkeypatch):
+    seen = []
+
+    async def fake_probe_duration(url, *, source_page_url):
+        seen.append(url)
+        return 3024.736
+
+    monkeypatch.setattr(media_probe, "probe_duration", fake_probe_duration)
+    with mock_session(
+        {_DRIVE_URL: _drive_warning_page(), _DRIVE_FORM_URL: _drive_media()},
+        head_routes=_DRIVE_HEAD_OK,
+    ):
+        result = await probe_queue_entry(
+            _DRIVE_URL, video_url=_DRIVE_URL, platform="direct_file", video_format="mp4"
+        )
+    assert result.verdict == "accept"
+    assert seen == [_DRIVE_FORM_URL]
+
+
+async def test_drive_probe_page_without_form_is_retry_later_not_plain_dead(
+    monkeypatch,
+):
+    # Synthetic page: what Drive served on the morning of 2026-12-11 was
+    # never captured (ffprobe only logged "Invalid data found"). What is
+    # tested is the reason's marker, which keeps the line in the queue.
+    async def fail_if_called(url, *, source_page_url):
+        raise AssertionError("ffprobe must not run on a page")
+
+    monkeypatch.setattr(media_probe, "probe_duration", fail_if_called)
+    page = FakeResponse(
+        status=200,
+        headers={"Content-Type": "text/html"},
+        text="<html><title>Google Drive - Quota exceeded</title></html>",
+    )
+    with mock_session({_DRIVE_URL: page}, head_routes=_DRIVE_HEAD_OK):
+        result = await probe_queue_entry(
+            _DRIVE_URL, video_url=_DRIVE_URL, platform="direct_file", video_format="mp4"
+        )
+    assert result.verdict == "reject-dead"
+    assert result.reason.startswith(queue_probe.DRIVE_RETRY_MARKER)
+    assert "Quota exceeded" in result.reason
+
+
+async def test_drive_probe_ffprobe_failure_on_real_bytes_is_retry_later(
+    monkeypatch,
+):
+    # The 2026-12-11 shape: Drive answers a ranged GET with real MP4 bytes,
+    # but ffprobe still reads no duration.
+    monkeypatch.setattr(media_probe, "probe_duration", _async_none)
+    with mock_session({_DRIVE_URL: _drive_media()}, head_routes=_DRIVE_HEAD_OK):
+        result = await probe_queue_entry(
+            _DRIVE_URL, video_url=_DRIVE_URL, platform="direct_file", video_format="mp4"
+        )
+    assert result.verdict == "reject-dead"
+    assert result.reason.startswith(queue_probe.DRIVE_RETRY_MARKER)
+
+
+async def test_non_drive_ffprobe_failure_keeps_its_plain_dead_reason(monkeypatch):
+    url = "https://example.gov/meeting.mp4"
+    monkeypatch.setattr(media_probe, "probe_duration", _async_none)
+    with mock_session(
+        {},
+        head_routes={
+            url: FakeResponse(status=200, headers={"Content-Type": "video/mp4"})
+        },
+    ):
+        result = await probe_queue_entry(url, video_url=url, platform="direct_file")
+    assert result.reason == "ffprobe could not read a duration from the media file"

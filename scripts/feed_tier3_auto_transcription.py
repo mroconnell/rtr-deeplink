@@ -123,6 +123,7 @@ from app.platforms.base import (
 from app.platforms.queue_probe import (  # noqa: E402
     BARE_VIDEO_LINK_PLATFORMS,
     DEFAULT_SIDECAR_PATH,
+    DRIVE_RETRY_MARKER,
     append_probe_row,
     apply_queue_metadata,
     has_owner,
@@ -205,6 +206,18 @@ def blocked_from_github_reason(probe) -> Optional[str]:
         return "youtube-bot-wall"
     if "403" in reason and probe.probe_method in _GITHUB_BLOCKABLE_403_PROBE_METHODS:
         return "hls-403"
+    return None
+
+
+def retry_later_reason(probe) -> Optional[str]:
+    """WO-1993: None, or a short tag naming why a `reject-dead` probe is a
+    host that refused for now, not a dead meeting. Today only Google Drive
+    (`queue_probe.DRIVE_RETRY_MARKER`): on 2026-12-11 the direct drip logged
+    53 readable Drive files as dead in one morning."""
+    if probe.verdict != "reject-dead" or not probe.reason:
+        return None
+    if probe.reason.startswith(DRIVE_RETRY_MARKER):
+        return "drive-not-served"
     return None
 
 
@@ -363,6 +376,9 @@ async def _push_if_has_video(
         github_block = blocked_from_github_reason(probe)
         if github_block:
             return f"[NOT-REACHABLE-FROM-GITHUB] {github_block}: {probe.reason} ({url})"
+        retry_tag = retry_later_reason(probe)
+        if retry_tag:
+            return f"[RETRY-LATER] {retry_tag}: {probe.reason} ({url})"
         if probe.verdict.startswith("reject-"):
             return f"[SKIP] {probe.verdict}: {probe.reason} ({url})"
 
@@ -538,6 +554,9 @@ def route_kept_line(result: str) -> Optional[str]:
     if result.startswith("[NOT-REACHABLE-FROM-GITHUB] youtube-bot-wall"):
         return "youtube"
     if result.startswith("[NOT-REACHABLE-FROM-GITHUB]"):
+        return "not-reachable"
+    if result.startswith("[RETRY-LATER]"):
+        # WO-1993: kept in the queue and tried again later, same as above.
         return "not-reachable"
     return None
 

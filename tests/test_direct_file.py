@@ -1056,3 +1056,47 @@ async def test_only_rccd_links_get_the_extra_certificate():
     finally:
         await rccd.close()
         await other.close()
+
+
+# --- WO-1993: Drive's virus-scan warning page ------------------------------
+#
+# Real page, saved 2026-12-11 from Drive's download URL for a real queued
+# school-board recording (id 11gKrj_CzLgdpM44QhyxYkGSjxxCqrNPQ) requested
+# WITHOUT `confirm=t`. The form URL it yields served `video/mp4` (HTTP 206)
+# to a ranged GET the same day.
+
+DRIVE_WARNING_FILE_ID = "11gKrj_CzLgdpM44QhyxYkGSjxxCqrNPQ"
+
+
+def test_drive_download_form_url_reads_drives_own_download_anyway_form():
+    from conftest import load_fixture
+
+    html = load_fixture("direct_file", "drive_virus_scan_warning.html")
+    assert direct_file.drive_download_form_url(html) == (
+        "https://drive.usercontent.google.com/download"
+        f"?id={DRIVE_WARNING_FILE_ID}&export=download&confirm=t"
+        "&uuid=65375383-8f1d-44f3-af55-139b56b3fcbe"
+    )
+    assert direct_file.drive_page_title(html) == "Google Drive - Virus scan warning"
+
+
+def test_drive_download_form_url_ignores_a_page_without_the_form():
+    # Synthetic: Google's real 404 page carries no download-form (checked
+    # live 2026-12-11 on a made-up id); only its title is kept here.
+    assert (
+        direct_file.drive_download_form_url(
+            "<html><title>Error 404 (Not Found)!!1</title></html>"
+        )
+        is None
+    )
+
+
+def test_drive_download_form_url_refuses_a_form_posting_off_drive():
+    # Synthetic: the real form's shape, with its action moved to another
+    # host. Only Drive's own download host is ever followed.
+    from conftest import load_fixture
+
+    html = load_fixture("direct_file", "drive_virus_scan_warning.html").replace(
+        "https://drive.usercontent.google.com/download", "https://example.com/x"
+    )
+    assert direct_file.drive_download_form_url(html) is None

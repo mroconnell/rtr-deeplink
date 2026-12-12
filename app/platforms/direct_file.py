@@ -243,6 +243,7 @@ Two more share-link shapes, each confirmed live 2026-09-30 by HEAD.
 """
 
 import functools
+from html import unescape
 import re
 import ssl
 from pathlib import Path
@@ -452,6 +453,57 @@ def _drive_file_id(url: str) -> Optional[str]:
         if match:
             return match.group(1)
     return None
+
+
+def is_drive_file_url(url: str) -> bool:
+    """True for any Google Drive single-file share or download link."""
+    return _drive_file_id(url) is not None
+
+
+# WO-1993 (2026-12-11): Drive's virus-scan warning page carries a "Download
+# anyway" form. Captured live: its hidden fields are `id`, `export`,
+# `confirm=t` and a per-request `uuid`. Submitting that form (a GET) is what
+# Drive's own button does, so it is the request shape Drive asks for, not a
+# workaround. Fixture: tests/fixtures/direct_file/drive_virus_scan_warning.html.
+_DRIVE_FORM_RE = re.compile(
+    r"<form\b[^>]*\bid=\"download-form\"[^>]*>(.*?)</form>", re.I | re.S
+)
+_DRIVE_FORM_ACTION_RE = re.compile(r"<form\b[^>]*\baction=\"([^\"]+)\"", re.I)
+_DRIVE_HIDDEN_INPUT_RE = re.compile(
+    r"<input\b[^>]*\btype=\"hidden\"[^>]*\bname=\"([^\"]+)\"[^>]*\bvalue=\"([^\"]*)\"",
+    re.I,
+)
+_DRIVE_FORM_HOST = "drive.usercontent.google.com"
+
+
+def drive_download_form_url(html: str) -> Optional[str]:
+    """The URL Drive's own "Download anyway" button would load, built from
+    the virus-scan warning page's `download-form`, or `None` when `html` is
+    not that page. Only a form that posts back to Drive's own download host
+    is used."""
+    form = _DRIVE_FORM_RE.search(html)
+    if not form:
+        return None
+    action = _DRIVE_FORM_ACTION_RE.search(form.group(0))
+    if not action:
+        return None
+    action_url = unescape(action.group(1))
+    if urlparse(action_url).hostname != _DRIVE_FORM_HOST:
+        return None
+    fields = [
+        (unescape(k), unescape(v))
+        for k, v in _DRIVE_HIDDEN_INPUT_RE.findall(form.group(1))
+    ]
+    if not any(k == "id" for k, _v in fields):
+        return None
+    return f"{action_url}?{urlencode(fields)}"
+
+
+def drive_page_title(html: str) -> Optional[str]:
+    """The `<title>` of a page Drive served instead of the file, for a
+    plain-words reason in the probe log."""
+    match = re.search(r"<title>([^<]*)</title>", html, re.I)
+    return unescape(match.group(1)).strip() if match else None
 
 
 # Laserfiche WebLink's own document-download endpoint -- confirmed real

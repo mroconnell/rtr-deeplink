@@ -72253,3 +72253,32 @@ Each chunk took 3-5 s with the filter. `tests/test_media_probe.py`'s `test_extra
 **Checked.** `tests/test_video_parts.py` (9 tests). In headless Chromium against a local three-file page: `?t=10` loaded file 2 at 4 s; a click on a 16 s line loaded file 3 at 2 s; the Part 1 button went back to 0; playing past the end of file 1 moved on to file 2.
 
 **Not covered yet.** See BACKLOG.md's WO-1989 follow-up entry.
+
+## [Done 2026-12-11] WO-1993: the direct drip logged readable Google Drive meetings as dead; a Drive refusal is now "retry later" (closes WO-352)
+
+**What happened.** Between 06:38 and 11:42 on 2026-12-11 the direct drip logged 53 Drive files as dead: `ffprobe could not read a duration` (ffprobe's own message: "Invalid data found when processing input", meaning it got something that was not media). The same morning, other Drive files went through fine, interleaved with the failures. Across both drip logs Drive links had 36 OK, 58 FAIL, 3 SKIP and 75 PARKED. A FAIL lands in the drip's `fed` list, and `advance` then drops the line from the queue for good.
+
+**What was tested.** One ranged GET (first 4 KB, browser User-Agent, 3 seconds apart) of the resolved download URL for every failing file, that afternoon:
+
+| What Drive served | Count of 58 |
+|---|---|
+| Real video (HTTP 206, `video/mp4`) | 57 |
+| Real audio (HTTP 206, `audio/mpeg`) | 1 |
+| A page, sign-in, or error | 0 |
+
+The same check on Kemmerer WY's file that worked in WO-303 gave the same answer. Running the repo's own resolve and probe on 5 of the failed files gave real lengths (2,321 to 5,318 seconds). The drip runs the same code as `main` for these files, with `SSL_CERT_FILE` set. So the failures were temporary: for a few hours Drive did not hand over files it normally serves. What it served instead was not captured, because ffprobe does not log the body.
+
+Also found: without `confirm=t` Drive serves a "Virus scan warning" page whose "Download anyway" form sends `id`, `export`, `confirm=t` and a per-request `uuid`. A missing file is a real HTTP 404.
+
+**The 75 PARKED** were all `[NO-OWNER]` on 2026-09-30, from before queue lines carried a `gov_id`. Drive was not involved. Their retry is in BACKLOG.md's "Needs a human" entry.
+
+**What changed.**
+- `queue_probe._probe_direct_file()`: for a Drive link, one ranged GET of 4 KB before ffprobe. Media goes on to ffprobe. The virus-scan page: its form URL (with `uuid`) is probed instead, which is what Drive's own button does. Any other page: no ffprobe, reason names the page title.
+- A Drive page, or an ffprobe failure after Drive served real bytes, gets a reason starting with `DRIVE_RETRY_MARKER`. A 404 is still dead.
+- `feed_tier3_auto_transcription.retry_later_reason()` turns that into a `[RETRY-LATER] drive-not-served` result. The GitHub feed keeps the line in the queue (`route_kept_line()` returns "not-reachable").
+- `youtube_drip.lane_direct()` defers a `[RETRY-LATER]` line (4 hours, doubling to 48) instead of writing it to `fed` or parking it. No change to the audio lane.
+- `direct_file.drive_download_form_url()` / `drive_page_title()`; fixture `tests/fixtures/direct_file/drive_virus_scan_warning.html` (real page, saved 2026-12-11).
+
+**Checked.** 9 new tests (direct_file 3, queue_probe 4, feed 1, drip 1). Resolve and probe with the new code on 3 files that had failed (one from 2026-09-30, one from 2026-10-01, one from 2026-12-11): all accepted, real lengths 2,593 s, 1,069 s and 3,705 s. Nothing was ingested.
+
+**Caution.** The fix stops the loss; it cannot prove the morning's cause. If Drive refuses again, the drip log will now show the page title Drive served, which is the missing evidence.
