@@ -32,18 +32,6 @@ https://vimeo.com/821090477	https://vimeo.com/821090477	us:sd:1700119	Organizati
 https://vimeo.com/1012214426/a2a3825261	https://vimeo.com/1012214426/a2a3825261	us:sd:0405070	Work Session	2024-09-23	Governing Board
 https://player.vimeo.com/video/944183126	https://www.cityofcombes.com/	us:place:4816204	City Council
 https://vimeo.com/321604076		rtr:us:ca:solano-transportation-authority	STA Board
-https://drive.google.com/file/d/18y7v1kxpgWxl_EbS0hv5O0APo5F06zYy/view?usp=sharing	https://www.whitehallcoplay.org/departments/food-service/wellness-committee-meeting-minutes	us:sd:4226250
-https://drive.google.com/file/d/19NOlRVEFbzVhea7cqszIC-0qCSpBNDIJ/view?usp=sharing	https://www.delano.k12.mn.us/our-district/school-board/meeting-webcasts	us:sd:2710170	Meeting Webcasts
-https://drive.google.com/file/d/1Amr3VNGwPjEfZolz4Z0ff02FCVKgWHIG/view?usp=sharing		us:sd:3400720
-https://drive.google.com/file/d/1B5to8QvCLLzPV9e5ZW6mLrKwDsaTBoxX/view?usp=sharing	https://www.shepherd.k12.mt.us/athletics/ad-page/nfhs-live-streaming-information	us:sd:3023970
-https://drive.google.com/file/d/1BKL8yBlixm-vVs4-KI9Iy7XeKeGr0gBW/view?usp=sharing	https://fernridge.k12.or.us/school-board	us:sd:4104950	School Board
-https://drive.google.com/file/d/1CCplXjwkmOUVb-kncr0UND5Or5A-blsK/preview		us:sd:3006112
-https://drive.google.com/file/d/1CkueunHAZX4vlDUQ4-HNHRHBwKBWY_Uf/view?usp=sharing	https://haverhill-ps.org/consentino-school-building-committe	us:sd:2505970
-https://drive.google.com/file/d/1DTbUEcy7o4u84TN76Ivxd5VO8IB66M0h/view?usp=sharing	https://scsd2.com/board-meeting-minutes	us:sd:5605695
-https://drive.google.com/file/d/1Dl76W-PxyMWJq8W0NrQ5kP8hBpaLrJ1t/view?usp=sharing		us:sd:4704200
-https://drive.google.com/file/d/1EXvCSKyv25ygCAFQkQfhumYXv1XaNOzJ/view?usp=sharing		us:sd:0630720
-https://drive.google.com/file/d/1FxzkUeiNDtdgydr5z3dqRP_AR1ALFeuM/view?usp=sharing		us:sd:3615510
-https://drive.google.com/file/d/1GEnQbHNS7pDo-AMfOZpmKTKgj5obrQYK/view?usp=sharing	https://www.amsterdamschool.org/board-meetings	us:sd:3001980
 https://drive.google.com/file/d/1GzTstDqfY_9-DzLNlYfpNYBVHad7Cc06/view?usp=sharing		us:sd:4809410
 https://drive.google.com/file/d/1IMm1eZTobxYw5l-waW_4rcBJZyaalT_W/view?usp=drive_web	http://www.bensonvermont.gov/select-board-meeting-voice-recordings-added-to-documents-page/	us:cousub:5002105200
 https://drive.google.com/file/d/1K3kT_MNQsazHJ8Ju42HCplF03v3ykqPc/view?usp=sharing	https://www.gcssk12.net/board-of-education	us:sd:1302310	Board of Education
@@ -711,3 +699,10 @@ https://drive.google.com/file/d/11yvfVWlySXDoyjEIa3LVfnM4EdFpPamz/view?usp=drive
 https://drive.google.com/file/d/12DdBL9atkwsgb9au0qKVSfR70q4Xutri/view?usp=sharing	https://www.kingsland.k12.mn.us/page/3047	us:sd:2700007	School Board
 https://drive.google.com/file/d/12UEfUVFJWGJcLI9hL6b4kaktoOaDAT-H/view?usp=sharing	https://whitingindiana.com/government/agendas_minutes/board_of_public_works_and_safety.php	us:place:1884122
 https://drive.google.com/file/d/14ceMPIvbWnXbxglyaJNLgSFM2YvK5XwW/view?usp=sharing	https://www.wm.k12.mn.us/about-us/school-board/meeting-info	us:sd:2741910
+https://drive.google.com/file/d/18y7v1kxpgWxl_EbS0hv5O0APo5F06zYy/view?usp=sharing	https://www.whitehallcoplay.org/departments/food-service/wellness-committee-meeting-minutes	us:sd:4226250
+https://drive.google.com/file/d/19NOlRVEFbzVhea7cqszIC-0qCSpBNDIJ/view?usp=sharing	https://www.delano.k12.mn.us/our-district/school-board/meeting-webcasts	us:sd:2710170	Meeting Webcasts
+https://drive.google.com/file/d/1B5to8QvCLLzPV9e5ZW6mLrKwDsaTBoxX/view?usp=sharing	https://www.shepherd.k12.mt.us/athletics/ad-page/nfhs-live-streaming-information	us:sd:3023970
+https://drive.google.com/file/d/1BKL8yBlixm-vVs4-KI9Iy7XeKeGr0gBW/view?usp=sharing	https://fernridge.k12.or.us/school-board	us:sd:4104950	School Board
+https://drive.google.com/file/d/1CkueunHAZX4vlDUQ4-HNHRHBwKBWY_Uf/view?usp=sharing	https://haverhill-ps.org/consentino-school-building-committe	us:sd:2505970
+https://drive.google.com/file/d/1DTbUEcy7o4u84TN76Ivxd5VO8IB66M0h/view?usp=sharing	https://scsd2.com/board-meeting-minutes	us:sd:5605695
+https://drive.google.com/file/d/1GEnQbHNS7pDo-AMfOZpmKTKgj5obrQYK/view?usp=sharing	https://www.amsterdamschool.org/board-meetings	us:sd:3001980
