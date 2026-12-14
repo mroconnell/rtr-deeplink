@@ -862,7 +862,9 @@ async def internal_list_youtube_audio_requests(
 
 @app.get("/internal/transcription-backlog")
 async def internal_transcription_backlog(
-    limit: Optional[int] = None, authorization: Optional[str] = Header(None)
+    limit: Optional[int] = None,
+    include_resting: bool = False,
+    authorization: Optional[str] = Header(None),
 ):
     """Batch counterpart to /internal/transcript-wanted above -- every
     archived page across ANY platform missing a good transcript,
@@ -871,11 +873,19 @@ async def internal_transcription_backlog(
     scripts/transcribe_backlog_locally.py, run on a local Mac with a
     bigger faster-whisper model than the Render-2GB-constrained worker's
     "tiny" default -- see that script's own module docstring.
+
+    `?include_resting=true` (WO-2002) also returns the pages in cooldown,
+    each with a `resting` dict saying why -- read-only, for naming every
+    page missing a transcript rather than only counting them.
     """
     if not _token_ok(authorization):
         return JSONResponse({"detail": "Not Found"}, status_code=404)
 
-    return {"pages": await crud.list_transcription_backlog_candidates(limit=limit)}
+    return {
+        "pages": await crud.list_transcription_backlog_candidates(
+            limit=limit, include_resting=include_resting
+        )
+    }
 
 
 class TranscriptionRecordProbeFailureRequest(BaseModel):
