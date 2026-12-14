@@ -114,8 +114,9 @@ verbatim prefix of a real line further down, so any entry opens with
 
 ```text
 
-Standing decisions — do NOT re-raise  (24)
+Standing decisions — do NOT re-raise  (25)
   The tier-3 queue is hand-approved meetings, not crawling: robots.txt…
+  Parked long meetings may be re-queued when the Render workers are…
   English Whisper stays shown over a station's English captions; fix…
   No Viebit meeting can get a real transcript today -- confirmed at…
   Cablecast, Granicus, eScribe, and Swagit have no real `meeting_body`…
@@ -369,6 +370,12 @@ something hasn't been decided.
 - **Issue**: on 2026-10-02 the queue-acceptance probe (`app/platforms/queue_probe.py`, PRs #1692/#1693) began always enforcing robots.txt. Google Drive lines were then logged `reject-dead: robots.txt disallows...` and dropped.
 - **What this means**: Ryan, 2026-10-03: every line in `scripts/tier3_auto_transcription_queue.txt` is a specific meeting a person approved. That is not crawling, so robots.txt does not apply to the queue probe. The probe no longer reads it (WO-1176). Meeting Finder IS crawling and still honors it (`app/utils/robots_check.py`, hook in `meeting_finder/pacing.py`). Do not re-add the rule to the queue path.
 - **History**: `BACKLOG_DONE.md` WO-1176 (same PR also lets a queue line carry title, date and meeting body, and stops the feed bouncing a shared-host line that has its own gov_id).
+
+### Parked long meetings may be re-queued when the Render workers are idle, not only when the queue is empty `[STANDING]`
+
+- **Issue**: WO-299 (2026-09-12) let lines in `scripts/tier3_long_meetings_deferred.txt` come back only once the tier-3 queue was completely empty. By December the two Render Whisper workers sat mostly idle (daily reports, Dec 1-14: 49 to 1,788 chunks a day, "Active jobs 0" on most days) while the queue was not empty.
+- **What this means**: Ryan, 2026-12-14: parked long meetings may be re-queued when the Render workers are idle, not only when the queue is empty. Re-queue only lines that reach Render (not the YouTube/Vimeo/CivicWeb lanes, which run on the drip Mac) and only lines that carry a `gov_id`. The worker has no meeting-length limit below 14 hours (`MAX_PLAUSIBLE_MEETING_SECONDS`); memory scales with chunk length, not meeting length. The direct drip's `direct_low_water` (10 waiting pages) paces the load.
+- **History**: `BACKLOG_DONE.md` WO-299; WO-2006 moved 50 lines back (2026-12-14). 98 lines with no `gov_id` and 5 YouTube/CivicWeb lines stay parked.
 
 ### English Whisper stays shown over a station's English captions; fix wrong names instead `[STANDING]`
 
