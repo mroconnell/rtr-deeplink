@@ -40,6 +40,9 @@ Vimeo transcript-wanted rows now carry `gov_id` and `date`). New
 `vimeo.capture_media_url()`, on its own `--vimeo-audio-per-day` budget
 (default 3). `vimeo.py` now logs a headless challenge plainly and spots
 Vimeo's real Turnstile page (its text sat past the 4 KB sniff window).
+The headless browser's 4-second wait is now documented as a page-settle
+wait, never a way to wait out a check: with the new `stop_if` the Vimeo
+route gets a challenge page back at once, with no wait and no retry.
 The dashboard has two new lanes. Tests: `tests/test_fetch_vimeo_transcripts.py`,
 `tests/test_youtube_drip.py`, `tests/test_vimeo.py`.
 
@@ -72385,3 +72388,27 @@ The server was not rate-limiting us. ffmpeg cannot read only the audio of a prog
 **Checked.** `tests/test_split_chunk_on_timeout.py` (7 tests, synthetic extractor; one joins real ffmpeg tone pieces and checks the decoded length). The local re-run of job 14228 at 90 s chunks worked on all 32 chunks (683 segments, ingested to the existing page). Full suite: 11,076 passed.
 
 **Caution.** Not yet seen on a live slow job in the cloud: it needs a deploy of the worker. Each slow chunk still pays one timeout before it splits; see BACKLOG.md's "120s ffmpeg timeout is a flat value" entry for that residual.
+
+## [Done 2026-12-14] WO-2000: the direct drip asked Google Drive for the same file every turn for three days and reached no other host
+
+**What was found.** From 2026-12-11 17:04 to 2026-12-14 the direct drip (`--lanes direct --spacing-seconds 180`) uploaded nothing. Its log printed `direct RETRY LATER (<now + 4 h>) ... 'Google Drive - Virus scan warning'` on almost every turn, about 1,050 times. Read-only check of `~/.rtr/direct_drip/` and the queue on 2026-12-14:
+
+| Queue lines the direct lane may take | Count |
+|---|---|
+| Google Drive, not yet tried | 52 |
+| Other hosts (hamden.org and others), not yet tried | 170 |
+| Drive lines wrongly recorded in `fed` since 2026-12-11 | 7 |
+
+The Drive lines sit first in the queue (from line 35). The saved state showed no strikes and no deferrals, although every turn logged a 4-hour retry.
+
+**Root cause, two parts.**
+1. `tick()` clears the strikes of the item a lane worked on when the lane reports it did work (`if touched: clear_strikes(current_item)`). WO-1993's `[RETRY-LATER]` branch set a 4-hour deferral and then reported work, so `tick()` erased the deferral in the same turn. The next turn picked the same Drive file again. `_retry_later()` (the feed lane's version) already set `current_item = None` for exactly this reason; the direct lane did not.
+2. Each Drive file left that loop only when Drive also refused the resolver's own request (its HEAD got the HTML page): `[SKIP] no video found on re-resolve` or `[SKIP] resolve raised`. Those went into `fed`, which `advance` drops. So the lane moved on one Drive file every few hours, dropping each one, and never reached the 170 other lines.
+
+**What changed.**
+- `youtube_drip.lane_direct()`: a `[RETRY-LATER]` result sets `current_item = None`, so its deferral survives. It also defers the whole host (`direct-host|google-drive`, every Drive URL shape is one host, `direct_host_key()`) for `DIRECT_HOST_BACKOFF_SECONDS` (4 hours). The next turn goes to another host instead of the next Drive file. A line refused `DIRECT_RETRY_LATER_PARK_AFTER` (6) times in a row, about five days, is parked, never dropped.
+- `feed_tier3_auto_transcription._push_if_has_video()`: for a Drive link, "no video on re-resolve" and "resolve raised" are `[RETRY-LATER] drive-not-served`, not `[SKIP]`. Other hosts are unchanged.
+
+**Checked.** 8 new tests. `tests/test_youtube_drip.py` drives `tick()` with three real queue lines (two Drive, one hamden.org) and reads the state back from disk: turn 1 asks Drive once, turn 2 feeds hamden.org, the deferral and strike are saved. With the one-line fix removed, 3 of the new tests fail. Other tests: host backoff ends, parking after 6 refusals, an `[OK]` still clears strikes, Drive host key, and the feed's Drive and non-Drive no-video cases. No live request was made.
+
+**Caution.** Why Drive serves its virus-scan page even to the "Download anyway" form is not proven. A single fresh request on 2026-12-14 got the real file, which fits Drive refusing repeated requests, but that is not measured. The host backoff cuts Drive to about 6 requests a day while it refuses. A deleted Drive file may also answer the resolver with a page, so it now waits about five days before it is parked, instead of being dropped at once. The 7 wrongly recorded lines need the state cleanup in BACKLOG.md's "Retry the Drive meetings" entry.

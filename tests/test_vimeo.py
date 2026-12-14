@@ -1193,7 +1193,10 @@ async def test_capture_media_url_sets_server_media_url_only_when_asked():
 async def test_headless_render_of_a_human_check_page_says_so(caplog):
     challenge = load_fixture("vimeo", "video_page_391007677_human_check.html")
 
+    seen = {}
+
     async def _gated(fetch_url, **kwargs):
+        seen.update(kwargs)
         return challenge
 
     with mock.patch("app.platforms.vimeo.fetch_via_browser", _gated):
@@ -1205,3 +1208,5 @@ async def test_headless_render_of_a_human_check_page_says_so(caplog):
         "headless route: player page returned a challenge" in r.getMessage()
         for r in caplog.records
     )
+    # The Vimeo route asks the browser to hand a challenge page back at once.
+    assert seen["stop_if"](challenge) is True

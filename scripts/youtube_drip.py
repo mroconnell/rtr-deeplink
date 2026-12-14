@@ -246,6 +246,13 @@ STRIKE_DEFER_AFTER_ERRORS = 2
 STRIKE_DEFER_AFTER_BLOCKS = 3
 STRIKE_RETRY_BASE_SECONDS = 4 * 3600.0
 STRIKE_RETRY_MAX_SECONDS = 48 * 3600.0
+# WO-2000: when a host refuses one file "for now" ([RETRY-LATER]), the direct
+# lane skips every line on that host for this long, and goes on to other
+# hosts. Asking Drive for the next file each turn is the hammering that keeps
+# it refusing. A line refused this many times in a row is parked (kept in the
+# queue for a human, never dropped): 4+8+16+32+48 hours is about five days.
+DIRECT_HOST_BACKOFF_SECONDS = STRIKE_RETRY_BASE_SECONDS
+DIRECT_RETRY_LATER_PARK_AFTER = 6
 # WO-1188: one audio (Whisper) job may hold the tick this long, no longer.
 # A 3-hour meeting takes about 1-2 hours on this Mac, so 4 hours is slack.
 AUDIO_JOB_TIMEOUT_SECONDS = 4 * 3600.0
@@ -325,6 +332,19 @@ def next_block_sleep(level: int) -> int:
 # -- see boarddocs.py's/primegov.py's own docstrings) plus its
 # `tenant_overrides.csv` pin, not from a bare `youtube:<id>` pin (WO-367).
 YOUTUBE_DELEGATING_PLATFORMS = ("civicweb", "primegov", "boarddocs")
+
+
+def direct_host_key(url: str) -> str:
+    """WO-2000: the host the direct lane backs off from as one unit.
+    Every Google Drive link shape is one host ("google-drive"): a share
+    link on drive.google.com is fetched from drive.usercontent.google.com."""
+    from urllib.parse import urlparse
+
+    from app.platforms.direct_file import is_drive_file_url
+
+    if is_drive_file_url(url):
+        return "google-drive"
+    return (urlparse(url).hostname or "").lower()
 
 
 def _classify_queue_url(url: str) -> Tuple[bool, str]:
@@ -1490,6 +1510,8 @@ class Drip:
             url, src, gov_id = entry.url, entry.source_url, entry.gov_id
             if url in fed or url in parked or self.state.is_deferred(f"direct|{url}"):
                 continue
+            if self.state.is_deferred(f"direct-host|{direct_host_key(url)}"):
+                continue  # WO-2000: this host refused a file recently
             keep, _ = _classify_queue_url(url)
             if keep:
                 continue  # youtube/vimeo/delegating -- lane_feed's job, not this one
@@ -1532,11 +1554,36 @@ class Drip:
             # instead of a file it serves at other times). Not dead, so not
             # `fed` (advance would drop it) and not parked (never retried):
             # pushed back STRIKE_RETRY_BASE_SECONDS, doubling per repeat.
-            _n, retry_at = self.state.add_strike(f"direct|{url}", defer_after=1)
+            n, retry_at = self.state.add_strike(f"direct|{url}", defer_after=1)
+            # WO-2000: the whole host waits too, so the next turn goes to
+            # another host instead of the next file on this one.
+            host = direct_host_key(url)
+            host_until = time.time() + DIRECT_HOST_BACKOFF_SECONDS
+            self.state.data["deferred_until"][f"direct-host|{host}"] = host_until
+            # WO-2000: tick() clears the strikes of an item it counts as
+            # handled. Before this line it cleared the deferral just set, so
+            # the same Drive file was asked for again every turn (3 days,
+            # ~1,050 turns, 0 uploads) and the 170 lines on other hosts
+            # below it were never reached. _retry_later() does the same.
+            self.current_item = None
             self.state.bump("direct_retry_later")
+            if n >= DIRECT_RETRY_LATER_PARK_AFTER:
+                parked.append(url)
+                self.state.clear_strikes(f"direct|{url}")
+                self.state.bump("direct_parked")
+                logger.info(
+                    "direct   PARKED after %d refusals in a row   %s   %s",
+                    n,
+                    url,
+                    result[:180],
+                )
+                return True, None
             logger.info(
-                "direct   RETRY LATER (%s)   %s",
+                "direct   RETRY LATER (%s; host %s until %s)   %s   %s",
                 time.strftime("%Y-%m-%d %H:%M", time.localtime(retry_at or 0)),
+                host,
+                time.strftime("%Y-%m-%d %H:%M", time.localtime(host_until)),
+                url,
                 result[:180],
             )
             return True, None

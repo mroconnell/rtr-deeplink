@@ -281,6 +281,37 @@ def count_lines(text: str | None) -> int | None:
     return sum(1 for ln in text.splitlines() if ln.strip() and not ln.startswith("#"))
 
 
+def split_backlog(pages: list[dict]) -> dict[str, int]:
+    """WO-1998: sort the Archive's waiting pages by what is holding each one,
+    so a page is counted once on the dashboard.
+
+    A YouTube page already in the drip's audio queue is counted there (the
+    audio queue row), not here. The rest are either never tried by the
+    captions lane, or tried and skipped/failed with no queue taking them.
+    """
+    try:
+        st = json.loads((STATE_ROOT / "youtube_drip" / "state.json").read_text())
+    except Exception:
+        st = {}
+    in_audio = {a.get("slug") for a in st.get("audio_queue") or []}
+    tried = st.get("captions_done") or {}
+    out = Counter()
+    for p in pages:
+        slug = p.get("slug")
+        if (p.get("platform") or "") != "youtube":
+            out["other platform"] += 1
+        elif slug in in_audio:
+            out["in audio queue"] += 1
+        elif slug in tried:
+            out["stuck"] += 1
+        else:
+            out["never tried"] += 1
+    return {
+        k: out.get(k, 0)
+        for k in ("never tried", "in audio queue", "stuck", "other platform")
+    }
+
+
 def archive_get(path: str, timeout: int) -> dict | None:
     env_file = DRIP_WORKTREE / ".env"
     try:
@@ -356,6 +387,7 @@ def main() -> int:
     except Exception as e:
         problems.append(f"leads queue not read: {type(e).__name__}")
 
+    split = split_backlog(backlog) if backlog is not None else None
     queues_now: dict[str, int | None] = {
         "Tier-3 queue: YouTube": q_now.get("YouTube", 0),
         "Tier-3 queue: Vimeo": q_now.get("Vimeo", 0),
@@ -368,8 +400,16 @@ def main() -> int:
         ),
         "Vimeo robots.txt disallowed": robots_now,
         "YouTube channels not yet checked": leads_now,
-        "Archive pages waiting for a transcript (not in cooldown)": len(backlog)
-        if backlog is not None
+        # WO-1998: the Archive's waiting pages, split so each is counted once.
+        # Pages already in the audio queue are left out (that row has them).
+        "YouTube pages not yet tried for captions": split["never tried"]
+        if split
+        else None,
+        "YouTube pages stuck (captions skipped or failed, in no queue)": split["stuck"]
+        if split
+        else None,
+        "Other pages waiting for a transcript (not YouTube)": split["other platform"]
+        if split
         else None,
         "Archive pages with no transcript (all)": stats.get("backlog_no_transcript")
         if stats
@@ -410,9 +450,7 @@ def main() -> int:
     # ---- lanes ---------------------------------------------------------
     running = running_lanes()
     lane_waiting = {
-        "YouTube captions": queues_now[
-            "Archive pages waiting for a transcript (not in cooldown)"
-        ],
+        "YouTube captions": queues_now["YouTube pages not yet tried for captions"],
         "YouTube queue to pages": queues_now["Tier-3 queue: YouTube"],
         "Whisper (audio)": queues_now["Whisper audio queue (on this Mac)"],
         "YouTube channel leads": leads_now,

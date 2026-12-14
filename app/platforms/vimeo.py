@@ -989,7 +989,14 @@ class VimeoAssetFinder(AssetFinder):
         ISO 639-1 code) rather than a clean "en"."""
         try:
             html = await asyncio.wait_for(
-                fetch_via_browser(embed_url(video_id, privacy_hash)), timeout=30
+                # WO-1997: a page that IS the human check comes back at
+                # once (no settle wait) and is treated as gated below --
+                # never waited on, clicked or retried.
+                fetch_via_browser(
+                    embed_url(video_id, privacy_hash),
+                    stop_if=_looks_like_challenge_page,
+                ),
+                timeout=30,
             )
         except HeadlessBrowserUnavailable:
             _log_caption_fallback(video_id, "no headless browser available")
