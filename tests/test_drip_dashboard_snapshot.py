@@ -1,43 +1,285 @@
-"""WO-1998: the dashboard counts each waiting Archive page once.
+"""WO-1998 / WO-1999: the dashboard counts each waiting meeting once, in the
+lane that really takes it, and grades each lane against its bottleneck.
 
-Synthetic: hand-built pages and drip state, using the field names the real
-/internal/transcription-backlog answer and ~/.rtr/youtube_drip/state.json
-carry (slug, platform; audio_queue[].slug, captions_done{slug: status}).
+Synthetic throughout: hand-built pages, queue URLs and log lines, using the
+field names the real /internal/transcription-backlog answer and
+~/.rtr/youtube_drip/state.json carry (slug, platform, video_format,
+video_url, source_url_normalized; audio_queue[].slug, captions_done,
+vimeo_done) and the real drip.log line shapes seen on 2026-12-14. No real
+meeting is asserted to exist.
 """
 
-import json
+from datetime import datetime, timedelta
 
 from scripts import drip_dashboard_snapshot as snap
 
 
-def test_split_backlog_counts_each_page_once(tmp_path, monkeypatch):
-    (tmp_path / "youtube_drip").mkdir()
-    (tmp_path / "youtube_drip" / "state.json").write_text(
-        json.dumps(
-            {
-                "audio_queue": [{"slug": "in-audio"}],
-                "captions_done": {"in-audio": "skipped", "stuck": "failed"},
-            }
-        )
+def _classify(url):
+    # stands in for youtube_drip._classify_queue_url: (keep?, platform)
+    if "youtube" in url:
+        return True, "youtube"
+    if "vimeo" in url:
+        return True, "vimeo"
+    return False, "platform=granicus, not a YouTube or Vimeo delegator"
+
+
+# ---- sorting pages and lines into queues --------------------------------
+
+
+def test_backlog_page_sorted_by_video_format_not_platform():
+    kw = {"in_audio": {"in-audio"}, "captions_tried": {"stuck": "failed"}}
+    kw["vimeo_tried"] = {"vimeo-tried": "ingested"}
+    page = snap.classify_backlog_page
+    assert page({"slug": "in-audio", "video_format": "youtube"}, **kw) == snap.Q_AUDIO
+    assert page({"slug": "stuck", "video_format": "youtube"}, **kw) == snap.Q_YT_STUCK
+    # a CivicWeb page embedding YouTube is the YouTube lane's, not Render's
+    civicweb = {"slug": "cw", "platform": "civicweb", "video_format": "youtube"}
+    assert page(civicweb, **kw) == snap.Q_YT_NEW
+    assert page({"slug": "v", "video_format": "vimeo"}, **kw) == snap.Q_VIMEO_PAGES
+    assert page({"slug": "vimeo-tried", "video_format": "vimeo"}, **kw) == snap.Q_RENDER
+    assert page({"slug": "g", "video_format": "hls"}, **kw) == snap.Q_RENDER
+
+
+def test_queue_line_goes_to_the_lane_that_takes_it():
+    line = snap.classify_queue_line
+    kw = {"handed": {"https://city.granicus.com/handed"}, "parked": {"https://p.x/1"}}
+    assert line("https://www.youtube.com/watch?v=abcdefghijk", _classify, **kw) == (
+        snap.Q_T3_YT
     )
-    monkeypatch.setattr(snap, "STATE_ROOT", tmp_path)
-    pages = [
-        {"slug": "in-audio", "platform": "youtube"},
-        {"slug": "stuck", "platform": "youtube"},
-        {"slug": "new", "platform": "youtube"},
-        {"slug": "cc", "platform": "civicclerk"},
+    assert line("https://vimeo.com/123456789", _classify, **kw) == snap.Q_T3_VIMEO
+    assert line("https://drive.google.com/file/d/x", _classify, **kw) == (
+        snap.Q_T3_DRIVE
+    )
+    assert line("https://city.granicus.com/clip/1", _classify, **kw) == snap.Q_T3_OTHER
+    assert line("https://city.granicus.com/handed", _classify, **kw) == snap.Q_T3_YT
+    assert line("https://p.x/1", _classify, **kw) == snap.Q_T3_PARKED
+
+
+def test_url_identity_treats_two_shapes_of_one_video_as_one_meeting():
+    a = snap.url_identity("https://www.youtube.com/watch?v=abcdefghijk&si=zz")
+    b = snap.url_identity("https://youtu.be/abcdefghijk")
+    assert a == b == "youtube:abcdefghijk"
+    assert snap.url_identity("https://WWW.City.gov/meeting/1/") == snap.url_identity(
+        "https://city.gov/meeting/1?utm_source=x"
+    )
+
+
+# ---- dedupe and precedence ------------------------------------------------
+
+
+def test_assign_once_keeps_the_meeting_in_the_first_queue_by_precedence():
+    members = [
+        # listed in reverse precedence on purpose
+        (snap.Q_DEFERRED, "youtube:aaaaaaaaaaa", "long copy"),
+        (snap.Q_T3_YT, "youtube:aaaaaaaaaaa", "queue copy"),
+        (snap.Q_T3_YT, "page:already-a-page", "line for an existing page"),
+        (snap.Q_YT_NEW, "page:already-a-page", "page"),
+        (snap.Q_AUDIO, "page:audio", "audio"),
+        (snap.Q_T3_OTHER, None, "unreadable line"),
     ]
-    assert snap.split_backlog(pages) == {
-        "never tried": 1,
-        "in audio queue": 1,
-        "stuck": 1,
-        "other platform": 1,
+    out = snap.assign_once(members)
+    assert out["queues"][snap.Q_T3_YT] == 1  # youtube:aaa..., not the page
+    assert out["queues"][snap.Q_YT_NEW] == 1
+    assert out["queues"][snap.Q_DEFERRED] == 0
+    assert out["queues"][snap.Q_AUDIO] == 1
+    assert out["duplicates"] == 2
+    assert out["not_attributed"] == 1
+    assert len(out["distinct"]) == 3
+    assert "kept in 'Tier-3 queue: YouTube'" in " ".join(out["examples"])
+
+
+def test_residual_unlisted_subtracts_every_named_page():
+    assert snap.residual_unlisted(10, {"a", "b", "c"}) == 7
+    assert snap.residual_unlisted(2, {"a", "b", "c"}) == 0
+    assert snap.residual_unlisted(None, {"a"}) is None
+
+
+# ---- reconciliation ---------------------------------------------------------
+
+
+def _rows(counts):
+    return [
+        {"queue": q, "unit": snap.QUEUE_UNIT[q], "waiting_now": n}
+        for q, n in counts.items()
+    ]
+
+
+def test_reconcile_equal_when_rows_match_distinct_meetings():
+    assigned = snap.assign_once(
+        [(snap.Q_T3_YT, "youtube:aaaaaaaaaaa", ""), (snap.Q_RENDER, "page:p", "")]
+    )
+    rows = _rows(
+        {snap.Q_T3_YT: 1, snap.Q_RENDER: 1, snap.Q_UNLISTED: 5, snap.Q_CHANNELS: 900}
+    )
+    out = snap.reconcile(rows, assigned, {snap.Q_UNLISTED: 5})
+    # channels are not meetings and stay out of both sides
+    assert out["meetings_in_queue_rows"] == out["distinct_meetings"] == 7
+    assert out["equal"] is True
+
+
+def test_reconcile_unequal_when_a_row_double_counts():
+    assigned = snap.assign_once([(snap.Q_RENDER, "page:p", "")])
+    rows = _rows({snap.Q_RENDER: 1, snap.Q_YT_NEW: 1})  # same page counted twice
+    out = snap.reconcile(rows, assigned, {})
+    assert out["meetings_in_queue_rows"] == 2 and out["distinct_meetings"] == 1
+    assert out["equal"] is False
+
+
+# ---- lights and efficiency --------------------------------------------------
+
+
+def test_light_thresholds():
+    base = {"capacity_per_day": 400.0, "waiting": 5, "running": True}
+    assert snap.light(**base, blocked_hours=0, eff=0.8)[0] == "green"
+    assert snap.light(**base, blocked_hours=0, eff=0.79)[0] == "yellow"
+    assert snap.light(**base, blocked_hours=0, eff=0.5)[0] == "yellow"
+    assert snap.light(**base, blocked_hours=0, eff=0.49)[0] == "red"
+    assert snap.light(**base, blocked_hours=13, eff=0.9)[0] == "red"
+    assert snap.light(**{**base, "running": False}, blocked_hours=0, eff=1)[0] == "red"
+    assert snap.light(**{**base, "waiting": 0}, blocked_hours=0, eff=0.1)[0] == "gray"
+    unknown = {**base, "capacity_per_day": None}
+    assert snap.light(**unknown, blocked_hours=0, eff=None)[0] == "gray"
+
+
+def test_efficiency_with_partial_hours():
+    now = datetime(2026, 12, 14, 9, 0)
+    since = now - timedelta(hours=24)
+    # blocked 6 hours, up the whole day, work waiting all day: 18 free hours
+    hours, blocked = snap.hours_with_work(
+        start=since,
+        end=now,
+        up_from=since,
+        up_to=now,
+        blocked=[(since + timedelta(hours=2), since + timedelta(hours=8))],
+        work_waiting=True,
+    )
+    assert (hours, blocked) == (18.0, 6.0)
+    expected, eff = snap.efficiency(400.0, 240, hours)
+    assert expected == 300.0 and eff == 0.8
+    # under one free hour: too little to grade
+    assert snap.efficiency(400.0, 10, 0.5)[1] is None
+    # unknown capacity: nothing expected, nothing graded
+    assert snap.efficiency(None, 10, 24) == (None, None)
+
+
+def test_direct_hours_held_back_by_the_render_gate_are_not_counted():
+    now = datetime(2026, 12, 14, 9, 0)
+    since = now - timedelta(hours=24)
+    hours, _ = snap.hours_with_work(
+        start=since,
+        end=now,
+        up_from=since,
+        up_to=now,
+        blocked=[],
+        work_waiting=True,
+        idle_hours=4,
+    )
+    assert hours == 20.0
+
+
+# ---- log parsing --------------------------------------------------------------
+
+
+def test_parse_log_lines_counts_turns_and_blocks():
+    since = datetime(2026, 12, 13, 9, 0)
+    lines = [
+        "[2026-12-14 08:07:01] leads    off-mission        Some District -- x",
+        "[2026-12-14 08:14:03] leads    add [SKIP] resolve raised: x",
+        "[2026-12-14 08:20:00] feed     [OK] https://www.youtube.com/watch?v=x -> /m/y",
+        "[2026-12-14 08:30:00] gate     waiting 191s before adding this lead",
+        "[2026-12-14 08:40:00] BLOCK (blocked_until): sleeping 15 min -- 429",
+        "[2026-12-14 08:50:00] audio    INGESTED some-slug -- 50 segments",
+        "[2026-12-12 08:50:00] captions INGESTED too-old -- 1 segment",
+    ]
+    turns, blocks = snap.parse_log_lines(lines, "youtube_drip", since)
+    lanes = [t[1] for t in turns]
+    assert lanes.count(snap.LANE_YT) == 4  # off-mission, add, feed, block
+    assert lanes.count(snap.LANE_AUDIO) == 1
+    assert blocks == [
+        (
+            datetime(2026, 12, 14, 8, 40),
+            datetime(2026, 12, 14, 8, 55),
+            snap.LANE_YT,
+        )
+    ]
+
+
+def test_direct_lane_repeating_few_files_all_day_is_red():
+    # The WO-2000 case: the direct drip re-asked Google Drive for the same
+    # three files all day (RETRY LATER lines in the post-WO-2000 shape) and
+    # finished one other file. Raw turns would grade it green; useful work
+    # counts each file once and grades it red.
+    since = datetime(2026, 12, 13, 10, 0)
+    drive = [f"https://drive.google.com/file/d/{c * 33}/view" for c in "abc"]
+    lines = []
+    t = since + timedelta(minutes=1)
+    for i in range(380):
+        url = drive[i % 3]
+        lines.append(
+            f"[{t:%Y-%m-%d %H:%M:%S}] direct   RETRY LATER (x; host google-drive"
+            f" until y)   {url}   [RETRY-LATER] drive-not-served: z"
+        )
+        t += timedelta(minutes=3, seconds=45)
+    lines.append(
+        f"[{t:%Y-%m-%d %H:%M:%S}] direct   [OK] https://files.example.org/a.mp4 -> /m/x"
+    )
+    turns, _ = snap.parse_log_lines(lines, "direct_drip", since)
+    assert sum(1 for x in turns if x[1] == snap.LANE_DIRECT) == 381
+    useful = snap.useful_work(turns, since)[snap.LANE_DIRECT]
+    assert useful == 4  # three Drive files once each, plus the finished one
+    expected, eff = snap.efficiency(411.4, useful, 24.0)
+    colour, _ = snap.light(
+        capacity_per_day=411.4, waiting=220, running=True, blocked_hours=0, eff=eff
+    )
+    assert colour == "red"
+
+
+def test_useful_work_skips_an_item_tried_the_day_before_unless_it_finished():
+    since = datetime(2026, 12, 13, 10, 0)
+    before = since - timedelta(hours=2)
+    turns = [
+        (before, snap.LANE_YT, "channel leads", "", "lead:Town A"),
+        (before, snap.LANE_YT, "captions", "", "page:b"),
+        (since + timedelta(hours=1), snap.LANE_YT, "channel leads", "", "lead:Town A"),
+        (since + timedelta(hours=1), snap.LANE_YT, "captions", "done", "page:b"),
+        (since + timedelta(hours=2), snap.LANE_YT, "captions", "done", "page:c"),
+        (since + timedelta(hours=3), snap.LANE_YT, "captions", "done", "page:c"),
+    ]
+    # Town A: repeat, no final outcome -> 0; b: repeat but finished -> 1;
+    # c: new, tried twice -> 1
+    assert snap.useful_work(turns, since)[snap.LANE_YT] == 2
+
+
+def test_turn_item_reads_the_item_from_real_line_shapes():
+    item = snap.turn_item
+    assert item("captions", " some-slug -- 12 segments") == "page:some-slug"
+    assert item("channel leads", " Lee County School District -- no match") == (
+        "lead:Lee County School District"
+    )
+    assert item("channel leads", " [OK] https://youtu.be/abcdefghijk -> /m/x") == (
+        "youtube:abcdefghijk"
+    )
+    assert item("blocked", "sleeping 15 min -- town-a: vimeo captions") == (
+        "page:town-a"
+    )
+
+
+def test_direct_line_deferred_by_line_or_by_host():
+    # WO-2000's state.json keys: direct|<url> and direct-host|<host>
+    now = 1_000_000.0
+    state = {
+        "deferred_until": {
+            "direct-host|google-drive": now + 3600,
+            "direct|https://city.granicus.com/clip/1": now + 60,
+            "direct|https://city.granicus.com/clip/2": now - 60,  # expired
+        }
     }
 
+    def host(url):
+        return "google-drive" if "drive.google" in url else "city.granicus.com"
 
-def test_split_backlog_without_drip_state_counts_youtube_as_never_tried(
-    tmp_path, monkeypatch
-):
-    monkeypatch.setattr(snap, "STATE_ROOT", tmp_path)
-    out = snap.split_backlog([{"slug": "a", "platform": "youtube"}])
-    assert out["never tried"] == 1 and out["in audio queue"] == 0
+    deferred = snap.direct_line_deferred
+    assert deferred("https://drive.google.com/file/d/x", state, host, now)
+    assert deferred("https://city.granicus.com/clip/1", state, host, now)
+    assert not deferred("https://city.granicus.com/clip/2", state, host, now)
+    assert not deferred("https://drive.google.com/file/d/x", state, None, now)

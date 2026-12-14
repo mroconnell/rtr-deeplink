@@ -1,27 +1,47 @@
 #!/usr/bin/env python3
-"""WO-1994: read-only snapshot of the drip lanes and their queues, for the
-"Drip lanes and queues" dashboard (a claude.ai Data artifact).
+"""WO-1994 / WO-1999: read-only snapshot of the transcription lanes and their
+queues, for the "Drip lanes and queues" dashboard (a claude.ai Data artifact).
+
+WO-1999 words (Ryan's):
+  - A LANE is a group of queues that share one bottleneck.
+  - A meeting appears in exactly one queue, so in exactly one lane.
+  - The dashboard's total of queued meetings equals the real number of
+    distinct meetings in our queues (meta.json's "reconcile" proves it).
 
 What it reads (never writes to any of these):
   - ~/.rtr/{youtube,vimeo,direct}_drip/drip.log and state.json
     (the three drip processes started from scripts/youtube_drip.py)
-  - the live tier-3 queue in the drip's own worktree
-    (RTR_DRIP_WORKTREE, default ~/rtr-deeplink-drip-worktree)
+  - the tier-3 queue and the long-meetings file as they are on origin/main
   - ~/.rtr/youtube_drip/leads_queue.csv and leads_progress.json
   - the Archive's read-only GET /internal/transcription-queue-stats and
     GET /internal/transcription-backlog (token from the drip worktree's
     .env; the token is never printed)
+  - `ps`, for which drips run and with what --spacing-seconds
 
 What it writes: four JSON files under --out (default ~/.rtr/dashboard/):
-  lanes.json   one row per lane: waiting now, done/failed/skipped in 24h
-  hourly.json  one row per (hour, lane, outcome) for the last 24 hours
-  queues.json  one row per queue: waiting now and 24 hours ago
-  meta.json    when it ran and what it could not read
-and appends one line per run to history.jsonl (queue sizes), which is
-where "24 hours ago" comes from once a day of history exists.
+  lanes.json   one row per lane: bottleneck, capacity, work done, light
+  hourly.json  one row per (hour, lane, step, outcome) for the last 24 hours
+  queues.json  one row per queue: lane, unit, waiting now and 24 hours ago
+  meta.json    when it ran, what it could not read, and the reconciliation
+and appends one line per run to history.jsonl, which is where "24 hours
+ago" comes from. When testing, always pass --out to a scratch folder.
 
-It makes no request to YouTube or Vimeo. Run it from any checkout:
-  python3 scripts/drip_dashboard_snapshot.py
+It makes no request to YouTube or Vimeo: it installs
+scripts/youtube_fetch_guard before importing the drip's own line classifier.
+
+Which queue a meeting is counted in (PRECEDENCE, first match wins). This is
+the order a meeting really flows, read backwards: a meeting is counted at
+the furthest step it has reached.
+  1. YouTube audio queue (on this Mac): the drip will download its audio.
+  2. An Archive page waiting for a transcript, by what can take it
+     (video_format, the same field the lanes and the Render worker read):
+     YouTube pages (never tried / stuck), Vimeo pages, then pages the
+     Render workers can take.
+  3. A tier-3 queue line (not yet a page), sorted by the lane that takes
+     it, using youtube_drip's own _classify_queue_url().
+  4. Long meetings set aside (no lane reads that file).
+A tier-3 line whose video is already an Archive page in step 2 is that
+page, not a second meeting; it is counted as a duplicate.
 """
 
 from __future__ import annotations
@@ -37,6 +57,7 @@ import urllib.request
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlparse
 
 HOME = Path.home()
 STATE_ROOT = HOME / ".rtr"
@@ -47,112 +68,296 @@ DRIP_WORKTREE = Path(
 MAIN_REPO = Path(
     os.environ.get("RTR_DEEPLINK_REPO", Path(__file__).resolve().parents[1])
 )
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 QUEUE_REL = "scripts/tier3_auto_transcription_queue.txt"
 DEFERRED_REL = "scripts/tier3_long_meetings_deferred.txt"
+# WO-1997 (PR #2256) adds this file of Vimeo videos robots.txt disallows.
+ROBOTS_REL = "scripts/vimeo_robots_disallowed_queue.txt"
+
+# scripts/youtube_drip.py: SPACING_SECONDS = 180, SPACING_JITTER_SECONDS = 60
+# (gap = spacing + uniform(0, jitter), so 30 s on average), one fetch per
+# turn; AUDIO_DOWNLOADS_PER_DAY = 3. Read from there when importable.
+DEFAULT_SPACING = 180.0
+DEFAULT_JITTER = 60.0
+DEFAULT_AUDIO_PER_DAY = 3
 
 LINE_RE = re.compile(r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] +(\S+) +(\S+)")
+BLOCK_RE = re.compile(r"BLOCK \((\w+)\): sleeping (\d+) min")
+TS_FMT = "%Y-%m-%d %H:%M:%S"
 
-# lane -> (log folder, {log word: outcome})
-# outcome is one of: done, failed, skipped, needs_person
-LANE_RULES: dict[str, tuple[str, dict[str, str]]] = {
-    "YouTube captions": (
-        "youtube_drip",
-        {
-            "captions INGESTED": "done",
-            "captions FAILED": "failed",
-            "captions SKIPPED": "skipped",
-        },
-    ),
-    "YouTube queue to pages": (
-        "youtube_drip",
-        {
-            "feed [OK]": "done",
-            "feed [FAIL]": "failed",
-            "feed [SKIP]": "skipped",
-            "feed [NO-OWNER]": "skipped",
-        },
-    ),
-    "Whisper (audio)": (
-        "youtube_drip",
-        {
-            "audio INGESTED": "done",
-            "audio-req INGESTED": "done",
-            "audio FAILED": "failed",
-            "audio-req FAILED": "failed",
-            "audio SKIPPED": "skipped",
-            "audio-req SKIPPED": "skipped",
-        },
-    ),
-    "YouTube channel leads": (
-        "youtube_drip",
-        {
-            "leads pass": "done",
-            "leads needs-human": "needs_person",
-            "leads off-mission": "skipped",
-            "leads wrong-government": "skipped",
-            "leads no-meetings-on-channel": "skipped",
-        },
-    ),
-    "Vimeo captions": (
-        "vimeo_drip",
-        {"vimeo INGESTED": "done", "vimeo FAILED": "failed", "vimeo MARKED": "skipped"},
-    ),
-    "Direct files": (
-        "direct_drip",
-        {
-            "direct [OK]": "done",
-            "direct [FAIL]": "failed",
-            "direct [SKIP]": "skipped",
-            "direct PARKED": "skipped",
-        },
-    ),
+# ---- lanes ----------------------------------------------------------------
+
+LANE_YT = "YouTube"
+LANE_AUDIO = "YouTube audio downloads"
+LANE_VIMEO = "Vimeo"
+LANE_DIRECT = "Direct files"
+LANE_RENDER = "Render workers"
+LANE_NONE = "No lane yet"
+LANES = (LANE_YT, LANE_AUDIO, LANE_VIMEO, LANE_DIRECT, LANE_RENDER, LANE_NONE)
+
+# ---- queues: (name, lane, unit), in PRECEDENCE order ----------------------
+
+Q_AUDIO = "YouTube audio queue (on this Mac)"
+Q_YT_STUCK = "YouTube pages stuck (captions skipped or failed, in no queue)"
+Q_YT_NEW = "YouTube pages not yet tried for captions"
+Q_VIMEO_PAGES = "Vimeo pages waiting for captions"
+Q_RENDER = "Archive pages the Render workers can take"
+Q_T3_YT = "Tier-3 queue: YouTube"
+Q_T3_VIMEO = "Tier-3 queue: Vimeo"
+Q_T3_DRIVE = "Tier-3 queue: Google Drive"
+Q_T3_OTHER = "Tier-3 queue: other direct files"
+Q_T3_PARKED = "Tier-3 lines parked by the direct drip"
+Q_DEFERRED = "Long meetings set aside"
+Q_ROBOTS = "Vimeo videos robots.txt disallows"
+Q_UNLISTED = "Archive pages without a transcript that no list offers"
+Q_CHANNELS = "YouTube channels not yet checked"
+
+QUEUES: tuple[tuple[str, str, str], ...] = (
+    (Q_AUDIO, LANE_AUDIO, "meetings"),
+    (Q_YT_STUCK, LANE_NONE, "meetings"),
+    (Q_YT_NEW, LANE_YT, "meetings"),
+    (Q_VIMEO_PAGES, LANE_VIMEO, "meetings"),
+    (Q_RENDER, LANE_RENDER, "meetings"),
+    (Q_T3_YT, LANE_YT, "meetings"),
+    (Q_T3_VIMEO, LANE_VIMEO, "meetings"),
+    (Q_T3_DRIVE, LANE_DIRECT, "meetings"),
+    (Q_T3_OTHER, LANE_DIRECT, "meetings"),
+    (Q_T3_PARKED, LANE_NONE, "meetings"),
+    (Q_DEFERRED, LANE_NONE, "meetings"),
+    (Q_ROBOTS, LANE_VIMEO, "meetings"),
+    # a count with no identities: the Archive's total minus every page we
+    # can name (see residual_unlisted())
+    (Q_UNLISTED, LANE_NONE, "meetings"),
+    # channels are not meetings: kept in the lane, left out of the total
+    (Q_CHANNELS, LANE_YT, "channels"),
+)
+PRECEDENCE = [q for q, _, unit in QUEUES if unit == "meetings" and q != Q_UNLISTED]
+QUEUE_LANE = {q: lane for q, lane, _ in QUEUES}
+QUEUE_UNIT = {q: unit for q, _, unit in QUEUES}
+
+# ---- log parsing ------------------------------------------------------------
+
+# (log folder, log key) -> (lane, step, outcome). Outcome is one of done,
+# failed, skipped, needs_person, or "" (a turn that is no outcome, such as a
+# retry-later). The key is the line's first two words after the time; for
+# [OK]/[FAIL]/[SKIP]/[NO-OWNER] the bracket word is kept and the rest dropped.
+OUTCOME_RULES: dict[tuple[str, str], tuple[str, str, str]] = {}
+
+
+def _rules(folder: str, lane: str, step: str, words: dict[str, str]) -> None:
+    for key, outcome in words.items():
+        OUTCOME_RULES[(folder, key)] = (lane, step, outcome)
+
+
+_rules(
+    "youtube_drip",
+    LANE_YT,
+    "captions",
+    {
+        "captions INGESTED": "done",
+        "captions MARKED": "done",
+        "captions FAILED": "failed",
+        "captions SKIPPED": "skipped",
+    },
+)
+_rules(
+    "youtube_drip",
+    LANE_YT,
+    "queue to pages",
+    {
+        "feed [OK]": "done",
+        "feed [FAIL]": "failed",
+        "feed [SKIP]": "skipped",
+        "feed [NO-OWNER]": "skipped",
+    },
+)
+_rules(
+    "youtube_drip",
+    LANE_YT,
+    "channel leads",
+    {
+        "leads pass": "done",
+        "leads needs-human": "needs_person",
+        "leads off-mission": "skipped",
+        "leads wrong-government": "skipped",
+        "leads no-meetings-on-channel": "skipped",
+        "leads add": "",
+    },
+)
+_rules(
+    "youtube_drip",
+    LANE_AUDIO,
+    "audio",
+    {
+        "audio INGESTED": "done",
+        "audio-req INGESTED": "done",
+        "audio FAILED": "failed",
+        "audio-req FAILED": "failed",
+        "audio SKIPPED": "skipped",
+        "audio-req SKIPPED": "skipped",
+    },
+)
+_rules(
+    "vimeo_drip",
+    LANE_VIMEO,
+    "vimeo captions",
+    {
+        "vimeo INGESTED": "done",
+        "vimeo MARKED": "skipped",
+        "vimeo FAILED": "failed",
+        "vimeo SKIPPED": "skipped",
+    },
+)
+_rules(
+    "vimeo_drip",
+    LANE_VIMEO,
+    "queue to pages",
+    {
+        "feed [OK]": "done",
+        "feed [FAIL]": "failed",
+        "feed [SKIP]": "skipped",
+        "feed [NO-OWNER]": "skipped",
+    },
+)
+_rules(
+    "direct_drip",
+    LANE_DIRECT,
+    "direct files",
+    {
+        "direct [OK]": "done",
+        "direct [FAIL]": "failed",
+        "direct [SKIP]": "skipped",
+        "direct PARKED": "skipped",
+        "direct RETRY": "",
+        "direct HANDED": "",
+    },
+)
+
+# a block line is the turn that hit the block: folder -> {state key: lane}
+BLOCK_LANE = {
+    "youtube_drip": {"blocked_until": LANE_YT, "audio_blocked_until": LANE_AUDIO},
+    "vimeo_drip": {"vimeo_blocked_until": LANE_VIMEO, "blocked_until": LANE_VIMEO},
+    "direct_drip": {"blocked_until": LANE_DIRECT},
 }
 
-# which process (by its --lanes argument) and which state key carry a lane
-LANE_PROCESS = {
-    "YouTube captions": ("captions", "youtube_drip", "blocked_until"),
-    "YouTube queue to pages": ("captions", "youtube_drip", "blocked_until"),
-    "Whisper (audio)": ("audio", "youtube_drip", "audio_blocked_until"),
-    "YouTube channel leads": ("leads", "youtube_drip", "blocked_until"),
-    "Vimeo captions": ("vimeo", "vimeo_drip", "vimeo_blocked_until"),
-    "Direct files": ("direct", "direct_drip", "blocked_until"),
-}
+
+_URL_RE = re.compile(r"https?://[^\s)'\"]+")
 
 
-def parse_log(folder: str, since: datetime) -> list[tuple[datetime, str, str]]:
-    """(time, lane, outcome) for every outcome line since `since`."""
+def turn_item(step: str, rest: str) -> str:
+    """Which item a turn was spent on, from the log line after its first
+    two words, so repeat tries on one item can be counted once.
+
+    captions/audio/vimeo lines name the page slug first; leads verdict lines
+    name the government before " -- "; feed/direct/add lines carry the URL;
+    a block line names the slug before ":" (Vimeo) or nothing (YouTube
+    leads). A line with no item is keyed by its own text, so the same
+    message repeated counts once (the direct drip's pre-WO-2000 RETRY lines
+    were cut off before the URL)."""
+    rest = rest.strip()
+    m = _URL_RE.search(rest)
+    if step in ("queue to pages", "direct files") or rest.startswith("["):
+        if m:
+            return url_identity(m.group(0)) or m.group(0)
+    if step == "channel leads":
+        if m and rest.startswith("["):
+            return url_identity(m.group(0)) or m.group(0)
+        return "lead:" + rest.split(" -- ", 1)[0].strip()
+    if step == "blocked":
+        head = rest.split(" -- ", 1)[-1].split(":", 1)[0].strip()
+        return ("page:" + head) if head and " " not in head else "text:" + rest[:120]
+    if step == "retry":
+        return rest.split(" -- ", 1)[0].strip()
+    first = rest.split(" ", 1)[0] if rest else ""
+    if first and "/" not in first:
+        return "page:" + first
+    return "text:" + rest[:120]
+
+
+def parse_log_lines(
+    lines, folder: str, since: datetime
+) -> tuple[
+    list[tuple[datetime, str, str, str, str]], list[tuple[datetime, datetime, str]]
+]:
+    """From one drip.log: (time, lane, step, outcome, item) for every turn
+    since `since` minus 24 hours (the earlier day is what "already tried"
+    is judged against), and (start, end, lane) for every block that
+    overlaps the window.
+
+    A turn is one paced request to the bottleneck host: an outcome line, a
+    retry-later line, or a BLOCK line (the request that was refused)."""
+    turns: list[tuple[datetime, str, str, str, str]] = []
+    blocks: list[tuple[datetime, datetime, str]] = []
+    prior_s = (since - timedelta(hours=24)).strftime(TS_FMT)
+    earliest_block_s = (since - timedelta(hours=5)).strftime(TS_FMT)
+    for line in lines:
+        m = LINE_RE.match(line)
+        if not m or m.group(1) < min(prior_s, earliest_block_s):
+            continue
+        ts = datetime.strptime(m.group(1), TS_FMT)
+        rest = line[m.end() :]
+        b = BLOCK_RE.search(line[:80])
+        if b and b.group(1) in BLOCK_LANE.get(folder, {}):
+            lane = BLOCK_LANE[folder][b.group(1)]
+            if m.group(1) >= earliest_block_s:
+                blocks.append((ts, ts + timedelta(minutes=int(b.group(2))), lane))
+            if m.group(1) >= prior_s:
+                after = line[line.find(") ", 0, 80) + 2 :]
+                turns.append((ts, lane, "blocked", "", turn_item("blocked", after)))
+            continue
+        if m.group(1) < prior_s:
+            continue
+        if m.group(2) == "retry" and m.group(3) == "later":
+            item = rest.strip().split("|", 1)[0]
+            lane = {"audio": LANE_AUDIO, "vimeo": LANE_VIMEO, "direct": LANE_DIRECT}
+            turns.append(
+                (
+                    ts,
+                    lane.get(item, BLOCK_LANE[folder]["blocked_until"]),
+                    "retry",
+                    "",
+                    turn_item("retry", rest),
+                )
+            )
+            continue
+        key = f"{m.group(2)} {m.group(3)}"
+        key = re.sub(r"\[(OK|FAIL|SKIP|NO-OWNER)\].*", r"[\1]", key)
+        rule = OUTCOME_RULES.get((folder, key))
+        if rule:
+            lane, step, outcome = rule
+            # `rest` is what follows the status word: the slug, the
+            # government, or a line carrying the item's URL
+            turns.append((ts, lane, step, outcome, turn_item(step, rest)))
+    return turns, blocks
+
+
+FINAL_OUTCOMES = ("done", "failed", "skipped", "needs_person")
+
+
+def useful_work(
+    turns: list[tuple[datetime, str, str, str, str]], since: datetime
+) -> Counter:
+    """Per lane, the turns that were a useful use of its bottleneck in the
+    window: each distinct item counts once, and only if it was not already
+    tried in the 24 hours before the window -- unless it reached a final
+    outcome in the window (then it counts once anyway). Re-asking a host
+    for the same file all day is one unit of work, not hundreds."""
+    prior = {(t[1], t[4]) for t in turns if t[0] < since}
+    useful: dict[str, set] = {}
+    for ts, lane, _step, outcome, item in turns:
+        if ts < since:
+            continue
+        if (lane, item) not in prior or outcome in FINAL_OUTCOMES:
+            useful.setdefault(lane, set()).add(item)
+    return Counter({lane: len(items) for lane, items in useful.items()})
+
+
+def read_log(folder: str, since: datetime):
     path = STATE_ROOT / folder / "drip.log"
-    out: list[tuple[datetime, str, str]] = []
     if not path.exists():
-        return out
-    since_s = since.strftime("%Y-%m-%d %H:%M:%S")
+        return [], []
     with path.open(errors="replace") as fh:
-        for line in fh:
-            m = LINE_RE.match(line)
-            if not m or m.group(1) < since_s:
-                continue
-            key = f"{m.group(2)} {m.group(3)}"
-            key = re.sub(r"\[(OK|FAIL|SKIP|NO-OWNER)\].*", r"[\1]", key)
-            for lane, (lane_folder, rules) in LANE_RULES.items():
-                if lane_folder == folder and key in rules:
-                    ts = datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S")
-                    out.append((ts, lane, rules[key]))
-                    break
-    return out
-
-
-def count_blocks(folder: str, since: datetime) -> int:
-    path = STATE_ROOT / folder / "drip.log"
-    if not path.exists():
-        return 0
-    since_s = since.strftime("%Y-%m-%d %H:%M:%S")
-    n = 0
-    with path.open(errors="replace") as fh:
-        for line in fh:
-            m = LINE_RE.match(line)
-            if m and m.group(1) >= since_s and "] BLOCK" in line[:40]:
-                n += 1
-    return n
+        return parse_log_lines(fh, folder, since)
 
 
 def last_line_time(folder: str) -> str | None:
@@ -170,17 +375,32 @@ def last_line_time(folder: str) -> str | None:
     return None
 
 
-def running_lanes() -> dict[str, str]:
-    """lane word -> start time of the process carrying it."""
+def first_line_time_since(folder: str, since: datetime) -> datetime | None:
+    path = STATE_ROOT / folder / "drip.log"
+    if not path.exists():
+        return None
+    since_s = since.strftime(TS_FMT)
+    with path.open(errors="replace") as fh:
+        for line in fh:
+            m = LINE_RE.match(line)
+            if m and m.group(1) >= since_s:
+                return datetime.strptime(m.group(1), TS_FMT)
+    return None
+
+
+def running_processes() -> dict[str, dict]:
+    """lane word -> {"started": "YYYY-MM-DD HH:MM", "spacing": seconds} for
+    each running youtube_drip.py (its --lanes and --spacing-seconds)."""
     out = subprocess.run(
         ["ps", "-axo", "lstart=,command="], capture_output=True, text=True
     ).stdout
-    found: dict[str, str] = {}
+    found: dict[str, dict] = {}
     for line in out.splitlines():
         if "youtube_drip.py" not in line or "caffeinate" in line:
             continue
         m = re.search(r"--lanes\s+(\S+)", line)
         lanes = m.group(1).split(",") if m else ["captions", "feed", "audio"]
+        s = re.search(r"--spacing-seconds\s+(\S+)", line)
         started = " ".join(line.split()[:5])
         try:
             started = datetime.strptime(started, "%a %b %d %H:%M:%S %Y").strftime(
@@ -189,48 +409,24 @@ def running_lanes() -> dict[str, str]:
         except ValueError:
             pass
         for lane in lanes:
-            found[lane] = started
+            found[lane] = {
+                "started": started,
+                "spacing": float(s.group(1)) if s else None,
+            }
     return found
 
 
-def state_value(folder: str, key: str) -> float:
+def read_state(folder: str) -> dict:
     try:
-        return float(json.loads((STATE_ROOT / folder / "state.json").read_text())[key])
+        return json.loads((STATE_ROOT / folder / "state.json").read_text())
     except Exception:
-        return 0.0
-
-
-def queue_by_host(text: str, skip: set[str] = frozenset()) -> Counter:
-    """Queue lines by video host, leaving out links the drips already
-    processed (`fed`) or parked -- the queue file itself only shrinks when
-    the daily `youtube_drip.py advance` step lands on main."""
-    c: Counter = Counter()
-    for line in text.splitlines():
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        raw = line.split("\t", 1)[0].strip()
-        if raw in skip:
-            continue
-        url = raw.lower()
-        if "youtu" in url:
-            c["YouTube"] += 1
-        elif "vimeo" in url:
-            c["Vimeo"] += 1
-        elif "drive.google.com" in url:
-            c["Google Drive"] += 1
-        else:
-            c["Other direct files"] += 1
-    return c
+        return {}
 
 
 def git_show_main(rel: str) -> str | None:
     """The file as it is on origin/main (after a fetch, which changes no
     working tree). The drip worktree's own copy is not updated while the
     drips run, so it is not the current queue."""
-    subprocess.run(
-        ["git", "-C", str(MAIN_REPO), "fetch", "-q", "origin", "main"],
-        capture_output=True,
-    )
     r = subprocess.run(
         ["git", "-C", str(MAIN_REPO), "cat-file", "-p", f"origin/main:{rel}"],
         capture_output=True,
@@ -239,55 +435,11 @@ def git_show_main(rel: str) -> str | None:
     return r.stdout if r.returncode == 0 else None
 
 
-def processed_links() -> set[str]:
-    out: set[str] = set()
-    for folder in ("youtube_drip", "vimeo_drip", "direct_drip"):
-        try:
-            st = json.loads((STATE_ROOT / folder / "state.json").read_text())
-        except Exception:
-            continue
-        for key in ("fed", "direct_parked"):
-            out.update(st.get(key) or [])
-    return out
-
-
-def audio_waiting() -> int | None:
-    try:
-        st = json.loads((STATE_ROOT / "youtube_drip" / "state.json").read_text())
-        return len(st.get("audio_queue") or [])
-    except Exception:
-        return None
-
-
-def split_backlog(pages: list[dict]) -> dict[str, int]:
-    """WO-1998: sort the Archive's waiting pages by what is holding each one,
-    so a page is counted once on the dashboard.
-
-    A YouTube page already in the drip's audio queue is counted there (the
-    audio queue row), not here. The rest are either never tried by the
-    captions lane, or tried and skipped/failed with no queue taking them.
-    """
-    try:
-        st = json.loads((STATE_ROOT / "youtube_drip" / "state.json").read_text())
-    except Exception:
-        st = {}
-    in_audio = {a.get("slug") for a in st.get("audio_queue") or []}
-    tried = st.get("captions_done") or {}
-    out = Counter()
-    for p in pages:
-        slug = p.get("slug")
-        if (p.get("platform") or "") != "youtube":
-            out["other platform"] += 1
-        elif slug in in_audio:
-            out["in audio queue"] += 1
-        elif slug in tried:
-            out["stuck"] += 1
-        else:
-            out["never tried"] += 1
-    return {
-        k: out.get(k, 0)
-        for k in ("never tried", "in audio queue", "stuck", "other platform")
-    }
+def git_fetch_main() -> None:
+    subprocess.run(
+        ["git", "-C", str(MAIN_REPO), "fetch", "-q", "origin", "main"],
+        capture_output=True,
+    )
 
 
 def archive_get(path: str, timeout: int) -> dict | None:
@@ -307,6 +459,299 @@ def archive_get(path: str, timeout: int) -> dict | None:
         return json.load(r)
 
 
+# ---- meeting identity --------------------------------------------------------
+
+_YT_ID_RE = re.compile(
+    r"(?:v=|/embed/|/live/|youtu\.be/|/shorts/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])"
+)
+_VIMEO_ID_RE = re.compile(r"vimeo\.com/(?:video/|.*?/)?(\d{6,})")
+_DRIVE_ID_RE = re.compile(r"(?:/file/d/|[?&]id=)([A-Za-z0-9_-]{20,})")
+_DROP_PARAMS = {"si", "autoplay", "start", "rel", "t", "feature", "fbclid"}
+
+
+def url_identity(url: str | None) -> str | None:
+    """One key per meeting for a video or page URL. A YouTube, Vimeo or
+    Google Drive link is keyed by its video/file id (so two URL shapes of the
+    same video are one meeting); anything else by a normalized URL."""
+    if not url or not url.strip():
+        return None
+    url = url.strip()
+    low = url.lower()
+    if "youtu" in low:
+        m = _YT_ID_RE.search(url)
+        if m:
+            return f"youtube:{m.group(1)}"
+    if "vimeo.com" in low:
+        m = _VIMEO_ID_RE.search(url)
+        if m:
+            return f"vimeo:{m.group(1)}"
+    if "drive.google.com" in low or "docs.google.com" in low:
+        m = _DRIVE_ID_RE.search(url)
+        if m:
+            return f"gdrive:{m.group(1)}"
+    p = urlparse(url if "://" in url else "https://" + url)
+    host = (p.hostname or "").lower().removeprefix("www.")
+    query = sorted(
+        (k, v)
+        for k, v in parse_qsl(p.query, keep_blank_values=True)
+        if k.lower() not in _DROP_PARAMS and not k.lower().startswith("utm_")
+    )
+    path = p.path.rstrip("/")
+    return f"url:{host}{path}" + (f"?{urlencode(query)}" if query else "")
+
+
+def page_identity(slug: str) -> str:
+    return f"page:{slug}"
+
+
+# ---- sorting the sources into queues ----------------------------------------
+
+
+def classify_backlog_page(
+    page: dict, *, in_audio: set, captions_tried: dict, vimeo_tried: dict
+) -> str:
+    """Which queue an Archive page waiting for a transcript sits in.
+
+    By video_format, the field both the drip's captions lanes
+    (/internal/transcript-wanted filters on it) and the Render worker
+    (maybe_generate_batch_auto_jobs() skips video_format == "youtube")
+    actually read -- a CivicWeb or PrimeGov page embedding YouTube is a
+    YouTube page here, not a Render page."""
+    slug = page.get("slug")
+    vf = (page.get("video_format") or "").lower()
+    if not vf and (page.get("platform") or "") in ("youtube", "vimeo"):
+        vf = page["platform"]
+    if vf == "youtube":
+        if slug in in_audio:
+            return Q_AUDIO
+        return Q_YT_STUCK if slug in captions_tried else Q_YT_NEW
+    if vf == "vimeo" and slug not in vimeo_tried:
+        return Q_VIMEO_PAGES
+    # Everything else, and a Vimeo page whose captions were already tried
+    # (Whisper is all that is left), is the Render workers' to take.
+    return Q_RENDER
+
+
+def classify_queue_line(url: str, classify_url, *, handed: set, parked: set) -> str:
+    """Which queue a tier-3 line sits in, by the lane that really takes it.
+
+    `classify_url` is youtube_drip._classify_queue_url: kept lines go to the
+    YouTube feed lane (or the Vimeo process's feed lane for Vimeo), every
+    other line to the direct drip. A line the direct drip handed to the
+    YouTube drip (needs_youtube.txt) is the YouTube lane's; one it parked
+    (no owner, or unreachable) is taken by no lane."""
+    if url in handed:
+        return Q_T3_YT
+    keep, detail = classify_url(url)
+    if keep:
+        return Q_T3_VIMEO if detail == "vimeo" else Q_T3_YT
+    if url in parked:
+        return Q_T3_PARKED
+    low = url.lower()
+    if "drive.google.com" in low or "docs.google.com" in low:
+        return Q_T3_DRIVE
+    return Q_T3_OTHER
+
+
+def direct_line_deferred(url: str, state: dict, host_key, now_epoch: float) -> bool:
+    """True when the direct drip will not try this line right now: the line
+    itself (`direct|<url>`) or its whole host (`direct-host|<host>`, WO-2000,
+    keyed by youtube_drip.direct_host_key()) is in state.json's
+    deferred_until with a time still ahead."""
+    until = state.get("deferred_until") or {}
+    if float(until.get(f"direct|{url}", 0) or 0) > now_epoch:
+        return True
+    if host_key is None:
+        return False
+    try:
+        host = host_key(url)
+    except Exception:
+        return False
+    return float(until.get(f"direct-host|{host}", 0) or 0) > now_epoch
+
+
+def host_classify(url: str) -> tuple[bool, str]:
+    """Fallback for when youtube_drip cannot be imported (reported in
+    meta.json's problems): the old host-based guess."""
+    low = url.lower()
+    if "youtu" in low:
+        return True, "youtube"
+    if "vimeo" in low:
+        return True, "vimeo"
+    return False, "host"
+
+
+def assign_once(members: list[tuple[str, str | None, str]]) -> dict:
+    """Put each meeting in exactly one queue.
+
+    `members` is (queue, identity, label) for every item read from every
+    source; identity None means the item could not be identified. The first
+    queue in PRECEDENCE order that holds a meeting keeps it.
+
+    Returns {"queues": {queue: count}, "duplicates": k, "examples": [...],
+    "not_attributed": n, "distinct": set of identities}."""
+    rank = {q: i for i, q in enumerate(PRECEDENCE)}
+    ordered = sorted((m for m in members if m[1] is not None), key=lambda m: rank[m[0]])
+    owner: dict[str, str] = {}
+    counts: Counter = Counter()
+    dup_ids: dict[str, list[str]] = {}
+    for queue, ident, _label in ordered:
+        if ident in owner:
+            dup_ids.setdefault(ident, [owner[ident]]).append(queue)
+            continue
+        owner[ident] = queue
+        counts[queue] += 1
+    examples = [
+        f"{ident}: kept in '{qs[0]}', also in '" + "', '".join(qs[1:]) + "'"
+        for ident, qs in list(dup_ids.items())[:5]
+    ]
+    return {
+        "queues": {q: counts.get(q, 0) for q in PRECEDENCE},
+        "duplicates": sum(len(v) - 1 for v in dup_ids.values()),
+        "examples": examples,
+        "not_attributed": sum(1 for m in members if m[1] is None),
+        "distinct": set(owner),
+    }
+
+
+def residual_unlisted(no_transcript_total: int | None, named_pages: set) -> int | None:
+    """Archive pages with no good transcript that no list we read offers:
+    pages resting after failed tries (the cooldown the backlog list skips)
+    or with a permanent caption-failure marker. The Archive gives only a
+    total, so this is that total minus every page we can name (assumed to
+    still lack a transcript, since each came from a list of such pages)."""
+    if no_transcript_total is None:
+        return None
+    return max(0, no_transcript_total - len(named_pages))
+
+
+def reconcile(rows: list[dict], assigned: dict, extra_counts: dict) -> dict:
+    """The check the page shows: the sum of the meeting rows equals the
+    number of distinct meetings, counted separately from the identities."""
+    in_rows = sum(r["waiting_now"] or 0 for r in rows if r["unit"] == "meetings")
+    distinct = len(assigned["distinct"]) + sum(v or 0 for v in extra_counts.values())
+    return {
+        "meetings_in_queue_rows": in_rows,
+        "distinct_meetings": distinct,
+        "equal": in_rows == distinct,
+        "duplicates": assigned["duplicates"],
+        "duplicate_examples": assigned["examples"],
+        "not_attributed": assigned["not_attributed"],
+    }
+
+
+# ---- lane measures -----------------------------------------------------------
+
+
+def _merge(
+    intervals: list[tuple[datetime, datetime]],
+) -> list[tuple[datetime, datetime]]:
+    out: list[list[datetime]] = []
+    for a, b in sorted(intervals):
+        if out and a <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return [(a, b) for a, b in out]
+
+
+def _overlap_seconds(intervals, start: datetime, end: datetime) -> float:
+    total = 0.0
+    for a, b in _merge(intervals):
+        lo, hi = max(a, start), min(b, end)
+        if hi > lo:
+            total += (hi - lo).total_seconds()
+    return total
+
+
+def hours_with_work(
+    *,
+    start: datetime,
+    end: datetime,
+    up_from: datetime | None,
+    up_to: datetime | None,
+    blocked: list[tuple[datetime, datetime]],
+    work_waiting: bool,
+    idle_hours: int = 0,
+) -> tuple[float, float]:
+    """(hours the lane had work waiting, was up and was not blocked; hours
+    blocked) inside [start, end]. `idle_hours` are whole up, unblocked hours
+    the lane was held back on purpose (the direct drip's Render gate) and
+    are taken out too."""
+    if up_from is None or up_to is None:
+        return 0.0, 0.0
+    lo, hi = max(start, up_from), min(end, up_to)
+    if hi <= lo:
+        return 0.0, 0.0
+    blocked_s = _overlap_seconds(blocked, lo, hi)
+    if not work_waiting:
+        return 0.0, blocked_s / 3600
+    free = (hi - lo).total_seconds() - blocked_s - idle_hours * 3600
+    return max(0.0, free) / 3600, blocked_s / 3600
+
+
+def efficiency(
+    capacity_per_day: float | None, work_done: float | None, hours: float
+) -> tuple[float | None, float | None]:
+    """(expected_24h, efficiency). Expected is capacity scaled to the hours
+    the lane could work; efficiency is what it did over that."""
+    if capacity_per_day is None:
+        return None, None
+    expected = capacity_per_day * hours / 24
+    # under one free hour is too little to measure a pace from
+    if hours < 1 or work_done is None:
+        return round(expected, 1), None
+    return round(expected, 1), round(work_done / expected, 2)
+
+
+def light(
+    *,
+    capacity_per_day: float | None,
+    waiting: int | None,
+    running: bool,
+    blocked_hours: float,
+    eff: float | None,
+    capacity_unknown_reason: str = "",
+) -> tuple[str, str]:
+    """(green|yellow|red|gray, one plain sentence)."""
+    if not waiting:
+        return "gray", "No work is waiting in this lane."
+    if not running:
+        return "red", "The drip for this lane is not running while work waits."
+    if capacity_per_day is None:
+        return "gray", capacity_unknown_reason or "Its capacity is not known."
+    if blocked_hours > 12:
+        return "red", f"Blocked for {blocked_hours:.0f} of the last 24 hours."
+    if eff is None:
+        return "red", "It had work but less than one free hour to do it in."
+    if eff >= 0.8:
+        return "green", f"Working at {eff:.0%} of its pace in the hours it could work."
+    if eff >= 0.5:
+        return "yellow", f"Working at {eff:.0%} of its pace in the hours it could work."
+    return "red", f"Working at only {eff:.0%} of its pace in the hours it could work."
+
+
+# ---- main --------------------------------------------------------------------
+
+
+def load_classifier(problems: list[str]):
+    """youtube_drip's own _classify_queue_url, imported with the YouTube
+    fetch guard on (the import itself makes no request)."""
+    try:
+        from scripts import youtube_fetch_guard
+
+        youtube_fetch_guard.install()
+        from scripts import youtube_drip
+
+        return youtube_drip._classify_queue_url, youtube_drip
+    except Exception as e:
+        problems.append(
+            f"youtube_drip not importable ({type(e).__name__}); "
+            "tier-3 lines sorted by host instead"
+        )
+        return host_classify, None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", type=Path, default=STATE_ROOT / "dashboard")
@@ -317,10 +762,19 @@ def main() -> int:
     now = datetime.now()
     since = now - timedelta(hours=24)
     problems: list[str] = []
+    classify_url, drip_mod = load_classifier(problems)
+    spacing_default = getattr(drip_mod, "SPACING_SECONDS", DEFAULT_SPACING)
+    jitter = getattr(drip_mod, "SPACING_JITTER_SECONDS", DEFAULT_JITTER)
+    audio_per_day = getattr(drip_mod, "AUDIO_DOWNLOADS_PER_DAY", DEFAULT_AUDIO_PER_DAY)
 
-    events: list[tuple[datetime, str, str]] = []
+    all_turns: list[tuple[datetime, str, str, str, str]] = []
+    blocks: list[tuple[datetime, datetime, str]] = []
     for folder in ("youtube_drip", "vimeo_drip", "direct_drip"):
-        events += parse_log(folder, since)
+        t, b = read_log(folder, since)
+        all_turns += t
+        blocks += b
+    useful = useful_work(all_turns, since)
+    turns = [t for t in all_turns if t[0] >= since]
 
     # ---- Archive -------------------------------------------------------
     stats = backlog = None
@@ -335,17 +789,113 @@ def main() -> int:
         except Exception as e:
             problems.append(f"Archive backlog not read: {type(e).__name__}")
 
-    # ---- queues --------------------------------------------------------
+    yt_state = read_state("youtube_drip")
+    vimeo_state = read_state("vimeo_drip")
+    direct_state = read_state("direct_drip")
+
+    # ---- every source, as (queue, identity, label) ---------------------
+    members: list[tuple[str, str | None, str]] = []
+    alias: dict[str, str] = {}  # video/source URL identity -> page identity
+    named_pages: set[str] = set()
+
+    audio_done = yt_state.get("audio_done") or {}
+    audio_queue = [
+        a for a in yt_state.get("audio_queue") or [] if a.get("slug") not in audio_done
+    ]
+    in_audio = {a.get("slug") for a in audio_queue}
+    for a in audio_queue:
+        slug = a.get("slug")
+        members.append((Q_AUDIO, page_identity(slug) if slug else None, slug or "?"))
+        if slug:
+            named_pages.add(slug)
+            for u in (a.get("video_url"), a.get("source_url_normalized")):
+                if url_identity(u):
+                    alias.setdefault(url_identity(u), page_identity(slug))
+
+    if backlog is not None:
+        for p in backlog:
+            slug = p.get("slug")
+            q = classify_backlog_page(
+                p,
+                in_audio=in_audio,
+                captions_tried=yt_state.get("captions_done") or {},
+                vimeo_tried=vimeo_state.get("vimeo_done") or {},
+            )
+            if q != Q_AUDIO:  # an audio-queue page is already counted there
+                members.append((q, page_identity(slug) if slug else None, slug or "?"))
+            if slug:
+                named_pages.add(slug)
+                for u in (p.get("video_url"), p.get("source_url_normalized")):
+                    if url_identity(u):
+                        alias.setdefault(url_identity(u), page_identity(slug))
+
+    git_fetch_main()
+    from app.platforms.queue_probe import parse_queue_entry
+
+    fed: set[str] = set()
+    parked: set[str] = set()
+    for st in (yt_state, vimeo_state, direct_state):
+        fed.update(st.get("fed") or [])
+        parked.update(st.get("direct_parked") or [])
+    handed: set[str] = set()
+    needs_yt = STATE_ROOT / "youtube_drip" / "needs_youtube.txt"
+    if needs_yt.exists():
+        for ln in needs_yt.read_text().splitlines():
+            if ln.strip() and not ln.startswith("#"):
+                handed.add(parse_queue_entry(ln.strip()).url)
+
+    def line_identity(url: str, src: str | None) -> str | None:
+        ident = url_identity(url)
+        return (
+            alias.get(ident) or (alias.get(url_identity(src)) if src else None) or ident
+        )
+
+    host_key = getattr(drip_mod, "direct_host_key", None)
+    direct_workable = 0  # direct-lane lines neither the line nor its host deferred
     qtext = git_show_main(QUEUE_REL)
-    q_now = queue_by_host(qtext, processed_links()) if qtext else Counter()
     if qtext is None:
         problems.append("tier-3 queue not read from origin/main")
-    deferred_now = None
+    for ln in (qtext or "").splitlines():
+        if not ln.strip() or ln.lstrip().startswith("#"):
+            continue
+        entry = parse_queue_entry(ln.strip())
+        if entry.url in fed:
+            continue  # already processed; `advance` drops it on the next PR
+        q = classify_queue_line(entry.url, classify_url, handed=handed, parked=parked)
+        members.append((q, line_identity(entry.url, entry.source_url), entry.url))
+        if QUEUE_LANE[q] == LANE_DIRECT and not direct_line_deferred(
+            entry.url, direct_state, host_key, now.timestamp()
+        ):
+            direct_workable += 1
+
     dtext = git_show_main(DEFERRED_REL)
-    if dtext is not None:
-        deferred_now = sum(
-            1 for ln in dtext.splitlines() if ln.strip() and not ln.startswith("#")
+    if dtext is None:
+        problems.append("long-meetings file not read from origin/main")
+    for ln in (dtext or "").splitlines():
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        # its own columns (url, source_url, gov_id, jurisdiction, duration,
+        # title), so only the first two are read here
+        parts = ln.strip().split("\t")
+        src = parts[1].strip() if len(parts) > 1 and parts[1].strip() else None
+        members.append((Q_DEFERRED, line_identity(parts[0].strip(), src), parts[0]))
+
+    rtext = git_show_main(ROBOTS_REL)
+    if rtext is None:
+        problems.append(
+            "no robots-disallowed Vimeo file on origin/main yet (WO-1997); "
+            "that queue shows 0"
         )
+    else:
+        for ln in rtext.splitlines():
+            if ln.strip() and not ln.startswith("#"):
+                url = parse_queue_entry(ln.strip()).url
+                members.append((Q_ROBOTS, line_identity(url, None), url))
+
+    assigned = assign_once(members)
+    unlisted = residual_unlisted(
+        stats.get("backlog_no_transcript") if stats else None, named_pages
+    )
 
     leads_now = None
     try:
@@ -360,32 +910,23 @@ def main() -> int:
     except Exception as e:
         problems.append(f"leads queue not read: {type(e).__name__}")
 
-    split = split_backlog(backlog) if backlog is not None else None
-    queues_now: dict[str, int | None] = {
-        "Tier-3 queue: YouTube": q_now.get("YouTube", 0),
-        "Tier-3 queue: Vimeo": q_now.get("Vimeo", 0),
-        "Tier-3 queue: Google Drive": q_now.get("Google Drive", 0),
-        "Tier-3 queue: other direct files": q_now.get("Other direct files", 0),
-        "Long meetings set aside": deferred_now,
-        "Whisper audio queue (on this Mac)": audio_waiting(),
-        "YouTube channels not yet checked": leads_now,
-        # WO-1998: the Archive's waiting pages, split so each is counted once.
-        # Pages already in the audio queue are left out (that row has them).
-        "YouTube pages not yet tried for captions": split["never tried"]
-        if split
-        else None,
-        "YouTube pages stuck (captions skipped or failed, in no queue)": split["stuck"]
-        if split
-        else None,
-        "Other pages waiting for a transcript (not YouTube)": split["other platform"]
-        if split
-        else None,
-        "Archive pages with no transcript (all)": stats.get("backlog_no_transcript")
-        if stats
-        else None,
-    }
+    backlog_queues = {Q_YT_STUCK, Q_YT_NEW, Q_VIMEO_PAGES, Q_RENDER}
+    queues_now: dict[str, int | None] = {}
+    for q, _lane, _unit in QUEUES:
+        if q == Q_UNLISTED:
+            queues_now[q] = unlisted
+        elif q == Q_CHANNELS:
+            queues_now[q] = leads_now
+        elif q in backlog_queues and backlog is None:
+            queues_now[q] = None
+        elif q in (Q_T3_YT, Q_T3_VIMEO, Q_T3_DRIVE, Q_T3_OTHER, Q_T3_PARKED) and (
+            qtext is None
+        ):
+            queues_now[q] = None
+        else:
+            queues_now[q] = assigned["queues"].get(q, 0)
 
-    # 24 hours ago: from our own history if we have it, else git
+    # ---- 24 hours ago, by queue name (a new name has no history) --------
     hist_path = args.out / "history.jsonl"
     history = []
     if hist_path.exists():
@@ -397,100 +938,335 @@ def main() -> int:
     target = (now - timedelta(hours=24)).isoformat(timespec="minutes")
     old = [h for h in history if h["at"] <= target]
     then = old[-1]["queues"] if old else {}
+    then_counters = (old[-1].get("counters") or {}) if old else {}
     then_source = f"snapshot {old[-1]['at']}" if old else ""
     queues = []
-    for name, n in queues_now.items():
-        prev = then.get(name)
+    for q, lane, unit in QUEUES:
+        n, prev = queues_now[q], then.get(q)
         queues.append(
             {
-                "queue": name,
+                "queue": q,
+                "lane": lane,
+                "unit": unit,
                 "waiting_now": n,
                 "waiting_24h_ago": prev,
                 "change": (n - prev) if (n is not None and prev is not None) else None,
             }
         )
 
+    counters = {
+        "render_jobs_completed_all_time": stats.get(
+            "cumulative_jobs_completed_all_time"
+        )
+        if stats
+        else None,
+        "render_chunks_completed_all_time": stats.get(
+            "cumulative_chunks_completed_all_time"
+        )
+        if stats
+        else None,
+    }
     with hist_path.open("a") as fh:
         fh.write(
-            json.dumps({"at": now.isoformat(timespec="minutes"), "queues": queues_now})
+            json.dumps(
+                {
+                    "at": now.isoformat(timespec="minutes"),
+                    "queues": queues_now,
+                    "counters": counters,
+                }
+            )
             + "\n"
         )
 
     # ---- lanes ---------------------------------------------------------
-    running = running_lanes()
-    lane_waiting = {
-        "YouTube captions": queues_now["YouTube pages not yet tried for captions"],
-        "YouTube queue to pages": queues_now["Tier-3 queue: YouTube"],
-        "Whisper (audio)": queues_now["Whisper audio queue (on this Mac)"],
-        "YouTube channel leads": leads_now,
-        "Vimeo captions": queues_now["Tier-3 queue: Vimeo"],
-        "Direct files": (
-            q_now.get("Google Drive", 0) + q_now.get("Other direct files", 0)
+    running = running_processes()
+    per_lane: dict[str, Counter] = {lane: Counter() for lane in LANES}
+    turns_per_lane: Counter = Counter()
+    turn_hours: dict[str, set] = {lane: set() for lane in LANES}
+    for ts, lane, _step, outcome, _item in turns:
+        turns_per_lane[lane] += 1
+        turn_hours[lane].add(ts.strftime("%Y-%m-%d %H"))
+        if outcome:
+            per_lane[lane][outcome] += 1
+
+    def waiting_in(lane: str, unit: str = "meetings") -> int | None:
+        vals = [queues_now[q] for q, ln, u in QUEUES if ln == lane and u == unit]
+        known = [v for v in vals if v is not None]
+        return sum(known) if known else None
+
+    def lane_had_work(lane: str) -> bool:
+        names = [q for q, ln, _ in QUEUES if ln == lane]
+        return any((queues_now[q] or 0) > 0 or (then.get(q) or 0) > 0 for q in names)
+
+    def turns_capacity(word: str) -> float:
+        sp = (running.get(word) or {}).get("spacing") or spacing_default
+        return round(86400 / (sp + jitter / 2), 1)
+
+    # lane -> (process word, log folder, state, state block keys, bottleneck,
+    #          unit, capacity, work done)
+    drip_lanes = {
+        LANE_YT: (
+            "captions",
+            "youtube_drip",
+            yt_state,
+            ("blocked_until",),
+            "YouTube request pacing: one request per turn, "
+            f"{spacing_default:.0f} s plus up to {jitter:.0f} s between turns",
+            "YouTube requests",
+        ),
+        LANE_AUDIO: (
+            "audio",
+            "youtube_drip",
+            yt_state,
+            ("blocked_until", "audio_blocked_until"),
+            f"At most {audio_per_day} YouTube audio downloads a day",
+            "audio downloads",
+        ),
+        LANE_VIMEO: (
+            "vimeo",
+            "vimeo_drip",
+            vimeo_state,
+            ("vimeo_blocked_until", "blocked_until"),
+            "The Vimeo drip's pacing and Vimeo's blocks",
+            "Vimeo turns",
+        ),
+        LANE_DIRECT: (
+            "direct",
+            "direct_drip",
+            direct_state,
+            ("blocked_until",),
+            "The direct drip's pacing; it also waits while Render has "
+            "10 or more pages to do",
+            "direct-file turns",
         ),
     }
-    per_lane: dict[str, Counter] = {lane: Counter() for lane in LANE_RULES}
-    for _, lane, outcome in events:
-        per_lane[lane][outcome] += 1
-
-    lanes = []
+    block_lanes = {
+        LANE_YT: {LANE_YT},
+        LANE_AUDIO: {LANE_YT, LANE_AUDIO},  # a YouTube block pauses audio too
+        LANE_VIMEO: {LANE_VIMEO},
+        LANE_DIRECT: {LANE_DIRECT},
+    }
     epoch_now = now.timestamp()
-    for lane in LANE_RULES:
-        word, folder, block_key = LANE_PROCESS[lane]
-        blocked_until = state_value(folder, block_key)
-        if word not in running:
-            status = "not running"
-        elif blocked_until > epoch_now:
-            status = "blocked until " + datetime.fromtimestamp(blocked_until).strftime(
-                "%H:%M"
-            )
-        else:
-            status = "running"
+    lanes = []
+    for lane in LANES:
         c = per_lane[lane]
-        lanes.append(
-            {
-                "lane": lane,
-                "status": status,
-                "running_since": running.get(word),
-                "waiting": lane_waiting[lane],
-                "done_24h": c["done"],
-                "failed_24h": c["failed"],
-                "skipped_24h": c["skipped"],
-                "needs_person_24h": c["needs_person"],
-                "blocks_24h": count_blocks(folder, since)
-                if lane in ("Vimeo captions", "YouTube captions")
+        row = {
+            "lane": lane,
+            "status": None,
+            "running_since": None,
+            "waiting": waiting_in(lane),
+            "done_24h": c["done"],
+            "failed_24h": c["failed"],
+            "skipped_24h": c["skipped"],
+            "needs_person_24h": c["needs_person"],
+            "blocks_24h": None,
+            "last_log_line": None,
+            "bottleneck": None,
+            "unit": None,
+            "capacity_per_day": None,
+            "work_done_24h": None,
+            "work_done_label": None,
+            "turns_24h": None,
+            "hours_with_work_24h": None,
+            "expected_24h": None,
+            "efficiency": None,
+            "light": "gray",
+            "light_reason": "",
+        }
+        if lane in drip_lanes:
+            word, folder, st, keys, bottleneck, unit = drip_lanes[lane]
+            blocked_until = max(float(st.get(k) or 0) for k in keys)
+            is_running = word in running
+            if not is_running:
+                status = "not running"
+            elif blocked_until > epoch_now:
+                status = "blocked until " + datetime.fromtimestamp(
+                    blocked_until
+                ).strftime("%H:%M")
+            else:
+                status = "running"
+            lane_blocks = [(a, b) for a, b, ln in blocks if ln in block_lanes[lane]]
+            if blocked_until > epoch_now:
+                lane_blocks.append((now, datetime.fromtimestamp(blocked_until)))
+            first = first_line_time_since(folder, since)
+            last = last_line_time(folder)
+            up_from = since if first and first - since < timedelta(hours=1) else first
+            up_to = (
+                now
+                if is_running
+                else (datetime.strptime(last, TS_FMT) if last else None)
+            )
+            if lane == LANE_AUDIO:
+                capacity: float | None = float(audio_per_day)
+            else:
+                capacity = turns_capacity(word)
+            # useful use of the bottleneck: each item once, a repeat of an
+            # item already tried the day before only if it reached a final
+            # outcome (see useful_work()). For audio the download's outcome
+            # line is logged when Whisper finishes, so it is the same count.
+            work_done = useful.get(lane, 0)
+            idle = 0
+            if lane == LANE_DIRECT and up_from and up_to:
+                # An up, unblocked hour with no direct turn at all means the
+                # Render gate held the lane back on purpose (the queue had
+                # lines): not counted as an hour it could work.
+                h = up_from.replace(minute=0, second=0, microsecond=0)
+                while h < up_to:
+                    key = h.strftime("%Y-%m-%d %H")
+                    h_end = h + timedelta(hours=1)
+                    if (
+                        key not in turn_hours[lane]
+                        and h >= since
+                        and h_end <= now
+                        and _overlap_seconds(lane_blocks, h, h_end) == 0
+                    ):
+                        idle += 1
+                    h = h_end
+            hours, blocked_h = hours_with_work(
+                start=since,
+                end=now,
+                up_from=up_from,
+                up_to=up_to,
+                blocked=lane_blocks,
+                # WO-2000: a line (or its whole host) the direct drip has
+                # deferred is not work it can do now
+                work_waiting=(direct_workable > 0)
+                if lane == LANE_DIRECT
+                else lane_had_work(lane),
+                idle_hours=idle,
+            )
+            expected, eff = efficiency(capacity, work_done, hours)
+            colour, reason = light(
+                capacity_per_day=capacity,
+                waiting=row["waiting"]
+                if lane != LANE_YT
+                else (row["waiting"] or 0) + (leads_now or 0),
+                running=is_running,
+                blocked_hours=blocked_h,
+                eff=eff,
+            )
+            if lane == LANE_DIRECT and row["waiting"] and not direct_workable:
+                colour, reason = (
+                    "gray",
+                    "Every waiting line, or its host, is deferred for now.",
+                )
+            elif lane == LANE_DIRECT and idle:
+                reason += (
+                    f" {idle} hour(s) with no turn: Render had enough work, or"
+                    " the hosts left were deferred."
+                )
+            if lane == LANE_DIRECT:
+                row["workable_now"] = direct_workable
+            raw = turns_per_lane[lane]
+            if raw >= 2 * max(work_done, 1) and raw >= 10:
+                reason += (
+                    f" {raw - work_done} of its {raw} turns were repeat tries"
+                    " on items already tried."
+                )
+            row.update(
+                status=status,
+                running_since=(running.get(word) or {}).get("started"),
+                blocks_24h=sum(1 for a, _b, ln in blocks if ln == lane and a >= since),
+                last_log_line=last,
+                bottleneck=bottleneck,
+                unit=unit,
+                capacity_per_day=capacity,
+                work_done_24h=work_done,
+                turns_24h=turns_per_lane[lane],
+                work_done_label=f"{unit[0].upper()}{unit[1:]} on new items in the"
+                " last 24 hours (each item once)",
+                hours_with_work_24h=round(hours, 1),
+                expected_24h=expected,
+                efficiency=eff,
+                light=colour,
+                light_reason=reason,
+            )
+        elif lane == LANE_RENDER:
+            prev = then_counters.get("render_jobs_completed_all_time")
+            cur = counters["render_jobs_completed_all_time"]
+            row.update(
+                status=f"{stats.get('active_jobs', 0)} jobs running"
+                if stats
+                else "not read",
+                done_24h=None,
+                failed_24h=None,
+                skipped_24h=None,
+                needs_person_24h=None,
+                bottleneck="Two Render Whisper workers, one chunk at a time each",
+                unit="transcription jobs",
+                # Only worker/main.py ever sets a job to "completed"
+                # (crud.report_chunk_result()), so the change in the
+                # all-time completed count between two snapshots is the two
+                # workers' finished jobs. jobs_completed_last_24h is NOT
+                # used: it filters on updated_at, which any later write to
+                # a finished job moves (scripts/prune_transcript_versions.py
+                # rewrites thousands), so it read 2698 one day and 172 the
+                # next. The Archive gives no split per worker.
+                work_done_label="Transcription jobs finished in the last 24 hours",
+                work_done_24h=(cur - prev)
+                if (cur is not None and prev is not None)
                 else None,
-                "last_log_line": last_line_time(folder),
-            }
-        )
-    if stats:
-        lanes.append(
-            {
-                "lane": "Cloud Whisper workers (Render)",
-                "status": f"{stats.get('active_jobs', 0)} jobs running",
-                "running_since": None,
-                "waiting": stats.get("backlog_no_transcript"),
-                "done_24h": stats.get("jobs_completed_last_24h"),
-                "failed_24h": None,
-                "skipped_24h": None,
-                "needs_person_24h": None,
-                "blocks_24h": None,
-                "last_log_line": None,
-            }
-        )
+            )
+            colour, reason = light(
+                capacity_per_day=None,
+                waiting=row["waiting"],
+                running=bool(stats),
+                blocked_hours=0,
+                eff=None,
+                capacity_unknown_reason=(
+                    "Capacity unknown: a job's time depends on meeting length "
+                    "and the Archive keeps no finish time per job."
+                    + (
+                        ""
+                        if row["work_done_24h"] is not None
+                        else " Jobs finished shows once a snapshot from 24 hours"
+                        " ago exists."
+                    )
+                ),
+            )
+            row.update(light=colour, light_reason=reason)
+        else:
+            row.update(
+                status="no lane",
+                bottleneck="None: no lane takes these yet",
+                unit="meetings",
+                light="gray",
+                light_reason="No lane takes these; they wait for a person or a new lane.",
+            )
+        lanes.append(row)
 
     # ---- hourly --------------------------------------------------------
     hourly_c: Counter = Counter()
-    for ts, lane, outcome in events:
-        hourly_c[(ts.strftime("%Y-%m-%d %H:00"), lane, outcome)] += 1
+    for ts, lane, step, outcome, _item in turns:
+        hourly_c[
+            (ts.strftime("%Y-%m-%d %H:00"), lane, step, outcome or "other turn")
+        ] += 1
     hourly = [
-        {"hour": h, "lane": lane, "outcome": o, "count": n}
-        for (h, lane, o), n in sorted(hourly_c.items())
+        {"hour": h, "lane": lane, "step": step, "outcome": o, "count": n}
+        for (h, lane, step, o), n in sorted(hourly_c.items())
     ]
 
     meta = {
         "at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
         "window_start": since.isoformat(timespec="minutes"),
         "queue_24h_ago_from": then_source or "not available yet",
+        "precedence": PRECEDENCE + [Q_UNLISTED],
+        # headers for the lanes table: each says what the column counts
+        "column_labels": {
+            "waiting": "Meetings waiting now",
+            "done_24h": "Finished in the last 24 hours",
+            "failed_24h": "Failed in the last 24 hours",
+            "skipped_24h": "Skipped in the last 24 hours",
+            "needs_person_24h": "Sent to a person in the last 24 hours",
+            "blocks_24h": "Blocks in the last 24 hours",
+            "capacity_per_day": "Most it can do in a day (in its unit)",
+            "work_done_24h": "Useful work in the last 24 hours (each item once)",
+            "turns_24h": "All turns in the last 24 hours, repeats included",
+            "hours_with_work_24h": "Hours it had work and was not blocked",
+            "expected_24h": "Work expected in those hours",
+            "efficiency": "Work done / work expected",
+        },
+        "reconcile": reconcile(queues, assigned, {Q_UNLISTED: unlisted}),
         "problems": problems,
     }
     for name, rows in (
@@ -506,6 +1282,7 @@ def main() -> int:
                 "out": str(args.out),
                 "lanes": len(lanes),
                 "hourly_rows": len(hourly),
+                "reconcile_equal": meta["reconcile"]["equal"],
                 "problems": problems,
             }
         )
