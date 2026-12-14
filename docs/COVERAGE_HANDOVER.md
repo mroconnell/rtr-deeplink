@@ -450,6 +450,13 @@ meeting instead of several), or genuinely too long — is re-queued only
 once the tier-3 queue is completely depleted. A parked line is not
 rejected; it waits.
 
+**Widened by Ryan, 2026-12-14 (WO-2006):** parked long meetings may be
+re-queued when the Render workers are idle, not only when the queue is
+empty. Re-queue only lines that reach Render (not YouTube, Vimeo or
+CivicWeb lines, which go to the drip Mac's lanes) and only lines that
+carry a `gov_id`. WO-2006 moved 50 lines back on that rule; 98 lines with
+no `gov_id` and 5 YouTube/CivicWeb lines stay parked.
+
 **Alternate domains (WO-181, 2026-09-10; widened by WO-184,
 2026-09-10/11).** The research file carries two more columns,
 `alternate_domains` and `alternate_urls` (added in WO-165's duplicate-row
