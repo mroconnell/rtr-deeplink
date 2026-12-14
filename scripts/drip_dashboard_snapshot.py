@@ -109,7 +109,7 @@ Q_T3_OTHER = "Tier-3 queue: other direct files"
 Q_T3_PARKED = "Tier-3 lines parked by the direct drip"
 Q_DEFERRED = "Long meetings set aside"
 Q_ROBOTS = "Vimeo videos robots.txt disallows"
-Q_UNLISTED = "Archive pages with no transcript that no list offers"
+Q_UNLISTED = "Archive pages without a transcript that no list offers"
 Q_CHANNELS = "YouTube channels not yet checked"
 
 QUEUES: tuple[tuple[str, str, str], ...] = (
@@ -241,45 +241,115 @@ BLOCK_LANE = {
 }
 
 
+_URL_RE = re.compile(r"https?://[^\s)'\"]+")
+
+
+def turn_item(step: str, rest: str) -> str:
+    """Which item a turn was spent on, from the log line after its first
+    two words, so repeat tries on one item can be counted once.
+
+    captions/audio/vimeo lines name the page slug first; leads verdict lines
+    name the government before " -- "; feed/direct/add lines carry the URL;
+    a block line names the slug before ":" (Vimeo) or nothing (YouTube
+    leads). A line with no item is keyed by its own text, so the same
+    message repeated counts once (the direct drip's pre-WO-2000 RETRY lines
+    were cut off before the URL)."""
+    rest = rest.strip()
+    m = _URL_RE.search(rest)
+    if step in ("queue to pages", "direct files") or rest.startswith("["):
+        if m:
+            return url_identity(m.group(0)) or m.group(0)
+    if step == "channel leads":
+        if m and rest.startswith("["):
+            return url_identity(m.group(0)) or m.group(0)
+        return "lead:" + rest.split(" -- ", 1)[0].strip()
+    if step == "blocked":
+        head = rest.split(" -- ", 1)[-1].split(":", 1)[0].strip()
+        return ("page:" + head) if head and " " not in head else "text:" + rest[:120]
+    if step == "retry":
+        return rest.split(" -- ", 1)[0].strip()
+    first = rest.split(" ", 1)[0] if rest else ""
+    if first and "/" not in first:
+        return "page:" + first
+    return "text:" + rest[:120]
+
+
 def parse_log_lines(
     lines, folder: str, since: datetime
-) -> tuple[list[tuple[datetime, str, str, str]], list[tuple[datetime, datetime, str]]]:
-    """From one drip.log: (time, lane, step, outcome) for every turn since
-    `since`, and (start, end, lane) for every block that overlaps the window.
+) -> tuple[
+    list[tuple[datetime, str, str, str, str]], list[tuple[datetime, datetime, str]]
+]:
+    """From one drip.log: (time, lane, step, outcome, item) for every turn
+    since `since` minus 24 hours (the earlier day is what "already tried"
+    is judged against), and (start, end, lane) for every block that
+    overlaps the window.
 
     A turn is one paced request to the bottleneck host: an outcome line, a
     retry-later line, or a BLOCK line (the request that was refused)."""
-    turns: list[tuple[datetime, str, str, str]] = []
+    turns: list[tuple[datetime, str, str, str, str]] = []
     blocks: list[tuple[datetime, datetime, str]] = []
-    since_s = since.strftime(TS_FMT)
+    prior_s = (since - timedelta(hours=24)).strftime(TS_FMT)
     earliest_block_s = (since - timedelta(hours=5)).strftime(TS_FMT)
     for line in lines:
         m = LINE_RE.match(line)
-        if not m or m.group(1) < earliest_block_s:
+        if not m or m.group(1) < min(prior_s, earliest_block_s):
             continue
         ts = datetime.strptime(m.group(1), TS_FMT)
+        rest = line[m.end() :]
         b = BLOCK_RE.search(line[:80])
         if b and b.group(1) in BLOCK_LANE.get(folder, {}):
             lane = BLOCK_LANE[folder][b.group(1)]
-            blocks.append((ts, ts + timedelta(minutes=int(b.group(2))), lane))
-            if m.group(1) >= since_s:
-                turns.append((ts, lane, "blocked", ""))
+            if m.group(1) >= earliest_block_s:
+                blocks.append((ts, ts + timedelta(minutes=int(b.group(2))), lane))
+            if m.group(1) >= prior_s:
+                after = line[line.find(") ", 0, 80) + 2 :]
+                turns.append((ts, lane, "blocked", "", turn_item("blocked", after)))
             continue
-        if m.group(1) < since_s:
+        if m.group(1) < prior_s:
             continue
         if m.group(2) == "retry" and m.group(3) == "later":
-            item = line[m.end() :].strip().split("|", 1)[0]
+            item = rest.strip().split("|", 1)[0]
             lane = {"audio": LANE_AUDIO, "vimeo": LANE_VIMEO, "direct": LANE_DIRECT}
             turns.append(
-                (ts, lane.get(item, BLOCK_LANE[folder]["blocked_until"]), "retry", "")
+                (
+                    ts,
+                    lane.get(item, BLOCK_LANE[folder]["blocked_until"]),
+                    "retry",
+                    "",
+                    turn_item("retry", rest),
+                )
             )
             continue
         key = f"{m.group(2)} {m.group(3)}"
         key = re.sub(r"\[(OK|FAIL|SKIP|NO-OWNER)\].*", r"[\1]", key)
         rule = OUTCOME_RULES.get((folder, key))
         if rule:
-            turns.append((ts, *rule))
+            lane, step, outcome = rule
+            # `rest` is what follows the status word: the slug, the
+            # government, or a line carrying the item's URL
+            turns.append((ts, lane, step, outcome, turn_item(step, rest)))
     return turns, blocks
+
+
+FINAL_OUTCOMES = ("done", "failed", "skipped", "needs_person")
+
+
+def useful_work(
+    turns: list[tuple[datetime, str, str, str, str]], since: datetime
+) -> Counter:
+    """Per lane, the turns that were a useful use of its bottleneck in the
+    window: each distinct item counts once, and only if it was not already
+    tried in the 24 hours before the window -- unless it reached a final
+    outcome in the window (then it counts once anyway). Re-asking a host
+    for the same file all day is one unit of work, not hundreds."""
+    prior = {(t[1], t[4]) for t in turns if t[0] < since}
+    useful: dict[str, set] = {}
+    for ts, lane, _step, outcome, item in turns:
+        if ts < since:
+            continue
+        if (lane, item) not in prior or outcome in FINAL_OUTCOMES:
+            useful.setdefault(lane, set()).add(item)
+    return Counter({lane: len(items) for lane, items in useful.items()})
 
 
 def read_log(folder: str, since: datetime):
@@ -697,12 +767,14 @@ def main() -> int:
     jitter = getattr(drip_mod, "SPACING_JITTER_SECONDS", DEFAULT_JITTER)
     audio_per_day = getattr(drip_mod, "AUDIO_DOWNLOADS_PER_DAY", DEFAULT_AUDIO_PER_DAY)
 
-    turns: list[tuple[datetime, str, str, str]] = []
+    all_turns: list[tuple[datetime, str, str, str, str]] = []
     blocks: list[tuple[datetime, datetime, str]] = []
     for folder in ("youtube_drip", "vimeo_drip", "direct_drip"):
         t, b = read_log(folder, since)
-        turns += t
+        all_turns += t
         blocks += b
+    useful = useful_work(all_turns, since)
+    turns = [t for t in all_turns if t[0] >= since]
 
     # ---- Archive -------------------------------------------------------
     stats = backlog = None
@@ -911,7 +983,7 @@ def main() -> int:
     per_lane: dict[str, Counter] = {lane: Counter() for lane in LANES}
     turns_per_lane: Counter = Counter()
     turn_hours: dict[str, set] = {lane: set() for lane in LANES}
-    for ts, lane, _step, outcome in turns:
+    for ts, lane, _step, outcome, _item in turns:
         turns_per_lane[lane] += 1
         turn_hours[lane].add(ts.strftime("%Y-%m-%d %H"))
         if outcome:
@@ -994,6 +1066,7 @@ def main() -> int:
             "capacity_per_day": None,
             "work_done_24h": None,
             "work_done_label": None,
+            "turns_24h": None,
             "hours_with_work_24h": None,
             "expected_24h": None,
             "efficiency": None,
@@ -1027,11 +1100,11 @@ def main() -> int:
                 capacity: float | None = float(audio_per_day)
             else:
                 capacity = turns_capacity(word)
-            work_done = turns_per_lane[lane]
-            if lane == LANE_AUDIO:
-                # the turn is the download; its outcome line is logged when
-                # Whisper finishes, so count outcomes (blocks excluded)
-                work_done = c["done"] + c["failed"] + c["skipped"]
+            # useful use of the bottleneck: each item once, a repeat of an
+            # item already tried the day before only if it reached a final
+            # outcome (see useful_work()). For audio the download's outcome
+            # line is logged when Whisper finishes, so it is the same count.
+            work_done = useful.get(lane, 0)
             idle = 0
             if lane == LANE_DIRECT and up_from and up_to:
                 # An up, unblocked hour with no direct turn at all means the
@@ -1084,6 +1157,12 @@ def main() -> int:
                 )
             if lane == LANE_DIRECT:
                 row["workable_now"] = direct_workable
+            raw = turns_per_lane[lane]
+            if raw >= 2 * max(work_done, 1) and raw >= 10:
+                reason += (
+                    f" {raw - work_done} of its {raw} turns were repeat tries"
+                    " on items already tried."
+                )
             row.update(
                 status=status,
                 running_since=(running.get(word) or {}).get("started"),
@@ -1093,9 +1172,9 @@ def main() -> int:
                 unit=unit,
                 capacity_per_day=capacity,
                 work_done_24h=work_done,
-                work_done_label=f"{unit[0].upper()}{unit[1:]} made in the last 24 hours"
-                if lane != LANE_AUDIO
-                else "Audio downloads finished in the last 24 hours",
+                turns_24h=turns_per_lane[lane],
+                work_done_label=f"{unit[0].upper()}{unit[1:]} on new items in the"
+                " last 24 hours (each item once)",
                 hours_with_work_24h=round(hours, 1),
                 expected_24h=expected,
                 efficiency=eff,
@@ -1158,7 +1237,7 @@ def main() -> int:
 
     # ---- hourly --------------------------------------------------------
     hourly_c: Counter = Counter()
-    for ts, lane, step, outcome in turns:
+    for ts, lane, step, outcome, _item in turns:
         hourly_c[
             (ts.strftime("%Y-%m-%d %H:00"), lane, step, outcome or "other turn")
         ] += 1
@@ -1181,7 +1260,8 @@ def main() -> int:
             "needs_person_24h": "Sent to a person in the last 24 hours",
             "blocks_24h": "Blocks in the last 24 hours",
             "capacity_per_day": "Most it can do in a day (in its unit)",
-            "work_done_24h": "Work done in the last 24 hours (in its unit)",
+            "work_done_24h": "Useful work in the last 24 hours (each item once)",
+            "turns_24h": "All turns in the last 24 hours, repeats included",
             "hours_with_work_24h": "Hours it had work and was not blocked",
             "expected_24h": "Work expected in those hours",
             "efficiency": "Work done / work expected",

@@ -204,6 +204,66 @@ def test_parse_log_lines_counts_turns_and_blocks():
     ]
 
 
+def test_direct_lane_repeating_few_files_all_day_is_red():
+    # The WO-2000 case: the direct drip re-asked Google Drive for the same
+    # three files all day (RETRY LATER lines in the post-WO-2000 shape) and
+    # finished one other file. Raw turns would grade it green; useful work
+    # counts each file once and grades it red.
+    since = datetime(2026, 12, 13, 10, 0)
+    drive = [f"https://drive.google.com/file/d/{c * 33}/view" for c in "abc"]
+    lines = []
+    t = since + timedelta(minutes=1)
+    for i in range(380):
+        url = drive[i % 3]
+        lines.append(
+            f"[{t:%Y-%m-%d %H:%M:%S}] direct   RETRY LATER (x; host google-drive"
+            f" until y)   {url}   [RETRY-LATER] drive-not-served: z"
+        )
+        t += timedelta(minutes=3, seconds=45)
+    lines.append(
+        f"[{t:%Y-%m-%d %H:%M:%S}] direct   [OK] https://files.example.org/a.mp4 -> /m/x"
+    )
+    turns, _ = snap.parse_log_lines(lines, "direct_drip", since)
+    assert sum(1 for x in turns if x[1] == snap.LANE_DIRECT) == 381
+    useful = snap.useful_work(turns, since)[snap.LANE_DIRECT]
+    assert useful == 4  # three Drive files once each, plus the finished one
+    expected, eff = snap.efficiency(411.4, useful, 24.0)
+    colour, _ = snap.light(
+        capacity_per_day=411.4, waiting=220, running=True, blocked_hours=0, eff=eff
+    )
+    assert colour == "red"
+
+
+def test_useful_work_skips_an_item_tried_the_day_before_unless_it_finished():
+    since = datetime(2026, 12, 13, 10, 0)
+    before = since - timedelta(hours=2)
+    turns = [
+        (before, snap.LANE_YT, "channel leads", "", "lead:Town A"),
+        (before, snap.LANE_YT, "captions", "", "page:b"),
+        (since + timedelta(hours=1), snap.LANE_YT, "channel leads", "", "lead:Town A"),
+        (since + timedelta(hours=1), snap.LANE_YT, "captions", "done", "page:b"),
+        (since + timedelta(hours=2), snap.LANE_YT, "captions", "done", "page:c"),
+        (since + timedelta(hours=3), snap.LANE_YT, "captions", "done", "page:c"),
+    ]
+    # Town A: repeat, no final outcome -> 0; b: repeat but finished -> 1;
+    # c: new, tried twice -> 1
+    assert snap.useful_work(turns, since)[snap.LANE_YT] == 2
+
+
+def test_turn_item_reads_the_item_from_real_line_shapes():
+    item = snap.turn_item
+    assert item("captions", " some-slug -- 12 segments") == "page:some-slug"
+    assert item("channel leads", " Lee County School District -- no match") == (
+        "lead:Lee County School District"
+    )
+    assert item("channel leads", " [OK] https://youtu.be/abcdefghijk -> /m/x") == (
+        "youtube:abcdefghijk"
+    )
+    assert item("blocked", "sleeping 15 min -- town-a: vimeo captions") == (
+        "page:town-a"
+    )
+
+
 def test_direct_line_deferred_by_line_or_by_host():
     # WO-2000's state.json keys: direct|<url> and direct-host|<host>
     now = 1_000_000.0
