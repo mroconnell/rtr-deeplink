@@ -530,3 +530,59 @@ def test_restrict_to_slugs_filters_to_requested_slugs(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "2 slug(s) requested, 1 found" in out
     assert "not in transcript-wanted queue (1): c" in out
+
+
+# WO-2005: pick_transcript() takes English first, else any language,
+# human-made before generated. Synthetic: CI does not install
+# youtube-transcript-api (it is lazy-imported), so _FakeList copies the
+# two behaviours pick_transcript() relies on from youtube_transcript_api
+# 1.2.4's TranscriptList (_transcripts.py): find_transcript() checks
+# manual then generated per language code and raises NoTranscriptFound,
+# and iteration yields manual tracks before generated ones. The language
+# mix is invented -- the drip log cuts NoTranscriptFound details before
+# the library lists a video's languages.
+class NoTranscriptFound(Exception):
+    pass
+
+
+class _FakeList:
+    def __init__(self, manual=(), generated=()):
+        def t(code, gen):
+            return SimpleNamespace(language_code=code, is_generated=gen)
+
+        self.manual = {c: t(c, False) for c in manual}
+        self.generated = {c: t(c, True) for c in generated}
+
+    def find_transcript(self, codes):
+        for code in codes:
+            for d in (self.manual, self.generated):
+                if code in d:
+                    return d[code]
+        raise NoTranscriptFound(codes)
+
+    def __iter__(self):
+        return iter([*self.manual.values(), *self.generated.values()])
+
+
+def _pick(manual=(), generated=()):
+    from fetch_youtube_transcripts import pick_transcript
+
+    chosen = pick_transcript(_FakeList(manual, generated))
+    return chosen.language_code, chosen.is_generated
+
+
+def test_pick_transcript_keeps_english_first():
+    assert _pick(manual=["fr"], generated=["en"]) == ("en", True)
+    assert _pick(manual=["en"], generated=["en"]) == ("en", False)
+
+
+def test_pick_transcript_takes_another_language_human_made_first():
+    assert _pick(generated=["fr"]) == ("fr", True)
+    assert _pick(manual=["es"], generated=["fr"]) == ("es", False)
+
+
+def test_pick_transcript_reraises_when_there_is_no_track():
+    import pytest
+
+    with pytest.raises(NoTranscriptFound):
+        _pick()

@@ -269,7 +269,8 @@ Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (83)
   16 pins in `tenant_overrides.csv` name a minted id with no registry…
   Four TelVue pages for special bodies would be re-keyed to a town or…
 
-Reliability, ops & cost  (7)
+Reliability, ops & cost  (8)
+  `[EASY]` The drip's captions lane never retries a page whose captions…
   `[BIG]` Make BACKLOG.md a generated doc: one file per entry
   `[WAIT]` Run the local Whisper recovery on the ~159 Granicus/Swagit…  (1)
     [NEEDS-AUDIT] `rtr-deeplink-archive`'s "HTTP health check failed"…
@@ -2085,6 +2086,14 @@ actionability sections above.
 - **History**: `backfill_gov_id.py` dry runs on the Archive shell, 2026-10-16 and 2026-10-17.
 
 ## Reliability, ops & cost
+
+### `[EASY]` The drip's captions lane never retries a page whose captions request failed for a passing reason
+
+- **Issue**: `captions_done` records `failed` for a timeout or a live event that had not started, and `pick_caption_page()` never picks that page again. On 2026-12-14 three stuck pages had such a result: ham-nord-qc (`ReadTimeout`), Bossier City LA 2026-07-07 and Uvalde TX 2025-09-09 (`VideoUnplayable`, a live event that "will begin").
+- **Impact**: 3 pages sit in "YouTube pages stuck" with no lane that will try them. WO-2005 left them out of Whisper on purpose.
+- **Next action**: let a `failed` result with reason `other` or `video_unplayable` (`youtube_drip.classify_caption_detail()`) be retried after a few days, at most a few times.
+- **Constraint**: each retry is a YouTube request in the shared gate.
+- **History**: `BACKLOG_DONE.md`, WO-2005.
 
 ### `[BIG]` Make BACKLOG.md a generated doc: one file per entry
 

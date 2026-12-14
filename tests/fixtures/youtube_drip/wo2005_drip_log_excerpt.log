@@ -1,0 +1,8 @@
+[2026-09-11 02:27:27] captions FAILED   bossier-city-la-2026-07-07-regular-council-jul-07-2026 -- VideoUnplayable: Could not retrieve a transcript for the video https://www.youtube.com/watch?v=6I6Mk2SlgaI! This is most likely caused by: T
+[2026-09-11 02:35:21] captions FAILED   port-hope-2026-08-25-community-advisory-committee-cac -- NoTranscriptFound: Could not retrieve a transcript for the video https://www.youtube.com/watch?v=ee1Cryyp8LY! This is most likely caused by:
+[2026-09-11 03:08:17] captions SKIPPED  middletown-oh-2024-01-23-citizen-advisory-board-01-17-2024 -- recorded permanent failure via yt-dlp metadata (YouTube: captions are disabled by the channel) -- will never be re-queued
+[2026-09-11 10:30:06] captions SKIPPED  city-of-albion-2022-11-07-city-council-special-meeting-07-nov-2022 -- recorded permanent failure via youtube-transcript-api (TranscriptsDisabled: Could not retrieve a transcript for the video https://www.youtub
+[2026-10-08 06:00:20] captions SKIPPED  2026-05-19-agenda-center -- recorded permanent failure via yt-dlp metadata (YouTube: video is unavailable (removed or private)) -- will never be re-queued
+[2026-12-10 18:46:41] captions FAILED   ham-nord-qc -- ReadTimeout: HTTPSConnectionPool(host='www.youtube.com', port=443): Read timed out. (read timeout=None)
+[2026-12-12 01:46:43] captions FAILED   saint-fr-d-ric-qc -- NoTranscriptFound: Could not retrieve a transcript for the video https://www.youtube.com/watch?v=em932qgjLI8! This is most likely caused by:
+[2026-12-14 10:42:00] audio    INGESTED 2026-09-09-franklin-county-board-of-supervisors-meeting-9-9-2026 -- 79 segments (language=en) -> /m/2026-09-09-franklin-county-board-of-supervisors-meeting-9-9-2026 (promoted version 27569 to default)
