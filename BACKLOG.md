@@ -268,8 +268,7 @@ Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (83)
   16 pins in `tenant_overrides.csv` name a minted id with no registry…
   Four TelVue pages for special bodies would be re-keyed to a town or…
 
-Reliability, ops & cost  (9)
-  `[EASY]` Take a YouTube meeting's non-English captions instead of…
+Reliability, ops & cost  (8)
   `[EASY]` The drip's captions lane never retries a page whose captions…
   `[BIG]` Make BACKLOG.md a generated doc: one file per entry
   `[WAIT]` Run the local Whisper recovery on the ~159 Granicus/Swagit…  (1)
@@ -2080,14 +2079,6 @@ actionability sections above.
 - **History**: `backfill_gov_id.py` dry runs on the Archive shell, 2026-10-16 and 2026-10-17.
 
 ## Reliability, ops & cost
-
-### `[EASY]` Take a YouTube meeting's non-English captions instead of downloading its audio (WO-2005 follow-up)
-
-- **Issue**: the captions lane asks youtube-transcript-api for English only. 51 of the 84 stuck YouTube pages on 2026-12-14 failed with `NoTranscriptFound`: a captions track exists, in another language (mostly Quebec meetings, French). WO-2005 sends them to Whisper.
-- **Impact**: Whisper takes at most 6 downloads a day (trial cap), so these 51 take about 9 days and hold back other audio work. One caption request each would do it, at the captions lane's pace.
-- **Next action**: in `fetch_youtube_transcripts.fetch_transcript()`, on `NoTranscriptFound` take the first listed track (manual before generated) and record its language. Test on one real Quebec page first (saint-fr-d-ric-qc, `em932qgjLI8`), from the drip Mac only.
-- **Constraint**: YouTube is fetched only by the drip Mac; the extra track request must take its own gate turn. A French auto-caption may be worse than Whisper: compare one page before switching.
-- **History**: `BACKLOG_DONE.md`, WO-2005.
 
 ### `[EASY]` The drip's captions lane never retries a page whose captions request failed for a passing reason
 

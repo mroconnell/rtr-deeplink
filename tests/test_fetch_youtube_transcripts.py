@@ -530,3 +530,48 @@ def test_restrict_to_slugs_filters_to_requested_slugs(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "2 slug(s) requested, 1 found" in out
     assert "not in transcript-wanted queue (1): c" in out
+
+
+# WO-2005: pick_transcript() takes English first, else any language,
+# human-made before generated. Synthetic: built from the installed
+# youtube-transcript-api's own TranscriptList/Transcript classes (no
+# network; nothing is fetched). The language mix is invented -- the drip
+# log cuts NoTranscriptFound details before the library lists a video's
+# languages, so no real page's list is on file.
+def _tlist(manual=(), generated=()):
+    from youtube_transcript_api._transcripts import Transcript, TranscriptList
+
+    def t(code, gen):
+        return Transcript(None, "em932qgjLI8", f"https://x/{code}", code, code, gen, [])
+
+    return TranscriptList(
+        "em932qgjLI8",
+        {c: t(c, False) for c in manual},
+        {c: t(c, True) for c in generated},
+        [],
+    )
+
+
+def _pick(tl):
+    from fetch_youtube_transcripts import pick_transcript
+
+    chosen = pick_transcript(tl)
+    return chosen.language_code, chosen.is_generated
+
+
+def test_pick_transcript_keeps_english_first():
+    assert _pick(_tlist(manual=["fr"], generated=["en"])) == ("en", True)
+    assert _pick(_tlist(manual=["en"], generated=["en"])) == ("en", False)
+
+
+def test_pick_transcript_takes_another_language_human_made_first():
+    assert _pick(_tlist(generated=["fr"])) == ("fr", True)
+    assert _pick(_tlist(manual=["es"], generated=["fr"])) == ("es", False)
+
+
+def test_pick_transcript_reraises_when_there_is_no_track():
+    import pytest
+    from youtube_transcript_api._errors import NoTranscriptFound
+
+    with pytest.raises(NoTranscriptFound):
+        _pick(_tlist())

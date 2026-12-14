@@ -1,6 +1,8 @@
 """WO-2005: the audio lane takes every captions failure Whisper can fix,
 not only "captions are disabled", and pages already tried and stuck are
-queued on start without a YouTube request.
+queued on start without a YouTube request. A page whose only captions are
+not in English goes back to the captions lane (which now takes any
+language), never to Whisper.
 
 The detail strings come from the real drip log
 (tests/fixtures/youtube_drip/wo2005_drip_log_excerpt.log, copied verbatim
@@ -32,12 +34,12 @@ HAM_NORD = "ham-nord-qc"
 # slug in the fixture log -> (reason, send to Whisper)
 EXPECTED = {
     BOSSIER: ("video_unplayable", False),
-    PORT_HOPE: ("no_english_captions", True),
+    PORT_HOPE: ("other_language_captions", False),
     MIDDLETOWN: ("captions_disabled", True),
     ALBION: ("captions_disabled", True),
     GONE: ("video_gone", False),
     HAM_NORD: ("other", False),
-    SAINT_FREDERIC: ("no_english_captions", True),
+    SAINT_FREDERIC: ("other_language_captions", False),
 }
 
 
@@ -67,7 +69,10 @@ def test_full_untruncated_details_classify_the_same():
         "caused by: No transcripts were found for any of the requested "
         "language codes: ('en',)"
     )
-    assert yd.classify_caption_detail(full_no_en) == ("no_english_captions", True)
+    assert yd.classify_caption_detail(full_no_en) == (
+        "other_language_captions",
+        False,
+    )
     # No real page in the 84 had this result; the string is process_one's own.
     assert yd.classify_caption_detail(
         "transcript fetch returned no usable segments"
@@ -97,13 +102,10 @@ def test_requeue_takes_only_whisper_fixable_untried_pages():
     # a non-YouTube backlog page is not this lane's
     pages.append(_page("direct-one", video_format="mp4"))
     data["captions_done"]["direct-one"] = "failed"
-    details["direct-one"] = details[PORT_HOPE]
+    details["direct-one"] = details[ALBION]
     added = yd.requeue_stuck_for_audio(data, pages, details)
-    assert added == [
-        (PORT_HOPE, "no_english_captions"),
-        (ALBION, "captions_disabled"),
-    ]
-    assert [p["video_format"] for p in data["audio_queue"]] == ["youtube", "youtube"]
+    assert added == [(ALBION, "captions_disabled")]
+    assert [p["video_format"] for p in data["audio_queue"]] == ["youtube"]
     # running it again adds nothing (safe on every start)
     assert yd.requeue_stuck_for_audio(data, pages, details) == []
 
@@ -152,7 +154,7 @@ def _run_captions(tmp_path, monkeypatch, result, lanes=("captions", "audio")):
 
 @pytest.mark.parametrize(
     "slug,status",
-    [(PORT_HOPE, "failed"), (ALBION, "skipped"), (MIDDLETOWN, "skipped")],
+    [(ALBION, "skipped"), (MIDDLETOWN, "skipped")],
 )
 def test_lane_captions_queues_whisper_fixable_results(
     tmp_path, monkeypatch, slug, status
@@ -164,7 +166,7 @@ def test_lane_captions_queues_whisper_fixable_results(
     assert data["captions_done"]["p1"] == status
 
 
-@pytest.mark.parametrize("slug", [BOSSIER, HAM_NORD])
+@pytest.mark.parametrize("slug", [BOSSIER, HAM_NORD, PORT_HOPE])
 def test_lane_captions_does_not_queue_other_failures(tmp_path, monkeypatch, slug):
     data = _run_captions(
         tmp_path, monkeypatch, {"status": "failed", "detail": _details()[slug]}
@@ -229,14 +231,30 @@ def test_requeue_on_start_reads_archive_and_logs_only(tmp_path, monkeypatch):
             ]
         }
     )
-    added = asyncio.run(yd.requeue_stuck_audio_on_start(session, state, tmp_path))
-    assert added == [
-        (SAINT_FREDERIC, "no_english_captions"),
-        (MIDDLETOWN, "captions_disabled"),
-    ]
+    added, retry = asyncio.run(
+        yd.requeue_stuck_audio_on_start(session, state, tmp_path)
+    )
+    assert added == [(MIDDLETOWN, "captions_disabled")]
+    assert retry == [PORT_HOPE, SAINT_FREDERIC]
     assert session.urls and all("youtube.com" not in u for u in session.urls)
     saved = yd.State(tmp_path / "state.json").data
-    assert [p["slug"] for p in saved["audio_queue"]] == [SAINT_FREDERIC, MIDDLETOWN]
+    assert [p["slug"] for p in saved["audio_queue"]] == [MIDDLETOWN]
+    # back on the captions lane's list, and remembered
+    assert SAINT_FREDERIC not in saved["captions_done"]
+    assert saved["captions_language_retried"] == [PORT_HOPE, SAINT_FREDERIC]
+
+
+def test_reset_for_caption_retry_happens_once_per_page():
+    details = _details()
+    data = yd._empty_state()
+    for slug in EXPECTED:
+        data["captions_done"][slug] = "failed"
+    assert yd.reset_for_caption_retry(data, details) == [PORT_HOPE, SAINT_FREDERIC]
+    assert set(data["captions_done"]) == set(EXPECTED) - {PORT_HOPE, SAINT_FREDERIC}
+    # the lane tries again and fails the same way: not reset a second time
+    data["captions_done"][PORT_HOPE] = "failed"
+    assert yd.reset_for_caption_retry(data, details) == []
+    assert data["captions_done"][PORT_HOPE] == "failed"
 
 
 def test_audio_job_that_keeps_timing_out_is_given_up(tmp_path, monkeypatch):

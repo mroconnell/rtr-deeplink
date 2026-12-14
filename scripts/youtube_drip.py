@@ -22,9 +22,10 @@ the daily launchd burst was blocked within 9-38 pages every morning):
             (tier3_auto_transcription_queue_probe.local.csv), not the
             tracked sidecar CSV -- see `advance` below.
   audio     pages whose captions the lane could not use but whose video
-            plays (WO-2005: captions disabled, no English track, empty
-            track; see CAPTION_REASON_RULES; already-tried ones are queued
-            on start) -> audio download + local Whisper via
+            plays (WO-2005: captions disabled or an empty track; see
+            CAPTION_REASON_RULES; already-tried ones are queued on start.
+            A video with only non-English captions goes back to the
+            captions lane instead, which now takes any language) -> audio download + local Whisper via
             scripts/transcribe_backlog_locally.process_one(), capped per day
             because YouTube blocked this office's address after three
             downloads in a row on 2026-09-09. WO-1969: readers' "Request
@@ -560,10 +561,12 @@ CAPTION_REASON_RULES: Tuple[Tuple[str, str, bool], ...] = (
     # said "captions are disabled", so before WO-2005 these never reached
     # the audio queue.
     ("TranscriptsDisabled", "captions_disabled", True),
-    # A captions track exists, but not in English (the lane asks for
-    # 'en'). Mostly Quebec meetings with French auto-captions. Whisper
-    # detects the spoken language itself.
-    ("NoTranscriptFound", "no_english_captions", True),
+    # A captions track exists, but not in English. Mostly Quebec meetings
+    # with French tracks. Not Whisper's: audio downloads are the scarcest
+    # budget, and since WO-2005 fetch_youtube_transcripts.pick_transcript()
+    # takes a track in any language. These pages go back to the captions
+    # lane once (reset_for_caption_retry()).
+    ("NoTranscriptFound", "other_language_captions", False),
     ("transcript fetch returned no usable segments", "empty_captions", True),
 )
 
@@ -646,6 +649,30 @@ def requeue_stuck_for_audio(
         have.add(slug)
         added.append((slug, reason))
     return added
+
+
+def reset_for_caption_retry(data: dict, details: Dict[str, str]) -> List[str]:
+    """WO-2005: let the captions lane try again, once, each page it failed
+    only because its captions track was not in English. Before WO-2005 the
+    lane asked for English only; it now takes any language. Removing the
+    page from captions_done puts it back on the lane's list; the slug is
+    remembered in captions_language_retried so a page that fails again is
+    not reset on every start. Returns the slugs reset."""
+    done = data.get("captions_done") or {}
+    retried = data.setdefault("captions_language_retried", [])
+    seen = set(retried)
+    reset: List[str] = []
+    for slug, status in list(done.items()):
+        if status == "ingested" or slug in seen:
+            continue
+        reason, _ = classify_caption_detail(details.get(slug, ""))
+        if reason != "other_language_captions":
+            continue
+        del done[slug]
+        retried.append(slug)
+        seen.add(slug)
+        reset.append(slug)
+    return reset
 
 
 def pick_audio_page(
@@ -881,6 +908,9 @@ def _empty_state() -> dict:
         # reason a page was skipped or failed; captions_done keeps only
         # the status).
         "captions_detail": {},
+        # WO-2005: pages given back to the captions lane once because their
+        # only captions were not in English (never reset twice).
+        "captions_language_retried": [],
         "blocked_until": 0.0,
         "block_level": 0,
         "audio_blocked_until": 0.0,
@@ -2313,7 +2343,9 @@ async def requeue_stuck_audio_on_start(
     session: aiohttp.ClientSession, state: State, state_dir: Path
 ) -> List[Tuple[str, str]]:
     """WO-2005: on start, move pages the captions lane already tried, and
-    Whisper can fix, into the audio queue (requeue_stuck_for_audio()).
+    Whisper can fix, into the audio queue (requeue_stuck_for_audio()), and
+    give pages with only non-English captions back to the captions lane
+    once (reset_for_caption_retry()). Returns (added, reset).
     Reads the Archive's two YouTube lists and this drip's own logs; makes
     no YouTube request. Safe to run on every start: a page already queued
     or tried by Whisper is left alone."""
@@ -2332,8 +2364,9 @@ async def requeue_stuck_audio_on_start(
     details = caption_details_from_logs(logs)
     details.update(state.data.get("captions_detail") or {})
     added = requeue_stuck_for_audio(state.data, pages, details)
+    retry = reset_for_caption_retry(state.data, details)
     state.save()
-    return added
+    return added, retry
 
 
 def vimeo_audio_item(page: dict) -> dict:
@@ -2527,7 +2560,14 @@ async def run(args) -> None:
             )
         if "audio" in lanes and kind == "youtube":
             try:
-                added = await requeue_stuck_audio_on_start(session, state, state_dir)
+                added, retry = await requeue_stuck_audio_on_start(
+                    session, state, state_dir
+                )
+                logger.info(
+                    "gave %d page(s) with only non-English captions back to "
+                    "the captions lane (WO-2005)",
+                    len(retry),
+                )
                 by_reason: Dict[str, int] = {}
                 for _slug, reason in added:
                     by_reason[reason] = by_reason.get(reason, 0) + 1

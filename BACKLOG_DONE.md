@@ -72417,26 +72417,26 @@ The Drive lines sit first in the queue (from line 35). The saved state showed no
 
 **What was found.** The audio lane (Whisper on the drip Mac) only took a page whose captions result said "captions are disabled". The dashboard row "YouTube pages stuck (captions skipped or failed, in no queue)" held 84 pages. Their real reasons, read from `~/.rtr/youtube_drip/drip.log` and the stdout logs (the state file kept only the status):
 
-| Reason in the captions result | Count of 84 | Goes to Whisper |
+| Reason in the captions result | Count of 84 | Where it goes now |
 |---|---|---|
-| `NoTranscriptFound`: a captions track exists, not in English (mostly Quebec, French) | 51 | yes |
-| Captions disabled (either wording), and Whisper already tried the page (`audio_done` = skipped) | 19 | no (never again) |
-| Captions disabled via `TranscriptsDisabled`, never queued | 5 | yes |
-| Captions disabled via yt-dlp, not in the audio queue (cause not recorded) | 1 | yes |
-| Video unavailable (removed or private) | 5 | no |
-| `VideoUnplayable`: a live event that "will begin" | 2 | no |
-| `ReadTimeout` talking to YouTube | 1 | no |
+| `NoTranscriptFound`: a captions track exists, not in English (mostly Quebec, French) | 51 | captions lane, once more, in any language |
+| Captions disabled (either wording), and Whisper already tried the page (`audio_done` = skipped) | 19 | nowhere (never again) |
+| Captions disabled via `TranscriptsDisabled`, never queued | 5 | Whisper |
+| Captions disabled via yt-dlp, not in the audio queue (cause not recorded) | 1 | Whisper |
+| Video unavailable (removed or private) | 5 | nowhere |
+| `VideoUnplayable`: a live event that "will begin" | 2 | nowhere (see BACKLOG.md) |
+| `ReadTimeout` talking to YouTube | 1 | nowhere (see BACKLOG.md) |
 
-So 57 go to Whisper. The `TranscriptsDisabled` pages were missed because that path's detail never says "captions are disabled", although it records the same marker.
+The `TranscriptsDisabled` pages were missed because that path's detail never says "captions are disabled", although it records the same marker. The 51 failed because `fetch_youtube_transcripts.fetch_transcript()` asked the library for English only.
 
-**What changed.** In `scripts/youtube_drip.py`:
-- `CAPTION_REASON_RULES` / `classify_caption_detail()`: one explicit table from detail text to a reason and "send to Whisper". Captions disabled (both wordings), no English track and an empty track go; a gone video, a live event not started, and anything unnamed (timeouts) do not.
+**What changed.**
+- `scripts/fetch_youtube_transcripts.py`: new `pick_transcript()`. English first, exactly as before; else the first track in any language, human-made before generated (the same fallback as `YouTubeAssetFinder._pick_caption_track()`). `fetch_transcript()` now calls `list()` then `.fetch()` on the chosen track: the same two requests the library's own `fetch()` made. The language goes to the Archive as `transcript_language`, as before.
+- `scripts/youtube_drip.py`: `CAPTION_REASON_RULES` / `classify_caption_detail()`, one explicit table from detail text to a reason and "send to Whisper". Only captions disabled (both wordings) and an empty track go to Whisper. A non-English-only page is "other_language_captions" and never goes to Whisper (audio downloads are the scarcest budget, 6 a day).
 - `lane_captions()` queues by that table, keeps the detail in a new state key `captions_detail`, and no longer queues a page twice.
-- `requeue_stuck_audio_on_start()` runs on every start of the YouTube process with the audio lane. It reads `/internal/transcript-wanted` and `/internal/transcription-backlog` (Archive only) and the drip's own logs, and queues the eligible pages. No YouTube request. A page in `audio_done` is never queued again.
+- On every start of the YouTube process with the audio lane, `requeue_stuck_audio_on_start()` queues the eligible already-tried pages for Whisper, and `reset_for_caption_retry()` takes each "other_language_captions" page out of `captions_done` once (remembered in `captions_language_retried`), so the captions lane tries it again. It reads `/internal/transcript-wanted`, `/internal/transcription-backlog` and the drip's own logs. No YouTube request. A page in `audio_done` is never queued again.
 - An audio job that raises or times out 3 times (`AUDIO_MAX_STRIKES`) is recorded as `failed` in `audio_done`, so it cannot keep taking download slots.
 - The daily cap and the 1-of-N reader-request rule are unchanged.
 
-**Checked.** `tests/test_youtube_drip_wo2005.py` (19 tests) on real detail lines copied from `drip.log` (`tests/fixtures/youtube_drip/wo2005_drip_log_excerpt.log`). An offline run of the new functions on a copy of the live state and the Archive's lists added exactly the 57 pages above and nothing outside the 84.
+**Checked.** 20 tests in `tests/test_youtube_drip_wo2005.py` on real detail lines copied from `drip.log` (`tests/fixtures/youtube_drip/wo2005_drip_log_excerpt.log`); 3 `pick_transcript()` tests in `tests/test_fetch_youtube_transcripts.py`, built from the installed library's own `TranscriptList`/`Transcript` classes (synthetic language mix). An offline run on a copy of the live state and the Archive's lists queued exactly the 6 for Whisper and gave 52 back to the captions lane: the 51, plus one page (sabine-county-tx-kinetic-fiber-internet) that has the same result but is no longer on either Archive list, so the lane will not pick it.
 
-**Caution.** Needs a restart of the YouTube drip to take effect. At 6 downloads a day the 57 take about 10 days. The 51 non-English pages could take their existing captions track instead; see BACKLOG.md's "Take a YouTube meeting's non-English captions" entry. The 3 passing failures are in "The drip's captions lane never retries a page" entry.
-
+**Caution.** Not yet checked against a real non-English video: that needs a YouTube request, which only the drip Mac makes. The first one after restart (for example saint-fr-d-ric-qc, `em932qgjLI8`) is the live check. A French auto-generated track may read worse than Whisper would; compare one page before trusting all 51. Needs a restart of the YouTube drip to take effect. The 51 cost one caption request each in the shared gate (about 3 hours at the normal spacing).

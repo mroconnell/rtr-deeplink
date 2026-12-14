@@ -96,6 +96,7 @@ from dotenv import load_dotenv  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.platforms.youtube import (  # noqa: E402
+    TARGET_LANGUAGE,
     YOUTUBE_CAPTIONS_DISABLED_MARKER,
     YOUTUBE_VIDEO_UNAVAILABLE_MARKER,
     YouTubeAssetFinder,
@@ -266,12 +267,37 @@ def snippets_to_segments(snippets) -> List[dict]:
     return cues
 
 
+def pick_transcript(transcript_list):
+    """The track to fetch from a youtube-transcript-api TranscriptList.
+
+    English first, exactly as before (`find_transcript(("en",))`: a
+    human-made English track, else YouTube's generated one). WO-2005
+    (2026-12-14): with no English track, take the first track in any
+    language, human-made before generated -- the library lists manual
+    tracks first. This matches YouTubeAssetFinder._pick_caption_track()'s
+    own any-language fallback. Before this, such a video failed with
+    NoTranscriptFound: 51 of 84 stuck YouTube pages on 2026-12-14, mostly
+    Quebec meetings with French tracks.
+
+    Picking makes no request; the caller's `.fetch()` makes the one it
+    always made. Re-raises NoTranscriptFound when the list is empty."""
+    try:
+        return transcript_list.find_transcript((TARGET_LANGUAGE,))
+    except Exception as e:
+        if type(e).__name__ != "NoTranscriptFound":
+            raise
+        for transcript in transcript_list:
+            return transcript
+        raise
+
+
 def fetch_transcript(video_id: str):
     """Returns (segments, language_code). Lazy-imports the library so the
-    conversion logic above stays testable without it installed."""
+    conversion logic above stays testable without it installed. Same
+    requests as the library's own fetch(): list, then one track."""
     from youtube_transcript_api import YouTubeTranscriptApi
 
-    transcript = YouTubeTranscriptApi().fetch(video_id)
+    transcript = pick_transcript(YouTubeTranscriptApi().list(video_id)).fetch()
     return snippets_to_segments(transcript.snippets), transcript.language_code
 
 
