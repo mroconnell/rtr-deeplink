@@ -128,3 +128,88 @@ async def test_page_segment_texts_keeps_only_corpus_fields_per_version():
         [{"start": 0, "end": 1, "text": "first version text"}],
         [{"start": 5, "end": 6, "text": "second"}],
     ]
+
+
+async def test_prune_script_keeps_default_newest_and_captions():
+    """scripts/prune_transcript_versions.py (WO-1996): on a page with many
+    near-copy Whisper versions it keeps the default, the newest N and any
+    non-Whisper version, unlinks jobs from what it deletes, and leaves a
+    dry run untouched. Synthetic rows; the shape is the real
+    TranscriptVersion/TranscriptionJob schema."""
+    from datetime import datetime, timedelta, timezone
+
+    from archive.db.models import TranscriptionJob
+    from scripts.prune_transcript_versions import prune_page, versions_to_delete
+
+    url = "https://example.granicus.com/player/clip/finish-write-memory-prune"
+    await crud.ingest_resolution(_payload(url), url)
+    base = datetime(2026, 10, 1, tzinfo=timezone.utc)
+    async with async_session() as session:
+        page = await _page_and_versions(session, url)
+        caption = (
+            (
+                await session.execute(
+                    select(TranscriptVersion).where(
+                        TranscriptVersion.meeting_page_id == page.id
+                    )
+                )
+            )
+            .scalars()
+            .one()
+        )
+        caption.source = "sourced"
+        whisper = []
+        for i in range(8):
+            v = TranscriptVersion(
+                meeting_page_id=page.id,
+                language="en",
+                source="transcribed",
+                is_default=False,
+                segments=[{"start": 0, "end": 1, "text": f"copy {i}"}],
+                transcript_warnings=[],
+                content_hash=f"prune-{i}",
+                created_at=base + timedelta(days=i),
+            )
+            session.add(v)
+            whisper.append(v)
+        await session.flush()
+        await crud.promote_transcript_version(session, page.id, whisper[0].id)
+        job = TranscriptionJob(
+            meeting_page_id=page.id,
+            requester_email="auto@example.com",
+            status="failed",
+            media_url="",
+            media_kind="video",
+            probed_duration_seconds=0,
+            chunk_size_seconds=1,
+            total_chunks=1,
+            transcript_version_id=whisper[1].id,
+        )
+        session.add(job)
+        await session.commit()
+        page_id, ids = page.id, [v.id for v in whisper]
+        caption_id, job_id = caption.id, job.id
+
+    dry = await prune_page(page_id, keep_newest=3, apply=False)
+    assert (dry["versions"], dry["delete"]) == (9, 4)
+
+    done = await prune_page(page_id, keep_newest=3, apply=True)
+    assert done["applied"] is True
+    async with async_session() as session:
+        left = set(
+            (
+                await session.execute(
+                    select(TranscriptVersion.id).where(
+                        TranscriptVersion.meeting_page_id == page_id
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        unlinked = await session.get(TranscriptionJob, job_id)
+    # default (copy 0), newest 3 (copies 5-7), the caption version.
+    assert left == {caption_id, ids[0], ids[5], ids[6], ids[7]}
+    assert unlinked.transcript_version_id is None
+
+    assert versions_to_delete([(1, True, "transcribed", base)], 5) == []

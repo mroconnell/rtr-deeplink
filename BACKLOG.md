@@ -1245,8 +1245,8 @@ of human step they need.
 - **[NEEDS-AUDIT] Two Cablecast pages hold over 1,000 near-copy transcripts each (found 2026-12-13, WO-1996).**
   - **Issue**: page 4787 (Portage MI council 8-11-2026) has 1,569 transcript versions and page 4790 (Hamilton OH council 8-12-26) has 1,197, nearly all our own Whisper runs of the same meeting (40-58 a day from 2026-10-05 to 11-12, the re-queue loop in WO-1981). No other page has more than 20. WO-1996 stopped the finishing write from reading them all, so the workers no longer crash on these pages.
   - **Impact**: the version picker on both pages lists over 1,000 entries, and `scripts/backfill_search_corpus.py` / `scripts/backfill_meeting_highlights.py` still read every version of a page and could run out of memory on these two.
-  - **Next action**: with Ryan's yes, delete the near-duplicate `transcribed` versions on 4787 and 4790, keeping the default and the newest few; run it from the Render shell.
-  - **Constraint**: a delete in production; needs Ryan's yes.
+  - **Next action**: Ryan said yes on 2026-12-13 (keep the default and the newest 5). After WO-1996 is deployed to rtr-deeplink-archive, run `python scripts/prune_transcript_versions.py --page-id 4787 --page-id 4790` in that service's Render shell, check the counts, then re-run with `--apply`.
+  - **Constraint**: a delete in production; Archive Render shell only.
   - **History**: `BACKLOG_DONE.md` WO-1996 and WO-1981.
 
 - **[NEEDS-AUDIT] Two pages for one Portage MI meeting: auto-generation's re-resolve lands on a different page than its candidate (found 2026-11-12, WO-1981).**
