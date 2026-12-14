@@ -533,45 +533,56 @@ def test_restrict_to_slugs_filters_to_requested_slugs(tmp_path, capsys):
 
 
 # WO-2005: pick_transcript() takes English first, else any language,
-# human-made before generated. Synthetic: built from the installed
-# youtube-transcript-api's own TranscriptList/Transcript classes (no
-# network; nothing is fetched). The language mix is invented -- the drip
-# log cuts NoTranscriptFound details before the library lists a video's
-# languages, so no real page's list is on file.
-def _tlist(manual=(), generated=()):
-    from youtube_transcript_api._transcripts import Transcript, TranscriptList
-
-    def t(code, gen):
-        return Transcript(None, "em932qgjLI8", f"https://x/{code}", code, code, gen, [])
-
-    return TranscriptList(
-        "em932qgjLI8",
-        {c: t(c, False) for c in manual},
-        {c: t(c, True) for c in generated},
-        [],
-    )
+# human-made before generated. Synthetic: CI does not install
+# youtube-transcript-api (it is lazy-imported), so _FakeList copies the
+# two behaviours pick_transcript() relies on from youtube_transcript_api
+# 1.2.4's TranscriptList (_transcripts.py): find_transcript() checks
+# manual then generated per language code and raises NoTranscriptFound,
+# and iteration yields manual tracks before generated ones. The language
+# mix is invented -- the drip log cuts NoTranscriptFound details before
+# the library lists a video's languages.
+class NoTranscriptFound(Exception):
+    pass
 
 
-def _pick(tl):
+class _FakeList:
+    def __init__(self, manual=(), generated=()):
+        def t(code, gen):
+            return SimpleNamespace(language_code=code, is_generated=gen)
+
+        self.manual = {c: t(c, False) for c in manual}
+        self.generated = {c: t(c, True) for c in generated}
+
+    def find_transcript(self, codes):
+        for code in codes:
+            for d in (self.manual, self.generated):
+                if code in d:
+                    return d[code]
+        raise NoTranscriptFound(codes)
+
+    def __iter__(self):
+        return iter([*self.manual.values(), *self.generated.values()])
+
+
+def _pick(manual=(), generated=()):
     from fetch_youtube_transcripts import pick_transcript
 
-    chosen = pick_transcript(tl)
+    chosen = pick_transcript(_FakeList(manual, generated))
     return chosen.language_code, chosen.is_generated
 
 
 def test_pick_transcript_keeps_english_first():
-    assert _pick(_tlist(manual=["fr"], generated=["en"])) == ("en", True)
-    assert _pick(_tlist(manual=["en"], generated=["en"])) == ("en", False)
+    assert _pick(manual=["fr"], generated=["en"]) == ("en", True)
+    assert _pick(manual=["en"], generated=["en"]) == ("en", False)
 
 
 def test_pick_transcript_takes_another_language_human_made_first():
-    assert _pick(_tlist(generated=["fr"])) == ("fr", True)
-    assert _pick(_tlist(manual=["es"], generated=["fr"])) == ("es", False)
+    assert _pick(generated=["fr"]) == ("fr", True)
+    assert _pick(manual=["es"], generated=["fr"]) == ("es", False)
 
 
 def test_pick_transcript_reraises_when_there_is_no_track():
     import pytest
-    from youtube_transcript_api._errors import NoTranscriptFound
 
     with pytest.raises(NoTranscriptFound):
-        _pick(_tlist())
+        _pick()
