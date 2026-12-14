@@ -72412,3 +72412,31 @@ The Drive lines sit first in the queue (from line 35). The saved state showed no
 **Checked.** 8 new tests. `tests/test_youtube_drip.py` drives `tick()` with three real queue lines (two Drive, one hamden.org) and reads the state back from disk: turn 1 asks Drive once, turn 2 feeds hamden.org, the deferral and strike are saved. With the one-line fix removed, 3 of the new tests fail. Other tests: host backoff ends, parking after 6 refusals, an `[OK]` still clears strikes, Drive host key, and the feed's Drive and non-Drive no-video cases. No live request was made.
 
 **Caution.** Why Drive serves its virus-scan page even to the "Download anyway" form is not proven. A single fresh request on 2026-12-14 got the real file, which fits Drive refusing repeated requests, but that is not measured. The host backoff cuts Drive to about 6 requests a day while it refuses. A deleted Drive file may also answer the resolver with a page, so it now waits about five days before it is parked, instead of being dropped at once. The 7 wrongly recorded lines need the state cleanup in BACKLOG.md's "Retry the Drive meetings" entry.
+
+## [Done 2026-12-14] WO-2005: the YouTube audio lane takes every captions failure Whisper can fix, and the stuck pages are queued on start
+
+**What was found.** The audio lane (Whisper on the drip Mac) only took a page whose captions result said "captions are disabled". The dashboard row "YouTube pages stuck (captions skipped or failed, in no queue)" held 84 pages. Their real reasons, read from `~/.rtr/youtube_drip/drip.log` and the stdout logs (the state file kept only the status):
+
+| Reason in the captions result | Count of 84 | Goes to Whisper |
+|---|---|---|
+| `NoTranscriptFound`: a captions track exists, not in English (mostly Quebec, French) | 51 | yes |
+| Captions disabled (either wording), and Whisper already tried the page (`audio_done` = skipped) | 19 | no (never again) |
+| Captions disabled via `TranscriptsDisabled`, never queued | 5 | yes |
+| Captions disabled via yt-dlp, not in the audio queue (cause not recorded) | 1 | yes |
+| Video unavailable (removed or private) | 5 | no |
+| `VideoUnplayable`: a live event that "will begin" | 2 | no |
+| `ReadTimeout` talking to YouTube | 1 | no |
+
+So 57 go to Whisper. The `TranscriptsDisabled` pages were missed because that path's detail never says "captions are disabled", although it records the same marker.
+
+**What changed.** In `scripts/youtube_drip.py`:
+- `CAPTION_REASON_RULES` / `classify_caption_detail()`: one explicit table from detail text to a reason and "send to Whisper". Captions disabled (both wordings), no English track and an empty track go; a gone video, a live event not started, and anything unnamed (timeouts) do not.
+- `lane_captions()` queues by that table, keeps the detail in a new state key `captions_detail`, and no longer queues a page twice.
+- `requeue_stuck_audio_on_start()` runs on every start of the YouTube process with the audio lane. It reads `/internal/transcript-wanted` and `/internal/transcription-backlog` (Archive only) and the drip's own logs, and queues the eligible pages. No YouTube request. A page in `audio_done` is never queued again.
+- An audio job that raises or times out 3 times (`AUDIO_MAX_STRIKES`) is recorded as `failed` in `audio_done`, so it cannot keep taking download slots.
+- The daily cap and the 1-of-N reader-request rule are unchanged.
+
+**Checked.** `tests/test_youtube_drip_wo2005.py` (19 tests) on real detail lines copied from `drip.log` (`tests/fixtures/youtube_drip/wo2005_drip_log_excerpt.log`). An offline run of the new functions on a copy of the live state and the Archive's lists added exactly the 57 pages above and nothing outside the 84.
+
+**Caution.** Needs a restart of the YouTube drip to take effect. At 6 downloads a day the 57 take about 10 days. The 51 non-English pages could take their existing captions track instead; see BACKLOG.md's "Take a YouTube meeting's non-English captions" entry. The 3 passing failures are in "The drip's captions lane never retries a page" entry.
+

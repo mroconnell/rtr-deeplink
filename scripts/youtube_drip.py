@@ -21,8 +21,10 @@ the daily launchd burst was blocked within 9-38 pages every morning):
             WO-144 probe rows go to a LOCAL, gitignored buffer
             (tier3_auto_transcription_queue_probe.local.csv), not the
             tracked sidecar CSV -- see `advance` below.
-  audio     pages the captions lane marked "captions are disabled" ->
-            audio download + local Whisper via
+  audio     pages whose captions the lane could not use but whose video
+            plays (WO-2005: captions disabled, no English track, empty
+            track; see CAPTION_REASON_RULES; already-tried ones are queued
+            on start) -> audio download + local Whisper via
             scripts/transcribe_backlog_locally.process_one(), capped per day
             because YouTube blocked this office's address after three
             downloads in a row on 2026-09-09. WO-1969: readers' "Request
@@ -275,6 +277,10 @@ DEFAULT_DIRECT_LOW_WATER = 10
 # logged and retried after this fixed pause. Not the block ladder: a flaky
 # Archive is a different failure from a YouTube block and gets no escalation.
 TRANSIENT_ERROR_SLEEP_SECONDS = 300.0
+
+# WO-2005: an audio job that raised or timed out this many times is
+# recorded in audio_done as "failed" and never tried again.
+AUDIO_MAX_STRIKES = 3
 
 # WO-1992: skip reasons that mean the page was dropped before any download.
 NO_DOWNLOAD_SKIP_PREFIXES = (
@@ -532,6 +538,116 @@ def audio_page_from_export_row(row: dict) -> Optional[dict]:
     }
 
 
+# WO-2005: why the captions lane did not get a transcript, read from its
+# result detail, and whether the audio lane (Whisper) can fix it. Whisper
+# can only help when the video plays but there are no usable captions. A
+# dead video, or one that will not play yet, fails the download too.
+# First match wins; the gone/unplayable rules come first on purpose.
+# The detail strings are real (drip.log, 2026-09-11 to 2026-12-14); see
+# tests/fixtures/youtube_drip/wo2005_caption_details.json.
+CAPTION_REASON_RULES: Tuple[Tuple[str, str, bool], ...] = (
+    # (text in the detail, reason, send to Whisper)
+    ("video is unavailable", "video_gone", False),
+    ("VideoUnavailable", "video_gone", False),
+    # youtube-transcript-api only leaves this as a non-permanent "failed"
+    # when the reason says a live event "will begin" (see
+    # fetch_youtube_transcripts._classify_transcript_api_failure): there is
+    # no recording yet, so there is nothing to download.
+    ("VideoUnplayable", "video_unplayable", False),
+    (YOUTUBE_CAPTIONS_DISABLED_MARKER, "captions_disabled", True),
+    ("captions are disabled", "captions_disabled", True),
+    # youtube-transcript-api's name for the same fact. Its detail never
+    # said "captions are disabled", so before WO-2005 these never reached
+    # the audio queue.
+    ("TranscriptsDisabled", "captions_disabled", True),
+    # A captions track exists, but not in English (the lane asks for
+    # 'en'). Mostly Quebec meetings with French auto-captions. Whisper
+    # detects the spoken language itself.
+    ("NoTranscriptFound", "no_english_captions", True),
+    ("transcript fetch returned no usable segments", "empty_captions", True),
+)
+
+
+def classify_caption_detail(detail: str) -> Tuple[str, bool]:
+    """(reason, send_to_whisper) for a captions-lane result detail. A
+    detail no rule names (a timeout, an Archive error) is ("other",
+    False): it is not a fact about the video, so it is not Whisper's."""
+    for text, reason, to_audio in CAPTION_REASON_RULES:
+        if text in (detail or ""):
+            return reason, to_audio
+    return "other", False
+
+
+def audio_item_from_page(page: dict) -> dict:
+    """The audio-queue entry for a YouTube page from the Archive."""
+    item = {
+        "slug": page["slug"],
+        "platform": page.get("platform") or "youtube",
+        "external_id": page.get("external_id"),
+        "source_url_normalized": page.get("source_url_normalized"),
+        "video_url": page.get("video_url"),
+        "video_format": "youtube",
+    }
+    if page.get("gov_id"):
+        item["gov_id"] = page["gov_id"]
+    return item
+
+
+_CAPTIONS_LOG_LINE = re.compile(
+    r"captions (?:INGESTED|SKIPPED|FAILED)\s+(\S+) -- (.*)$"
+)
+
+
+def caption_details_from_logs(paths: List[Path]) -> Dict[str, str]:
+    """WO-2005: the last captions-lane detail per slug, read from drip
+    logs (oldest file first). Before WO-2005 the state file kept only the
+    status, so the log is the only record of why a page was skipped."""
+    out: Dict[str, str] = {}
+    for path in paths:
+        try:
+            with path.open(encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    m = _CAPTIONS_LOG_LINE.search(line.rstrip("\n"))
+                    if m:
+                        out[m.group(1)] = m.group(2).strip()
+        except OSError:
+            continue
+    return out
+
+
+def requeue_stuck_for_audio(
+    data: dict, pages: List[dict], details: Dict[str, str]
+) -> List[Tuple[str, str]]:
+    """WO-2005: put pages the captions lane already tried, and Whisper can
+    fix, into the audio queue. No YouTube request: `pages` comes from the
+    Archive, `details` from the state file and logs.
+
+    A page is taken only when it is a YouTube page, its captions result
+    was not "ingested", its reason sends it to Whisper, and it is in
+    neither audio_queue nor audio_done (a page Whisper already tried is
+    never queued again). Returns [(slug, reason)] for what was added."""
+    done = data.get("captions_done") or {}
+    have = {p.get("slug") for p in data.get("audio_queue") or []}
+    have |= set(data.get("audio_done") or {})
+    added: List[Tuple[str, str]] = []
+    for page in pages:
+        slug = page.get("slug")
+        if not slug or slug in have or done.get(slug) in (None, "ingested"):
+            continue
+        # transcript-wanted lists only YouTube videos and sends no
+        # video_format (its platform can be "escribe"); the backlog list
+        # sends video_format, and only "youtube" is this lane's.
+        if (page.get("video_format") or "youtube").lower() != "youtube":
+            continue
+        reason, to_audio = classify_caption_detail(details.get(slug, ""))
+        if not to_audio:
+            continue
+        data.setdefault("audio_queue", []).append(audio_item_from_page(page))
+        have.add(slug)
+        added.append((slug, reason))
+    return added
+
+
 def pick_audio_page(
     requests: List[dict],
     queue: List[dict],
@@ -761,6 +877,10 @@ def _empty_state() -> dict:
         "prefer": [],
         "audio_queue": [],
         "audio_done": {},
+        # WO-2005: the captions lane's last result detail per slug (the
+        # reason a page was skipped or failed; captions_done keeps only
+        # the status).
+        "captions_detail": {},
         "blocked_until": 0.0,
         "block_level": 0,
         "audio_blocked_until": 0.0,
@@ -1070,20 +1190,15 @@ class Drip:
             self.state.bump("captions_marked")
             if "video is unavailable" in detail:
                 await self._dead_video_followup(session, page, detail)
-            if "captions are disabled" in detail and "audio" in self.lanes:
-                self.state.data["audio_queue"].append(
-                    {
-                        "slug": slug,
-                        "platform": page.get("platform") or "youtube",
-                        "external_id": page.get("external_id"),
-                        "source_url_normalized": page.get("source_url_normalized"),
-                        "video_url": page.get("video_url"),
-                        "video_format": "youtube",
-                    }
-                )
         else:
             self.state.bump("captions_failed")
         self.state.data["captions_done"][slug] = status
+        # WO-2005: keep the reason, so a later start can still tell why.
+        self.state.data.setdefault("captions_detail", {})[slug] = detail[:300]
+        if status != "ingested" and "audio" in self.lanes:
+            # WO-2005: every reason Whisper can fix, not only "captions
+            # are disabled" (see CAPTION_REASON_RULES).
+            requeue_stuck_for_audio(self.state.data, [page], {slug: detail})
         if slug in self.state.data["prefer"]:
             self.state.data["prefer"].remove(slug)
         self.state.data["block_level"] = 0
@@ -1743,6 +1858,20 @@ class Drip:
         # is recorded now; otherwise Whisper carries on and tick() records it.
         return True, self._reap_audio()
 
+    def _give_up_audio_if_struck_out(self, page: dict) -> None:
+        """WO-2005: an audio job that keeps raising or timing out is
+        recorded as failed after AUDIO_MAX_STRIKES tries, so it never
+        loops (each retry would cost a download slot)."""
+        key = f"audio|{page['slug']}"
+        if self.state.data.get("strikes", {}).get(key, 0) < AUDIO_MAX_STRIKES:
+            return
+        d = self.state.data
+        d["audio_queue"] = [p for p in d["audio_queue"] if p["slug"] != page["slug"]]
+        d["audio_done"][page["slug"]] = "failed"
+        self._alert(
+            f"{key} failed {AUDIO_MAX_STRIKES}x; recorded as failed, not retried"
+        )
+
     def _reap_audio(self) -> Optional[float]:
         """Records a finished background audio job. Returns a sleep when the
         job ended on a YouTube block signal (the whole drip pauses, as
@@ -1770,12 +1899,14 @@ class Drip:
                 f"{type(exc).__name__}: {exc}",
                 STRIKE_DEFER_AFTER_ERRORS,
             )
+            self._give_up_audio_if_struck_out(page)
             return None
         result = task.result()
         if result is None:
             self._item_failed(
                 "audio job timed out", f"over {self.audio_job_timeout / 3600:.0f}h", 1
             )
+            self._give_up_audio_if_struck_out(page)
             return None
         status, detail = (
             result["status"],
@@ -2178,6 +2309,33 @@ async def seed_audio_from_site(session: aiohttp.ClientSession, state: State) -> 
     return added
 
 
+async def requeue_stuck_audio_on_start(
+    session: aiohttp.ClientSession, state: State, state_dir: Path
+) -> List[Tuple[str, str]]:
+    """WO-2005: on start, move pages the captions lane already tried, and
+    Whisper can fix, into the audio queue (requeue_stuck_for_audio()).
+    Reads the Archive's two YouTube lists and this drip's own logs; makes
+    no YouTube request. Safe to run on every start: a page already queued
+    or tried by Whisper is left alone."""
+    from scripts import fetch_youtube_transcripts as fetch
+
+    pages = list(await fetch._get_wanted(session))
+    async with session.get(
+        f"{fetch._base_url()}/internal/transcription-backlog",
+        headers=fetch._headers(),
+        params={"include_resting": "true"},
+        timeout=aiohttp.ClientTimeout(total=300),
+    ) as r:
+        r.raise_for_status()
+        pages += (await r.json()).get("pages") or []
+    logs = sorted(state_dir.glob("stdout_*.log")) + [state_dir / "drip.log"]
+    details = caption_details_from_logs(logs)
+    details.update(state.data.get("captions_detail") or {})
+    added = requeue_stuck_for_audio(state.data, pages, details)
+    state.save()
+    return added
+
+
 def vimeo_audio_item(page: dict) -> dict:
     """The fields transcribe_backlog_locally.process_one() and its ingest
     need (WO-1997), gov_id included when the Archive sent one."""
@@ -2367,6 +2525,24 @@ async def run(args) -> None:
                 "seeded %d captions-disabled page(s) into the audio queue",
                 await seed_audio_from_site(session, state),
             )
+        if "audio" in lanes and kind == "youtube":
+            try:
+                added = await requeue_stuck_audio_on_start(session, state, state_dir)
+                by_reason: Dict[str, int] = {}
+                for _slug, reason in added:
+                    by_reason[reason] = by_reason.get(reason, 0) + 1
+                logger.info(
+                    "queued %d already-tried page(s) for audio (WO-2005): %s",
+                    len(added),
+                    ", ".join(f"{k}={v}" for k, v in sorted(by_reason.items()))
+                    or "none",
+                )
+            except Exception as e:  # the Archive may be slow; the drip still runs
+                logger.warning(
+                    "could not queue already-tried pages for audio: %s: %s",
+                    type(e).__name__,
+                    e,
+                )
         logger.info(
             "drip start: lanes=%s spacing=%.0fs audio/day=%d dry_run=%s state=%s",
             ",".join(lanes),
