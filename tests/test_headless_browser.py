@@ -241,3 +241,92 @@ async def test_guard_route_continues_a_request_to_an_allowed_address():
     await hb._guard_route(route)
     assert route.continued is True
     assert route.aborted is False
+
+
+# --- WO-1997: a page that IS a human check is never waited on --------------
+#
+# Fake Playwright objects (synthetic): these tests are about
+# fetch_via_browser()'s own control flow. The challenge HTML is Vimeo's real
+# Turnstile capture (tests/fixtures/vimeo/video_page_391007677_human_check.html).
+
+
+class _FakePage:
+    def __init__(self, html):
+        self.html = html
+        self.waits = []
+
+    async def goto(self, url, timeout=None):
+        return None
+
+    async def wait_for_timeout(self, ms):
+        self.waits.append(ms)
+
+    async def content(self):
+        return self.html
+
+
+class _FakeContext:
+    def __init__(self, page):
+        self.page = page
+        self.closed = False
+
+    async def route(self, pattern, handler):
+        return None
+
+    async def new_page(self):
+        return self.page
+
+    async def close(self):
+        self.closed = True
+
+
+class _FakeBrowser:
+    def __init__(self, page):
+        self.context = _FakeContext(page)
+
+    async def new_context(self, **kwargs):
+        return self.context
+
+
+def _fake_browser(monkeypatch, html):
+    page = _FakePage(html)
+    browser = _FakeBrowser(page)
+
+    async def _get():
+        return browser
+
+    async def _ok(url):
+        return None
+
+    monkeypatch.setattr(hb, "_get_browser", _get)
+    monkeypatch.setattr(hb, "check_destination", _ok)
+    return page, browser
+
+
+async def test_fetch_via_browser_returns_a_challenge_page_at_once(monkeypatch):
+    from app.platforms.vimeo import _looks_like_challenge_page
+    from conftest import load_fixture
+
+    challenge = load_fixture("vimeo", "video_page_391007677_human_check.html")
+    page, browser = _fake_browser(monkeypatch, challenge)
+    html = await hb.fetch_via_browser(
+        "https://player.vimeo.com/video/1219600094", stop_if=_looks_like_challenge_page
+    )
+    assert html == challenge
+    assert page.waits == []  # no settle wait on a challenge page
+    assert browser.context.closed
+
+
+async def test_fetch_via_browser_keeps_the_settle_wait_for_an_ordinary_page(
+    monkeypatch,
+):
+    from app.platforms.vimeo import _looks_like_challenge_page
+    from conftest import load_fixture
+
+    player = load_fixture("vimeo", "player_salisbury_1212025580.html")
+    page, _browser = _fake_browser(monkeypatch, player)
+    html = await hb.fetch_via_browser(
+        "https://player.vimeo.com/video/1212025580", stop_if=_looks_like_challenge_page
+    )
+    assert html == player
+    assert page.waits == [hb.DEFAULT_WAIT_MS]

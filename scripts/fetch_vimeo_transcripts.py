@@ -36,13 +36,34 @@ ladder here the way fetch_youtube_transcripts.py's
 RATE_LIMIT_BACKOFF_SECONDS has -- a real Vimeo challenge is detected via
 `classify_vimeo_block()` below (by watching this module's own logger for
 the exact log line `app/platforms/vimeo.py` already emits on a real
-challenge) and reported back to the caller as `status="blocked"`, which
-scripts/youtube_drip.py's `lane_vimeo` treats as a reason to pause its
-whole Vimeo lane, not just skip one page.
+challenge).
+
+WO-1997 (Ryan, 2026-12-14): a human check on ONE video no longer pauses
+the whole lane. It follows the video's owner, not this Mac's address
+(Salisbury NC and Covington were gated while San Diego County opened
+normally), so it is handled per item -- see `process_one()`:
+
+1. robots.txt first. The player URL (and, failing that, the plain
+   vimeo.com URL of the same video) is checked against its host's
+   robots.txt, read with the repo's own user agent and cached a day. If
+   every path is disallowed the page comes back `robots_disallowed` and
+   the lane files it in its own queue.
+2. Captions the resolve did read are kept, gate or no gate. Before this
+   change a 401 on the plain fetch threw away captions the headless
+   browser had just read.
+3. A gated video with no captions comes back `needs_audio`; the lane
+   hands it to its own Vimeo Whisper budget.
+4. Only HTTP 429 (Vimeo rate-limiting this address) is still `blocked`,
+   which pauses the lane.
+
+Never: solving, clicking or waiting out a challenge, stealth plugins,
+rotating addresses or faking identity. An ordinary headless browser that
+the host chooses to serve is fine.
 """
 
 import logging
-from typing import List
+import re
+from typing import List, Optional, Tuple
 
 import aiohttp
 
@@ -50,8 +71,11 @@ from app.platforms.vimeo import (
     _NO_CAPTIONS_WARNING,
     VIMEO_NO_CAPTIONS_CONFIRMED_MARKER,
     VimeoAssetFinder,
+    canonical_video_url,
+    embed_url,
     parse_vimeo_video,
 )
+from app.utils import robots_check
 from scripts.fetch_youtube_transcripts import (
     _base_url,
     _headers,
@@ -103,21 +127,71 @@ def classify_vimeo_block(log_messages: List[str]) -> bool:
     "player page returned a challenge (HTTP {status})". Case-insensitive
     substring match, since the exact status code varies.
 
-    Known, documented gap (do not silently paper over this): when the
-    HEADLESS-BROWSER route also gets challenged -- app/platforms/vimeo.py
-    falls back to it whenever the plain-fetch route can't be used, see
-    that module's docstring -- it logs "no <track> element found on
-    player page" today, not a message containing "challenge". That
-    message looks identical whether the browser was genuinely challenged
-    or the page simply had no captions at all, so this detector currently
-    only catches the plain-fetch route's own challenge, not a challenged
-    headless-browser fallback. A video that hits that specific gap gets
-    misclassified here as "no captions" (status="skipped", a permanent
-    marker recorded) rather than "blocked" -- worth fixing if it turns out
-    to matter in practice, but out of scope for this change (see
-    BACKLOG.md's "Vimeo blocks Render" entry, which this module's
-    docstring also points at)."""
+    WO-1997 closed the old gap here: a headless render that gets a
+    challenge page now logs "headless route: player page returned a
+    challenge" instead of "no <track> element found", so it is caught too.
+    `process_one()` itself uses `challenge_kinds()`, which also tells a
+    lane-wide 429 apart from the per-video human check."""
     return any(_CHALLENGE_LOG_SUBSTRING in (msg or "").lower() for msg in log_messages)
+
+
+# WO-1997: which challenge it was. The plain route's message names the HTTP
+# status ("... returned a challenge (HTTP 401)"); a 429 is Vimeo
+# rate-limiting this address (every video, so the lane pauses), anything
+# else is the per-video human check. The headless route's own message
+# ("headless route: player page returned a challenge") names no status.
+_CHALLENGE_STATUS_RE = re.compile(r"challenge \(http (\d+)\)")
+_RATE_LIMIT_STATUS = "429"
+_HEADLESS_CHALLENGE = "headless route: player page returned a challenge"
+ROBOTS_MAX_AGE_SECONDS = 24 * 3600
+
+
+def challenge_kinds(log_messages: List[str]) -> Tuple[bool, bool, bool]:
+    """(rate_limited, gated, headless_gated) from the captured log lines.
+    `rate_limited`: a 429 on the plain route -- lane-wide. `gated`: any other
+    challenge (the per-video human check). `headless_gated`: the headless
+    render got the check too, so no polite route is left today."""
+    rate_limited = gated = headless_gated = False
+    for msg in log_messages:
+        low = (msg or "").lower()
+        if _CHALLENGE_LOG_SUBSTRING not in low:
+            continue
+        if _HEADLESS_CHALLENGE in low:
+            headless_gated = gated = True
+            continue
+        m = _CHALLENGE_STATUS_RE.search(low)
+        if m and m.group(1) == _RATE_LIMIT_STATUS:
+            rate_limited = True
+        else:
+            gated = True
+    return rate_limited, gated, headless_gated
+
+
+async def _robots_allowed(url: str) -> bool:
+    """robots.txt for `url`'s host, read with the repo's own user agent
+    (app/utils/robots_check.py) and re-read once a day. Unreadable counts as
+    allowed, the repo-wide rule (RFC 9309)."""
+    allowed, _rule = await robots_check.check_url(
+        url, max_age_seconds=ROBOTS_MAX_AGE_SECONDS
+    )
+    return allowed
+
+
+async def polite_paths(
+    video_id: str, privacy_hash: Optional[str]
+) -> Tuple[Optional[str], List[str]]:
+    """(the first allowed URL, the ones robots.txt disallows before it), in
+    the order the adapter would use them: the player page it actually
+    fetches, then the plain vimeo.com page of the same video."""
+    disallowed: List[str] = []
+    for url in (
+        embed_url(video_id, privacy_hash),
+        canonical_video_url(video_id, privacy_hash),
+    ):
+        if await _robots_allowed(url):
+            return url, disallowed
+        disallowed.append(url)
+    return None, disallowed
 
 
 # Both routes must positively agree before a page is marked "no captions"
@@ -161,12 +235,15 @@ class _CapturingHandler(logging.Handler):
 async def process_one(
     session: aiohttp.ClientSession, page: dict, *, dry_run: bool
 ) -> dict:
-    """Returns {"slug", "status": "ingested"|"skipped"|"blocked"|"failed",
-    "detail"}. The extra "blocked" status (vs fetch_youtube_transcripts.
-    process_one()'s three) is what tells the caller (scripts/youtube_drip.
-    py's `lane_vimeo`) to pause the whole Vimeo lane rather than moving on
-    to the next page -- a challenge is transient, not a permanent
-    per-video fact, so nothing is marked on the page itself."""
+    """Returns {"slug", "status", "detail"}. `status` is one of
+    "ingested" | "skipped" (no-captions marker recorded) | "failed" |
+    "retry_later" (no polite route today; the lane defers it and tries
+    again) | "blocked" (HTTP 429: pause the lane) |
+    "robots_disallowed" (every path to the video is disallowed; nothing
+    fetched) | "needs_audio" (the human check on this video and no
+    captions read: hand it to the Vimeo Whisper path). See the module
+    docstring (WO-1997) for why a human check is per item, not lane-wide.
+    Nothing is marked on the page itself for a challenge."""
     slug = page.get("slug", "?")
     parsed = parse_vimeo_video(page.get("video_url") or "")
     if parsed is None:
@@ -176,6 +253,26 @@ async def process_one(
             "detail": f"no Vimeo video id in video_url={page.get('video_url')!r}",
         }
     video_id, privacy_hash = parsed
+
+    # WO-1997: robots.txt first, before any request to the video itself.
+    path, disallowed = await polite_paths(video_id, privacy_hash)
+    if path is None:
+        return {
+            "slug": slug,
+            "status": "robots_disallowed",
+            "detail": "robots.txt disallows every path to this video: "
+            + ", ".join(disallowed),
+        }
+    if disallowed:
+        # The player page (the only page the adapter reads captions from) is
+        # disallowed but the plain vimeo.com page is not. Nothing reads that
+        # page yet, so try again later rather than fetch a disallowed URL.
+        return {
+            "slug": slug,
+            "status": "retry_later",
+            "detail": f"robots.txt disallows {disallowed[0]}; {path} is allowed "
+            "but nothing reads that page yet (retried later)",
+        }
 
     logger = logging.getLogger("rtr_deeplink.vimeo")
     handler = _CapturingHandler()
@@ -200,17 +297,15 @@ async def process_one(
     finally:
         logger.removeHandler(handler)
 
-    if classify_vimeo_block(handler.messages):
-        first_match = next(
-            (
-                m
-                for m in handler.messages
-                if _CHALLENGE_LOG_SUBSTRING in (m or "").lower()
-            ),
-            "",
-        )
-        return {"slug": slug, "status": "blocked", "detail": first_match}
+    rate_limited, gated, headless_gated = challenge_kinds(handler.messages)
+    first_challenge = next(
+        (m for m in handler.messages if _CHALLENGE_LOG_SUBSTRING in (m or "").lower()),
+        "",
+    )
 
+    # WO-1997: captions the resolve DID read are kept, whatever the plain
+    # route met. Before this, a 401 on the plain fetch threw away captions
+    # the headless browser had just read.
     if resolved.segments:
         if dry_run:
             return {
@@ -240,13 +335,39 @@ async def process_one(
             # never gate this behind a flag.
             await _promote(session, response.get("slug", slug), version_id)
             promote_detail = " (promoted to default)"
+        gate_note = (
+            " (plain fetch got the human check; the headless browser read them)"
+            if gated
+            else ""
+        )
         return {
             "slug": slug,
             "status": "ingested",
             "detail": (
                 f"{len(resolved.segments)} segments "
-                f"(language={resolved.transcript_language}) -> {page_url}{promote_detail}"
+                f"(language={resolved.transcript_language}) -> {page_url}"
+                f"{promote_detail}{gate_note}"
             ),
+        }
+
+    if rate_limited:
+        # Lane-wide: Vimeo is rate-limiting this address, not gating a video.
+        return {"slug": slug, "status": "blocked", "detail": first_challenge}
+    if headless_gated:
+        # Both routes got the check: no polite route is left today, and the
+        # Whisper path would need the same render. Try again later.
+        return {
+            "slug": slug,
+            "status": "retry_later",
+            "detail": "human check on both the plain fetch and the headless "
+            f"browser (retried later): {first_challenge}",
+        }
+    if gated:
+        return {
+            "slug": slug,
+            "status": "needs_audio",
+            "detail": "human check on the plain fetch, no captions read: "
+            f"{first_challenge}",
         }
 
     # No segments, and not blocked -- a confirmed real "this video has no

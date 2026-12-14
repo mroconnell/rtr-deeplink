@@ -15,7 +15,7 @@ all three jobs, slowly and steadily, so YouTube never sees a burst:
 | captions | pages on the site waiting for a transcript | asks YouTube for the video's captions and puts them on the page; if the channel disabled captions, marks the page so nobody asks again | one page every 3–4 minutes |
 | feed | the YouTube lines in `scripts/tier3_auto_transcription_queue.txt` (the GitHub feed leaves these alone, WO-1064) | turns each into a site page (same checks as the GitHub feed). The transcript comes in the same step when YouTube has one (and then there is no length check, WO-1991); the captions lane catches the ones that missed | same budget |
 | audio | readers' "Request Transcript from Audio" presses on YouTube meetings first (WO-1969), then pages marked "captions disabled" | downloads the audio and transcribes it with Whisper on this Mac | at most 3 downloads a day (raise only after a week without a block); at most 1 of the 3 goes to reader requests. A page skipped before any download (no media found) does not use a slot (WO-1992). When a page's own source has no media, the lane uses the page's stored YouTube video instead |
-| vimeo | pages on the site waiting for a transcript, `video_format=vimeo` (WO-1147, 2026-09-27, **opt-in — not in the default `--lanes`**) | resolves the video locally through the Vimeo adapter, the same way a real browser would, and either puts the real captions on the page or records a permanent "no captions" marker | its own process and its own gap (default 180s) |
+| vimeo | pages on the site waiting for a transcript, `video_format=vimeo` (WO-1147, 2026-09-27, **opt-in — not in the default `--lanes`**) | resolves the video locally through the Vimeo adapter, the same way a real browser would, and either puts the real captions on the page or records a permanent "no captions" marker. **WO-1997**: Vimeo's human check on one video no longer pauses the lane (only an HTTP 429 does). That video is checked against robots.txt first; if every path is disallowed it goes to `scripts/vimeo_robots_disallowed_queue.txt`; captions the headless browser reads are kept; with none, it goes to the Vimeo Whisper lane (`vimeo-audio` in the log), whose budget is `--vimeo-audio-per-day` (default 3), separate from YouTube's `--audio-per-day` | its own process and its own gap (default 180s) |
 | direct | the non-YouTube, non-Vimeo lines in `scripts/tier3_auto_transcription_queue.txt` (WO-1168, 2026-09-29, **opt-in — not in the default `--lanes`**) | turns each into a site page the same way the `feed` lane does, straight from this Mac's office connection — only while the cloud workers have fewer than `--direct-low-water` (default 10) non-YouTube, non-Vimeo pages still waiting for a transcript | its own process and gap (default 180s, as before); makes no YouTube request |
 
 ## One gate, three processes (WO-1990)
@@ -153,7 +153,7 @@ It keeps its memory in `~/.rtr/youtube_drip/`:
 | File | What it is |
 |---|---|
 | `drip.log` | every page, every block, timestamped |
-| `state.json` | what is done, what is queued, current block; survives restarts — now also holds the vimeo lane's own `vimeo_done`/`vimeo_blocked_until`/`vimeo_block_level` keys, kept entirely separate from the YouTube-family ones |
+| `state.json` | what is done, what is queued, current block; survives restarts — now also holds the vimeo lane's own `vimeo_done`/`vimeo_blocked_until`/`vimeo_block_level` keys, kept entirely separate from the YouTube-family ones, and (WO-1997) `vimeo_audio_queue`/`vimeo_audio_done` for the Vimeo Whisper lane; a `vimeo_done` value of `robots_disallowed` or `needs_audio` says where that video went |
 | `daily_status.csv` | one line per day: captions ingested / marked / failed, fed ok / skipped / needing identity review, dead videos, audio done / failed, blocks, and (WO-1147) vimeo ingested / marked / failed / blocks in their own columns — a Vimeo challenge bumps `vimeo_blocks`, never the shared `blocks` column |
 | `fed_pages.csv` | one row per page the feed lane created, with the government the Archive keyed it to and whether a human should check it |
 | `dead_videos.csv` | one row per removed video with the channel's newest streams, for a human to pick a replacement meeting from |
@@ -179,6 +179,11 @@ the same thing the GitHub feed does for the other platforms. If the PR
 conflicts, take the union of both sides' lines (see
 `docs/COVERAGE_HANDOVER.md` §5.6 for the one exception — a deliberately
 *deleted* line stays deleted).
+
+**WO-1997:** `advance` also folds the Vimeo process's local
+`scripts/vimeo_robots_disallowed_queue.local.txt` into the tracked
+`scripts/vimeo_robots_disallowed_queue.txt`. When it prints a fold
+count, add that file to the same commit.
 
 **WO-248 (2026-09-12):** the feed lane's probe rows used to go straight
 to the tracked CSV above, live, all day — every one of those writes made

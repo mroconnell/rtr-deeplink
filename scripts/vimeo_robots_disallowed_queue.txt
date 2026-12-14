@@ -1,0 +1,2 @@
+# Vimeo videos whose every path robots.txt disallows (WO-1997, Ryan 2026-12-14). The Vimeo drip lane files them here instead of fetching them.
+# Same line format as the tier-3 queue: url<TAB>source_url<TAB>gov_id<TAB>title<TAB>date<TAB>meeting_body. Written only with queue_probe.append_queue_line() (via youtube_drip.py advance). Nothing consumes this file yet.

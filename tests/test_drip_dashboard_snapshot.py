@@ -283,3 +283,46 @@ def test_direct_line_deferred_by_line_or_by_host():
     assert deferred("https://city.granicus.com/clip/1", state, host, now)
     assert not deferred("https://city.granicus.com/clip/2", state, host, now)
     assert not deferred("https://drive.google.com/file/d/x", state, None, now)
+
+
+# ---- WO-1997: the Vimeo audio lane --------------------------------------------
+# Log lines in the Vimeo drip's real format (scripts/youtube_drip.py's
+# lane_vimeo and _reap_vimeo_audio logger.info calls); slugs are synthetic.
+
+
+def test_gated_vimeo_page_waiting_for_whisper_is_counted_in_vimeo_audio_only():
+    kw = {"in_audio": set(), "captions_tried": {}, "in_vimeo_audio": {"gated"}}
+    kw["vimeo_tried"] = {"gated": "needs_audio"}
+    page = snap.classify_backlog_page
+    assert page({"slug": "gated", "video_format": "vimeo"}, **kw) == snap.Q_VIMEO_AUDIO
+    assert page({"slug": "other", "video_format": "vimeo"}, **kw) == snap.Q_VIMEO_PAGES
+    # it precedes "Vimeo pages waiting for captions", so one meeting, one row
+    assigned = snap.assign_once(
+        [
+            (snap.Q_VIMEO_PAGES, "page:gated", "backlog copy"),
+            (snap.Q_VIMEO_AUDIO, "page:gated", "audio queue copy"),
+        ]
+    )
+    assert assigned["queues"][snap.Q_VIMEO_AUDIO] == 1
+    assert assigned["queues"][snap.Q_VIMEO_PAGES] == 0
+    rows = _rows({snap.Q_VIMEO_AUDIO: 1, snap.Q_VIMEO_PAGES: 0})
+    assert snap.reconcile(rows, assigned, {})["equal"] is True
+    assert snap.QUEUE_LANE[snap.Q_VIMEO_AUDIO] == snap.LANE_VIMEO_AUDIO
+
+
+def test_parse_log_lines_puts_vimeo_audio_in_its_own_lane():
+    since = datetime(2026, 12, 13, 9, 0)
+    lines = [
+        "[2026-12-14 08:00:00] vimeo    GATED    gated -- sent to the Vimeo Whisper path",
+        "[2026-12-14 08:05:00] vimeo    ROBOTS   blocked -- robots.txt disallows",
+        "[2026-12-14 09:00:00] vimeo-audio INGESTED gated -- 812 segments",
+        "[2026-12-14 10:00:00] vimeo-audio FAILED   other -- no usable audio",
+    ]
+    turns, _ = snap.parse_log_lines(lines, "vimeo_drip", since)
+    by_lane = [(t[1], t[3]) for t in turns]
+    assert by_lane == [
+        (snap.LANE_VIMEO, ""),
+        (snap.LANE_VIMEO, "skipped"),
+        (snap.LANE_VIMEO_AUDIO, "done"),
+        (snap.LANE_VIMEO_AUDIO, "failed"),
+    ]

@@ -25,6 +25,8 @@ app/utils/jurisdiction_data/granicus_views.csv merge=union
 # key = URL (column 1)
 scripts/tier3_auto_transcription_queue.txt merge=lineset
 scripts/tier3_long_meetings_deferred.txt merge=lineset
+# WO-1997: same line format as the tier-3 queue.
+scripts/vimeo_robots_disallowed_queue.txt merge=lineset
 # key = tenant_host + match. 39 keys repeat today, so the driver falls back
 # to the normal text merge for this file until those are cleaned up.
 app/utils/jurisdiction_data/tenant_overrides.csv merge=lineset

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
@@ -42,6 +43,8 @@ _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 # origin ("https://host") -> the rules that apply to us ([] when none or unreadable).
 _RULES: Dict[str, List[Rule]] = {}
 _UNREACHABLE: set = set()
+# origin -> when its rules were read (time.time()), for callers that pass max_age_seconds.
+_FETCHED_AT: Dict[str, float] = {}
 # One lock per (running loop, origin), so concurrent callers read a host's robots.txt once.
 _LOCKS: Dict[Tuple[int, str], asyncio.Lock] = {}
 
@@ -69,6 +72,7 @@ def is_robots_txt_url(url: str) -> bool:
 def clear_cache() -> None:
     _RULES.clear()
     _UNREACHABLE.clear()
+    _FETCHED_AT.clear()
     _LOCKS.clear()
 
 
@@ -98,22 +102,35 @@ async def _fetch_rules(origin: str) -> List[Rule]:
         return []
 
 
-async def rules_for(origin: str) -> List[Rule]:
-    if origin in _RULES:
+def _stale(origin: str, max_age_seconds: Optional[float]) -> bool:
+    if max_age_seconds is None or origin not in _RULES:
+        return False
+    return time.time() - _FETCHED_AT.get(origin, 0.0) > max_age_seconds
+
+
+async def rules_for(origin: str, max_age_seconds: Optional[float] = None) -> List[Rule]:
+    """The cached rules for `origin`. `max_age_seconds` (WO-1997): re-read them once
+    they are older than that -- for a process that runs for days (the Vimeo drip
+    re-reads once a day). None keeps the default: once per process."""
+    if origin in _RULES and not _stale(origin, max_age_seconds):
         return _RULES[origin]
     key = (id(asyncio.get_running_loop()), origin)
     lock = _LOCKS.setdefault(key, asyncio.Lock())
     async with lock:
-        if origin not in _RULES:
+        if origin not in _RULES or _stale(origin, max_age_seconds):
+            _UNREACHABLE.discard(origin)
             _RULES[origin] = await _fetch_rules(origin)
+            _FETCHED_AT[origin] = time.time()
     return _RULES[origin]
 
 
-async def check_url(url: str) -> Tuple[bool, Optional[Rule]]:
+async def check_url(
+    url: str, *, max_age_seconds: Optional[float] = None
+) -> Tuple[bool, Optional[Rule]]:
     """(allowed, the Disallow rule that blocks it). `(True, None)` when allowed, when the
     host is a loopback host, or when its robots.txt cannot be read."""
     origin = _origin(url)
     if origin is None or is_robots_txt_url(url):
         return True, None
-    allowed, rule = matching_rule(await rules_for(origin), str(url))
+    allowed, rule = matching_rule(await rules_for(origin, max_age_seconds), str(url))
     return allowed, (None if allowed else rule)

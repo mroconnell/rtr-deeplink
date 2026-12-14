@@ -417,6 +417,13 @@ under everything else. This repo extracts and fixes just that part.
   is gated behind one, degrade gracefully — skip it and surface a plain
   warning to the *reader* on the page (the existing `transcript_warnings`
   pattern), not just a dev-facing log line.
+  **Ryan's 2026-12-14 refinement (WO-1997):** robots.txt comes first;
+  if it disallows every path to an item, file the item and move on. An
+  ordinary headless browser that the host chooses to serve is allowed.
+  Solving, clicking or waiting out a challenge never is, nor stealth
+  plugins, rotating addresses or faking identity. A check on one item
+  is handled for that item; only a lane-wide signal (HTTP 429) pauses
+  a lane. See `BACKLOG.md`'s Standing decisions.
 - **CI runs five gates, and `pytest` is the third — run all five before
   pushing (learned the hard way, 2026-08-23; fifth gate added WO-236,
   2026-09-11).** `.github/workflows/test.yml` runs, in order:
