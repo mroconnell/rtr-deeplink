@@ -202,3 +202,24 @@ def test_parse_log_lines_counts_turns_and_blocks():
             snap.LANE_YT,
         )
     ]
+
+
+def test_direct_line_deferred_by_line_or_by_host():
+    # WO-2000's state.json keys: direct|<url> and direct-host|<host>
+    now = 1_000_000.0
+    state = {
+        "deferred_until": {
+            "direct-host|google-drive": now + 3600,
+            "direct|https://city.granicus.com/clip/1": now + 60,
+            "direct|https://city.granicus.com/clip/2": now - 60,  # expired
+        }
+    }
+
+    def host(url):
+        return "google-drive" if "drive.google" in url else "city.granicus.com"
+
+    deferred = snap.direct_line_deferred
+    assert deferred("https://drive.google.com/file/d/x", state, host, now)
+    assert deferred("https://city.granicus.com/clip/1", state, host, now)
+    assert not deferred("https://city.granicus.com/clip/2", state, host, now)
+    assert not deferred("https://drive.google.com/file/d/x", state, None, now)

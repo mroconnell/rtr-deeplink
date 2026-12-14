@@ -71,9 +71,8 @@ MAIN_REPO = Path(
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 QUEUE_REL = "scripts/tier3_auto_transcription_queue.txt"
 DEFERRED_REL = "scripts/tier3_long_meetings_deferred.txt"
-# WO-1997 (another agent) adds a file of Vimeo videos robots.txt disallows.
-# Its name is not settled; any origin/main scripts/ file matching this is read.
-ROBOTS_RE = re.compile(r"^scripts/[^/]*robots[^/]*disallow[^/]*\.txt$")
+# WO-1997 (PR #2256) adds this file of Vimeo videos robots.txt disallows.
+ROBOTS_REL = "scripts/vimeo_robots_disallowed_queue.txt"
 
 # scripts/youtube_drip.py: SPACING_SECONDS = 180, SPACING_JITTER_SECONDS = 60
 # (gap = spacing + uniform(0, jitter), so 30 s on average), one fetch per
@@ -373,26 +372,6 @@ def git_fetch_main() -> None:
     )
 
 
-def robots_file_on_main() -> str | None:
-    r = subprocess.run(
-        [
-            "git",
-            "-C",
-            str(MAIN_REPO),
-            "ls-tree",
-            "--name-only",
-            "origin/main",
-            "scripts/",
-        ],
-        capture_output=True,
-        text=True,
-    )
-    for name in r.stdout.splitlines():
-        if ROBOTS_RE.match(name.strip()):
-            return name.strip()
-    return None
-
-
 def archive_get(path: str, timeout: int) -> dict | None:
     env_file = DRIP_WORKTREE / ".env"
     try:
@@ -502,6 +481,23 @@ def classify_queue_line(url: str, classify_url, *, handed: set, parked: set) -> 
     if "drive.google.com" in low or "docs.google.com" in low:
         return Q_T3_DRIVE
     return Q_T3_OTHER
+
+
+def direct_line_deferred(url: str, state: dict, host_key, now_epoch: float) -> bool:
+    """True when the direct drip will not try this line right now: the line
+    itself (`direct|<url>`) or its whole host (`direct-host|<host>`, WO-2000,
+    keyed by youtube_drip.direct_host_key()) is in state.json's
+    deferred_until with a time still ahead."""
+    until = state.get("deferred_until") or {}
+    if float(until.get(f"direct|{url}", 0) or 0) > now_epoch:
+        return True
+    if host_key is None:
+        return False
+    try:
+        host = host_key(url)
+    except Exception:
+        return False
+    return float(until.get(f"direct-host|{host}", 0) or 0) > now_epoch
 
 
 def host_classify(url: str) -> tuple[bool, str]:
@@ -782,6 +778,8 @@ def main() -> int:
             alias.get(ident) or (alias.get(url_identity(src)) if src else None) or ident
         )
 
+    host_key = getattr(drip_mod, "direct_host_key", None)
+    direct_workable = 0  # direct-lane lines neither the line nor its host deferred
     qtext = git_show_main(QUEUE_REL)
     if qtext is None:
         problems.append("tier-3 queue not read from origin/main")
@@ -793,6 +791,10 @@ def main() -> int:
             continue  # already processed; `advance` drops it on the next PR
         q = classify_queue_line(entry.url, classify_url, handed=handed, parked=parked)
         members.append((q, line_identity(entry.url, entry.source_url), entry.url))
+        if QUEUE_LANE[q] == LANE_DIRECT and not direct_line_deferred(
+            entry.url, direct_state, host_key, now.timestamp()
+        ):
+            direct_workable += 1
 
     dtext = git_show_main(DEFERRED_REL)
     if dtext is None:
@@ -806,14 +808,14 @@ def main() -> int:
         src = parts[1].strip() if len(parts) > 1 and parts[1].strip() else None
         members.append((Q_DEFERRED, line_identity(parts[0].strip(), src), parts[0]))
 
-    robots_rel = robots_file_on_main()
-    if robots_rel is None:
+    rtext = git_show_main(ROBOTS_REL)
+    if rtext is None:
         problems.append(
             "no robots-disallowed Vimeo file on origin/main yet (WO-1997); "
             "that queue shows 0"
         )
     else:
-        for ln in (git_show_main(robots_rel) or "").splitlines():
+        for ln in rtext.splitlines():
             if ln.strip() and not ln.startswith("#"):
                 url = parse_queue_entry(ln.strip()).url
                 members.append((Q_ROBOTS, line_identity(url, None), url))
@@ -1053,7 +1055,11 @@ def main() -> int:
                 up_from=up_from,
                 up_to=up_to,
                 blocked=lane_blocks,
-                work_waiting=lane_had_work(lane),
+                # WO-2000: a line (or its whole host) the direct drip has
+                # deferred is not work it can do now
+                work_waiting=(direct_workable > 0)
+                if lane == LANE_DIRECT
+                else lane_had_work(lane),
                 idle_hours=idle,
             )
             expected, eff = efficiency(capacity, work_done, hours)
@@ -1066,8 +1072,18 @@ def main() -> int:
                 blocked_hours=blocked_h,
                 eff=eff,
             )
-            if lane == LANE_DIRECT and idle:
-                reason += f" {idle} hour(s) held back while Render had enough work."
+            if lane == LANE_DIRECT and row["waiting"] and not direct_workable:
+                colour, reason = (
+                    "gray",
+                    "Every waiting line, or its host, is deferred for now.",
+                )
+            elif lane == LANE_DIRECT and idle:
+                reason += (
+                    f" {idle} hour(s) with no turn: Render had enough work, or"
+                    " the hosts left were deferred."
+                )
+            if lane == LANE_DIRECT:
+                row["workable_now"] = direct_workable
             row.update(
                 status=status,
                 running_since=(running.get(word) or {}).get("started"),
