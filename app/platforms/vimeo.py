@@ -188,12 +188,14 @@ videos above, reading the new log lines (see BACKLOG.md).
 """
 
 import asyncio
+import contextlib
+import contextvars
 import json
 import logging
 import re
 from dataclasses import dataclass, field
 from email.utils import parsedate_to_datetime
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, Dict, Iterator, List, Optional, Tuple
 from urllib.parse import parse_qs, quote, urlparse
 from xml.etree import ElementTree
 
@@ -342,13 +344,21 @@ _CHALLENGE_BODY_MARKERS = (
     "checking your browser",
 )
 _CHALLENGE_BODY_SNIFF_CHARS = 4096
+# WO-1997: Vimeo's own human-check page ("Verify to continue", real capture
+# tests/fixtures/vimeo/video_page_391007677_human_check.html) puts its text
+# after ~5.8 KB of inline CSS, past the sniff window above, so the markers
+# missed it. Its Turnstile script tag is matched anywhere in the body; none
+# of the three real served player pages checked 2026-12-14 contain it.
+_TURNSTILE_SCRIPT_MARKER = "challenges.cloudflare.com/turnstile"
 
 
 def _looks_like_challenge_page(body: Optional[str]) -> bool:
     if not body:
         return False
     snippet = body[:_CHALLENGE_BODY_SNIFF_CHARS].lower()
-    return any(marker in snippet for marker in _CHALLENGE_BODY_MARKERS)
+    if any(marker in snippet for marker in _CHALLENGE_BODY_MARKERS):
+        return True
+    return _TURNSTILE_SCRIPT_MARKER in body.lower()
 
 
 _NO_CAPTIONS_WARNING = (
@@ -572,6 +582,66 @@ def _extract_text_tracks_from_player_page(html: str) -> Optional[list]:
         return None
     tracks = (config.get("request") or {}).get("text_tracks")
     return tracks if isinstance(tracks, list) and tracks else None
+
+
+# WO-1997 (2026-12-14): the drip's Vimeo Whisper path needs the audio of a
+# video whose plain player-page GET got Vimeo's human check (401) but whose
+# headless render was served the ordinary player. That render's own
+# `window.playerConfig.request.files` carries the signed HLS manifest the
+# player itself plays -- confirmed live 2026-12-14 on Salisbury NC
+# 1219600094 and Covington 1216910052 (both `dash` + `hls`, no
+# `progressive`, host vod-adaptive-ak.vimeocdn.com), and a 5-minute slice
+# of that HLS read through media_probe.extract_chunk_audio() transcribed
+# cleanly in local Whisper. Opt-in only (`capture_media_url()`), so no
+# ordinary resolve -- the webapp, the cloud worker -- changes behaviour.
+_MEDIA_CAPTURE: "contextvars.ContextVar[Optional[Dict[str, str]]]" = (
+    contextvars.ContextVar("vimeo_media_capture", default=None)
+)
+
+
+@contextlib.contextmanager
+def capture_media_url() -> Iterator[Dict[str, str]]:
+    """Within this block, a headless render of a Vimeo player page records
+    the page's HLS (or progressive) media URL, and `resolve_video_id()` sets
+    it as `server_media_url`, so the local Whisper script
+    (`media_probe.transcription_media_url()`) reads real audio instead of
+    the iframe page. Yields the video_id -> URL dict it fills."""
+    captured: Dict[str, str] = {}
+    token = _MEDIA_CAPTURE.set(captured)
+    try:
+        yield captured
+    finally:
+        _MEDIA_CAPTURE.reset(token)
+
+
+def media_url_from_player_html(html: Optional[str]) -> Optional[str]:
+    """The media URL in a rendered player page's own `window.playerConfig`
+    (`request.files`): the smallest progressive MP4 when there is one, else
+    the default CDN's HLS manifest. None when the page carries no config (a
+    challenge page, an error page) -- never a guess."""
+    marker = "window.playerConfig = "
+    idx = (html or "").find(marker)
+    if idx == -1:
+        return None
+    try:
+        config, _end = json.JSONDecoder().raw_decode(html, idx + len(marker))
+    except ValueError:
+        return None
+    files = ((config or {}).get("request") or {}).get("files") or {}
+    if not isinstance(files, dict):
+        return None
+    progressive = [
+        p
+        for p in (files.get("progressive") or [])
+        if isinstance(p, dict) and p.get("url")
+    ]
+    if progressive:
+        return sorted(progressive, key=lambda p: p.get("width") or 0)[0]["url"]
+    hls = files.get("hls") or {}
+    cdns = hls.get("cdns") or {}
+    entry = cdns.get(hls.get("default_cdn")) or next(iter(cdns.values()), None)
+    url = (entry or {}).get("url") if isinstance(entry, dict) else None
+    return url or None
 
 
 def _choose_text_track(tracks: list) -> Optional[Tuple[str, str]]:
@@ -800,6 +870,9 @@ class VimeoAssetFinder(AssetFinder):
         # video-only `_NO_CAPTIONS_WARNING` set above untouched, and is
         # logged (see `_log_caption_fallback()`).
         cues, caption_language = await cls._fetch_captions(video_id, privacy_hash)
+        captured = _MEDIA_CAPTURE.get()
+        if captured is not None and captured.get(video_id):
+            resolved.server_media_url = captured[video_id]
         if cues:
             resolved.segments = [TranscriptSegment(**cue) for cue in cues]
             resolved.transcript_language = caption_language
@@ -942,6 +1015,20 @@ class VimeoAssetFinder(AssetFinder):
             )
             return None, None
 
+        if _looks_like_challenge_page(html):
+            # WO-1997: the headless render got the human check too. Said
+            # plainly (this used to read as "no <track>", see
+            # scripts/fetch_vimeo_transcripts.py), and never retried or
+            # waited out here.
+            _log_caption_fallback(
+                video_id, "headless route: player page returned a challenge"
+            )
+            return None, None
+        captured = _MEDIA_CAPTURE.get()
+        if captured is not None:
+            media = media_url_from_player_html(html)
+            if media:
+                captured[video_id] = media
         track = _extract_caption_track(html)
         if track is None:
             _log_caption_fallback(video_id, "no <track> element found on player page")

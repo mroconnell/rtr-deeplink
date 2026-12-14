@@ -2543,16 +2543,21 @@ async def list_youtube_pages_missing_transcripts(
                 continue
             if await permanent_failure_check(session, page.id):
                 continue
-            wanted.append(
-                {
-                    "slug": page.slug,
-                    "title": page.title,
-                    "platform": page.platform,
-                    "external_id": page.external_id,
-                    "source_url_normalized": page.source_url_normalized,
-                    "video_url": page.video_url,
-                }
-            )
+            row = {
+                "slug": page.slug,
+                "title": page.title,
+                "platform": page.platform,
+                "external_id": page.external_id,
+                "source_url_normalized": page.source_url_normalized,
+                "video_url": page.video_url,
+            }
+            if platform == "vimeo":
+                # WO-1997: the Vimeo drip files a robots-disallowed video
+                # as a queue line, and a queue line must keep its gov_id
+                # (CLAUDE.md). Vimeo only, so the YouTube shape is unchanged.
+                row["gov_id"] = page.gov_id
+                row["date"] = page.date
+            wanted.append(row)
         return wanted
 
 

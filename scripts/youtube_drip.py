@@ -64,6 +64,14 @@ tick retried five minutes later; the process never exits on one.
             YouTube does) and has its own independent block ladder
             (`vimeo_blocked_until`/`vimeo_block_level`), since a Vimeo
             challenge is a different, unrelated signal from a YouTube one.
+            WO-1997 (Ryan, 2026-12-14): only a lane-wide signal (HTTP 429)
+            uses that ladder now. Vimeo's human check on ONE video is
+            handled for that item alone: robots.txt first (a video every
+            path to which is disallowed goes to
+            scripts/vimeo_robots_disallowed_queue.txt, its own lane),
+            captions the headless browser read are kept, and a gated video
+            with no captions goes to the Vimeo Whisper path below, whose
+            daily budget (--vimeo-audio-per-day) is separate from YouTube's.
             See BACKLOG.md's "Vimeo blocks Render" entry for why this
             exists at all: as of 2026-09-26, Render's own cloud IP gets a
             challenge page on every Vimeo caption fetch, the same
@@ -210,6 +218,19 @@ LEADS_QUEUE_CSV = DEFAULT_STATE_DIR / "leads_queue.csv"
 LEADS_PROGRESS_PATH = DEFAULT_STATE_DIR / "leads_progress.json"
 LEADS_RESULTS_PATH = DEFAULT_STATE_DIR / "leads_results.jsonl"
 LOCAL_LEADS_QUEUE_BUFFER = REPO_ROOT / "scripts" / "tier3_leads_new_lines.local.txt"
+
+# WO-1997: Vimeo videos whose every path robots.txt disallows. The drip
+# appends to the local (gitignored) buffer while it runs and `advance` folds
+# it into the tracked file -- the same never-rewrite-a-tracked-file-live rule
+# as the leads buffer above. Both writes go through append_queue_line(), so
+# gov_id and the other columns survive. Nothing consumes the file yet.
+ROBOTS_DISALLOWED_QUEUE = REPO_ROOT / "scripts" / "vimeo_robots_disallowed_queue.txt"
+LOCAL_ROBOTS_DISALLOWED_BUFFER = (
+    REPO_ROOT / "scripts" / "vimeo_robots_disallowed_queue.local.txt"
+)
+# WO-1997: Whisper jobs a day for Vimeo videos behind the human check. Its
+# own counter (`vimeo_audio_downloads`), never YouTube's `audio_downloads`.
+VIMEO_AUDIO_DOWNLOADS_PER_DAY = 3
 
 SPACING_SECONDS = 180.0
 SPACING_JITTER_SECONDS = 60.0
@@ -731,6 +752,9 @@ def _empty_state() -> dict:
         "vimeo_done": {},
         "vimeo_blocked_until": 0.0,
         "vimeo_block_level": 0,
+        # WO-1997: gated Vimeo videos waiting for Whisper, and their results.
+        "vimeo_audio_queue": [],
+        "vimeo_audio_done": {},
         # WO-1168: the direct lane's own bookkeeping. `direct_parked`
         # holds urls a [NO-OWNER]/route_kept_line() result kept in the
         # queue -- skipped by the lane but never dropped by `advance`
@@ -860,8 +884,10 @@ class Drip:
         cpu_threads: Optional[int],
         direct_low_water: int = DEFAULT_DIRECT_LOW_WATER,
         jitter: float = SPACING_JITTER_SECONDS,
+        vimeo_audio_per_day: int = VIMEO_AUDIO_DOWNLOADS_PER_DAY,
     ):
         self.state = state
+        self.vimeo_audio_per_day = vimeo_audio_per_day
         self.jitter = jitter
         # WO-1990: one audio job at a time, running in the background after
         # its YouTube download. (page, source) of the running job.
@@ -1093,24 +1119,160 @@ class Drip:
             " ".join(str(result.get("detail") or "").split()),
         )
         if status == "blocked":
+            # WO-1997: only a lane-wide signal (HTTP 429) reaches here now.
             return True, self._block(
                 "vimeo_blocked_until",
                 "vimeo_block_level",
                 f"{slug}: {detail}",
                 counter_key="vimeo_blocks",
             )
-        if status == "ingested":
-            self.state.bump("vimeo_ingested")
-        elif status == "skipped":
-            self.state.bump("vimeo_marked")
-        else:
+        if status == "robots_disallowed":
+            self._file_robots_disallowed(page)
+            self.state.bump("vimeo_robots_disallowed")
+            label = "ROBOTS"
+        elif status == "needs_audio":
+            queue = self.state.data.setdefault("vimeo_audio_queue", [])
+            if not any(p.get("slug") == slug for p in queue):
+                queue.append(vimeo_audio_item(page))
+            self.state.bump("vimeo_gated")
+            label = "GATED"
+            detail = f"sent to the Vimeo Whisper path -- {detail}"
+        elif status == "retry_later":
+            # WO-1997: no polite route today (e.g. the headless browser got
+            # the check too). Not "done": deferred, then tried again.
             self.state.bump("vimeo_failed")
+            self._vimeo_try_later(slug)
+            logger.info("vimeo    %-8s %s -- %s", "FAILED", slug, detail[:140])
+            return True, None
+        else:
+            label = status.upper()
+            self.state.bump(
+                {"ingested": "vimeo_ingested", "skipped": "vimeo_marked"}.get(
+                    status, "vimeo_failed"
+                )
+            )
         self.state.data["vimeo_done"][slug] = status
         if slug in self.state.data["prefer"]:
             self.state.data["prefer"].remove(slug)
         self.state.data["vimeo_block_level"] = 0
-        logger.info("vimeo    %-8s %s -- %s", status.upper(), slug, detail[:140])
+        logger.info("vimeo    %-8s %s -- %s", label, slug, detail[:140])
         return True, None
+
+    def _vimeo_try_later(self, slug: str) -> None:
+        """WO-1997's "skip this item, try later": defer `vimeo|slug` (4 h,
+        doubling per repeat, capped at 48 h). current_item is cleared so
+        tick() does not wipe the deferral it just set."""
+        self.state.add_strike(f"vimeo|{slug}", 1)
+        if self.current_item == f"vimeo|{slug}":
+            self.current_item = None
+
+    def _file_robots_disallowed(self, page: dict) -> None:
+        """WO-1997: one line in the robots-disallowed buffer, through
+        append_queue_line() so gov_id, title and date survive."""
+        from app.platforms.queue_probe import append_queue_line
+
+        video_url = page.get("video_url") or page.get("source_url_normalized") or ""
+        source = page.get("source_url_normalized") or None
+        append_queue_line(
+            video_url,
+            source if source and source != video_url else None,
+            gov_id=page.get("gov_id") or "",
+            title=page.get("title") or "",
+            date=page.get("date") or "",
+            queue_path=LOCAL_ROBOTS_DISALLOWED_BUFFER,
+        )
+
+    async def lane_vimeo_audio(
+        self, session: aiohttp.ClientSession
+    ) -> Tuple[bool, Optional[float]]:
+        """WO-1997 (Ryan, 2026-12-14): Whisper for a Vimeo video behind the
+        human check that had no captions. The headless browser that Vimeo
+        chose to serve reads the player's own HLS manifest
+        (vimeo.capture_media_url()), and scripts/transcribe_backlog_locally
+        .process_one() transcribes it, the same path the YouTube audio lane
+        uses. Its budget is its own (`vimeo_audio_downloads`, at most
+        --vimeo-audio-per-day), never YouTube's 3-a-day slots. Whisper runs
+        in the background as for YouTube; one job at a time."""
+        d = self.state.data
+        if self._audio_task is not None:
+            return False, None
+        if d["today"].get("vimeo_audio_downloads", 0) >= self.vimeo_audio_per_day:
+            return False, None
+        queue = d.setdefault("vimeo_audio_queue", [])
+        page = next(
+            (
+                p
+                for p in queue
+                if not self.state.is_deferred(f"vimeo-audio|{p.get('slug')}")
+            ),
+            None,
+        )
+        if page is None:
+            return False, None
+        from app.platforms.vimeo import capture_media_url
+        from scripts import transcribe_backlog_locally as tbl
+
+        self.current_item = f"vimeo-audio|{page['slug']}"
+        self.state.bump("vimeo_audio_downloads")
+
+        async def job():
+            with capture_media_url():
+                try:
+                    return await asyncio.wait_for(
+                        tbl.process_one(
+                            session,
+                            self._get_engine(),
+                            page,
+                            dry_run=self.dry_run,
+                            chunk_seconds_override=None,
+                            promote=True,
+                        ),
+                        timeout=self.audio_job_timeout,
+                    )
+                except asyncio.TimeoutError:
+                    return None
+
+        self._audio_task = asyncio.create_task(job())
+        self._audio_job = (page, "vimeo")
+        # Nothing here waits for the download: the next turn is the next
+        # Vimeo item, and tick() records the job once it finishes.
+        return True, None
+
+    def _reap_vimeo_audio(self, task: "asyncio.Task", page: dict) -> None:
+        """Records a finished Vimeo Whisper job (WO-1997). Success leaves the
+        queue for good; anything else is "skip this item, try later": the
+        caption lane may pick the page up again once its deferral ends."""
+        d = self.state.data
+        slug = page["slug"]
+        d["vimeo_audio_queue"] = [
+            p for p in d.get("vimeo_audio_queue", []) if p.get("slug") != slug
+        ]
+        if task.cancelled():
+            return
+        exc = task.exception()
+        result = task.result() if exc is None else None
+        if exc is not None:
+            status, detail = "failed", f"{type(exc).__name__}: {exc}"
+        elif result is None:
+            hours = self.audio_job_timeout / 3600
+            status, detail = "failed", f"timed out after {hours:.0f}h"
+        else:
+            status = result["status"]
+            detail = " ".join(str(result.get("detail") or "").split())
+        d.setdefault("vimeo_audio_done", {})[slug] = status
+        if status == "ingested":
+            self.state.bump("vimeo_audio_ingested")
+        else:
+            self.state.bump("vimeo_audio_failed")
+            # Try later: hand the page back to the caption lane, deferred.
+            d["vimeo_done"].pop(slug, None)
+            self._vimeo_try_later(slug)
+        logger.info(
+            "vimeo-audio %-8s %s -- %s",
+            "INGESTED" if status == "ingested" else "FAILED",
+            slug,
+            detail[:140],
+        )
 
     def _retry_later(self, key: str, detail: str) -> None:
         """WO-1991: set one item aside for a few hours without consuming it."""
@@ -1544,6 +1706,9 @@ class Drip:
         page, source = self._audio_job
         self._audio_task = None
         self._audio_job = None
+        if source == "vimeo":
+            self._reap_vimeo_audio(task, page)
+            return None
         d = self.state.data
         self.current_item = f"audio|{page['slug']}"
         if task.cancelled():
@@ -1743,6 +1908,8 @@ class Drip:
         # it out on every tick.
         if "vimeo" in self.lanes:
             order.append(self.lane_vimeo)
+            # WO-1997: gated Vimeo videos' Whisper path, own daily budget.
+            order.append(self.lane_vimeo_audio)
         if "feed" in self.lanes:
             order.append(self.lane_feed)
         # WO-1168: right after feed -- both work the same queue file, and
@@ -1964,6 +2131,49 @@ async def seed_audio_from_site(session: aiohttp.ClientSession, state: State) -> 
     return added
 
 
+def vimeo_audio_item(page: dict) -> dict:
+    """The fields transcribe_backlog_locally.process_one() and its ingest
+    need (WO-1997), gov_id included when the Archive sent one."""
+    item = {
+        "slug": page["slug"],
+        "platform": page.get("platform") or "vimeo",
+        "external_id": page.get("external_id"),
+        "source_url_normalized": page.get("source_url_normalized"),
+        "video_url": page.get("video_url"),
+        "video_format": "vimeo",
+    }
+    if page.get("gov_id"):
+        item["gov_id"] = page["gov_id"]
+    return item
+
+
+def fold_queue_buffer(local_path: Path, tracked_path: Path) -> Optional[int]:
+    """Moves a local queue-line buffer into its tracked file through
+    append_queue_line() (deduped, every column kept), then deletes the
+    buffer. None when there is no buffer."""
+    from app.platforms.queue_probe import append_queue_line, parse_queue_entry
+
+    if not local_path.exists():
+        return None
+    folded = 0
+    for line in local_path.read_text().splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        entry = parse_queue_entry(line)
+        if append_queue_line(
+            entry.url,
+            entry.source_url,
+            gov_id=entry.gov_id or "",
+            title=entry.title or "",
+            date=entry.date or "",
+            meeting_body=entry.meeting_body or "",
+            queue_path=tracked_path,
+        ):
+            folded += 1
+    local_path.unlink()
+    return folded
+
+
 async def advance(state: State) -> None:
     from scripts import fetch_youtube_transcripts as fetch
 
@@ -2009,6 +2219,15 @@ async def advance(state: State) -> None:
         print(
             f"folded {leads_folded} new leads-lane queue line(s) from the local "
             f"buffer into {QUEUE_FILE.name}; local buffer cleared"
+        )
+
+    robots_folded = fold_queue_buffer(
+        LOCAL_ROBOTS_DISALLOWED_BUFFER, ROBOTS_DISALLOWED_QUEUE
+    )
+    if robots_folded is not None:
+        print(
+            f"folded {robots_folded} robots-disallowed Vimeo line(s) into "
+            f"{ROBOTS_DISALLOWED_QUEUE.name}; local buffer cleared"
         )
 
     async with aiohttp.ClientSession() as session:
@@ -2090,6 +2309,7 @@ async def run(args) -> None:
         model_size=args.model_size,
         cpu_threads=args.cpu_threads,
         direct_low_water=args.direct_low_water,
+        vimeo_audio_per_day=args.vimeo_audio_per_day,
     )
     drip.fed_pages_csv = state_dir / "fed_pages.csv"
     drip.dead_videos_csv = state_dir / "dead_videos.csv"
@@ -2166,6 +2386,15 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     p.add_argument("--audio-per-day", type=int, default=AUDIO_DOWNLOADS_PER_DAY)
+    p.add_argument(
+        "--vimeo-audio-per-day",
+        type=int,
+        default=VIMEO_AUDIO_DOWNLOADS_PER_DAY,
+        help=(
+            "vimeo lane only (WO-1997): Whisper jobs a day for Vimeo videos "
+            "behind the human check -- separate from --audio-per-day"
+        ),
+    )
     p.add_argument(
         "--direct-low-water",
         type=int,

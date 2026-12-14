@@ -49,6 +49,7 @@ MAIN_REPO = Path(
 )
 QUEUE_REL = "scripts/tier3_auto_transcription_queue.txt"
 DEFERRED_REL = "scripts/tier3_long_meetings_deferred.txt"
+ROBOTS_DISALLOWED_REL = "scripts/vimeo_robots_disallowed_queue.txt"
 
 LINE_RE = re.compile(r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] +(\S+) +(\S+)")
 
@@ -95,8 +96,21 @@ LANE_RULES: dict[str, tuple[str, dict[str, str]]] = {
     ),
     "Vimeo captions": (
         "vimeo_drip",
-        {"vimeo INGESTED": "done", "vimeo FAILED": "failed", "vimeo MARKED": "skipped"},
+        {
+            "vimeo INGESTED": "done",
+            "vimeo FAILED": "failed",
+            "vimeo MARKED": "skipped",
+            # WO-1997: handed to the Vimeo Whisper lane (human check, no captions)
+            "vimeo GATED": "skipped",
+        },
     ),
+    # WO-1997: gated Vimeo videos sent to local Whisper, own daily budget.
+    "Vimeo Whisper (audio)": (
+        "vimeo_drip",
+        {"vimeo-audio INGESTED": "done", "vimeo-audio FAILED": "failed"},
+    ),
+    # WO-1997: Vimeo videos robots.txt disallows on every path; filed, not fetched.
+    "Vimeo robots.txt disallowed": ("vimeo_drip", {"vimeo ROBOTS": "skipped"}),
     "Direct files": (
         "direct_drip",
         {
@@ -115,6 +129,8 @@ LANE_PROCESS = {
     "Whisper (audio)": ("audio", "youtube_drip", "audio_blocked_until"),
     "YouTube channel leads": ("leads", "youtube_drip", "blocked_until"),
     "Vimeo captions": ("vimeo", "vimeo_drip", "vimeo_blocked_until"),
+    "Vimeo Whisper (audio)": ("vimeo", "vimeo_drip", "vimeo_blocked_until"),
+    "Vimeo robots.txt disallowed": ("vimeo", "vimeo_drip", "vimeo_blocked_until"),
     "Direct files": ("direct", "direct_drip", "blocked_until"),
 }
 
@@ -251,12 +267,18 @@ def processed_links() -> set[str]:
     return out
 
 
-def audio_waiting() -> int | None:
+def audio_waiting(folder: str = "youtube_drip", key: str = "audio_queue") -> int | None:
     try:
-        st = json.loads((STATE_ROOT / "youtube_drip" / "state.json").read_text())
-        return len(st.get("audio_queue") or [])
+        st = json.loads((STATE_ROOT / folder / "state.json").read_text())
+        return len(st.get(key) or [])
     except Exception:
         return None
+
+
+def count_lines(text: str | None) -> int | None:
+    if text is None:
+        return None
+    return sum(1 for ln in text.splitlines() if ln.strip() and not ln.startswith("#"))
 
 
 def archive_get(path: str, timeout: int) -> dict | None:
@@ -312,9 +334,14 @@ def main() -> int:
     deferred_now = None
     dtext = git_show_main(DEFERRED_REL)
     if dtext is not None:
-        deferred_now = sum(
-            1 for ln in dtext.splitlines() if ln.strip() and not ln.startswith("#")
-        )
+        deferred_now = count_lines(dtext)
+    # WO-1997: the tracked file plus the Vimeo drip's not-yet-folded buffer.
+    robots_now = count_lines(git_show_main(ROBOTS_DISALLOWED_REL)) or 0
+    robots_buffer = (
+        DRIP_WORKTREE / "scripts" / "vimeo_robots_disallowed_queue.local.txt"
+    )
+    if robots_buffer.exists():
+        robots_now += count_lines(robots_buffer.read_text()) or 0
 
     leads_now = None
     try:
@@ -336,6 +363,10 @@ def main() -> int:
         "Tier-3 queue: other direct files": q_now.get("Other direct files", 0),
         "Long meetings set aside": deferred_now,
         "Whisper audio queue (on this Mac)": audio_waiting(),
+        "Vimeo Whisper audio queue (on this Mac)": audio_waiting(
+            "vimeo_drip", "vimeo_audio_queue"
+        ),
+        "Vimeo robots.txt disallowed": robots_now,
         "YouTube channels not yet checked": leads_now,
         "Archive pages waiting for a transcript (not in cooldown)": len(backlog)
         if backlog is not None
@@ -386,6 +417,8 @@ def main() -> int:
         "Whisper (audio)": queues_now["Whisper audio queue (on this Mac)"],
         "YouTube channel leads": leads_now,
         "Vimeo captions": queues_now["Tier-3 queue: Vimeo"],
+        "Vimeo Whisper (audio)": queues_now["Vimeo Whisper audio queue (on this Mac)"],
+        "Vimeo robots.txt disallowed": queues_now["Vimeo robots.txt disallowed"],
         "Direct files": (
             q_now.get("Google Drive", 0) + q_now.get("Other direct files", 0)
         ),

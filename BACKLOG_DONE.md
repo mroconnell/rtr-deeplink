@@ -1,5 +1,51 @@
 # Backlog — done
 
+## [Done 2026-12-14] WO-1997: Vimeo's human check on one video no longer pauses the whole Vimeo lane
+
+**What happened.** The Vimeo drip paused its whole lane (up to 4 hours)
+whenever one video's player page answered with Vimeo's "verify you are
+human" page (HTTP 401). Ungated videos (San Diego County 1219655706)
+waited behind gated ones (Salisbury NC 1219600094, 1223368476;
+Covington 1216910052). The 2026-12-14 dashboard run showed the lane
+"blocked until 11:50".
+
+**What was wrong in the code.** `fetch_vimeo_transcripts.process_one()`
+checked for a challenge before it checked `resolved.segments`. The
+adapter tries the headless browser after a plain-fetch 401, so captions
+that render had read were thrown away.
+
+**What was tested live (2026-12-14, office Mac, 6 Vimeo requests).**
+robots.txt for vimeo.com and player.vimeo.com (read with the repo's
+`robots_check.USER_AGENT`): both allow `player.vimeo.com/video/<id>` and
+`vimeo.com/<id>`; vimeo.com disallows `/*?h=` and other query forms, and
+its header comment says automated access needs Vimeo's written
+permission. vod-adaptive-ak.vimeocdn.com/robots.txt has no `*` group.
+Headless renders of 1219600094 and 1216910052 were served the ordinary
+player (no challenge page), each with a `<track>` and an HLS manifest in
+`window.playerConfig.request.files`. A 5-minute slice (10:00-15:00) of
+1219600094's HLS through `media_probe.extract_chunk_audio()` gave a
+1.2 MB mp3, and faster-whisper `base` turned it into 57 coherent segments
+in 47 s (public comment about Old Concord Road). Nothing was ingested.
+
+**Fix (Ryan's decision, see Standing decisions).** `process_one()` checks
+robots.txt first (`robots_check.check_url(..., max_age_seconds=86400)`),
+keeps captions whatever the plain route met, returns `robots_disallowed`,
+`needs_audio` (gated, no captions) or `retry_later` (headless gated
+too; deferred 4 h, doubling, never marked done), and `blocked` only for
+HTTP 429. The lane files `robots_disallowed` in
+`scripts/vimeo_robots_disallowed_queue.txt` (local buffer, folded by
+`advance`, `append_queue_line()` both times, gov_id kept; the Archive's
+Vimeo transcript-wanted rows now carry `gov_id` and `date`). New
+`lane_vimeo_audio` runs `transcribe_backlog_locally.process_one()` inside
+`vimeo.capture_media_url()`, on its own `--vimeo-audio-per-day` budget
+(default 3). `vimeo.py` now logs a headless challenge plainly and spots
+Vimeo's real Turnstile page (its text sat past the 4 KB sniff window).
+The dashboard has two new lanes. Tests: `tests/test_fetch_vimeo_transcripts.py`,
+`tests/test_youtube_drip.py`, `tests/test_vimeo.py`.
+
+**Not done here.** Deploying to the drip worktree and restarting the
+Vimeo process (Datafeed's step); a full meeting through the new lane.
+
 ## [Done 2026-12-13] WO-1996: the finishing write read every transcript version of a page, and two pages had over 1,000
 
 **What happened.** On 2026-12-12 and 12-13 both cloud workers were killed
