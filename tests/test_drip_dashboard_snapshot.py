@@ -388,3 +388,209 @@ def test_parse_log_lines_puts_vimeo_audio_in_its_own_lane():
         (snap.LANE_VIMEO_AUDIO, "done"),
         (snap.LANE_VIMEO_AUDIO, "failed"),
     ]
+
+
+# ---- WO-2004: restarts, channel keys, second fetches, process flags --------
+# Synthetic log lines in the real shapes seen in ~/.rtr/*_drip/drip.log on
+# 2026-12-14 ("drip start: lanes=...", a Vimeo BLOCK line, a "gate waiting
+# ... second fetch" line, a leads verdict line, a "vimeo GATED" line) and
+# leads_results.jsonl rows with their real fields (channel_url, government,
+# checked_at). The slugs, governments and channel handles are made up.
+
+START = (
+    "[{t}] drip start: lanes=vimeo,feed spacing=180s audio/day=3"
+    " dry_run=False state=/x/.rtr/vimeo_drip"
+)
+
+
+def test_a_block_ends_at_the_next_drip_restart():
+    since = datetime(2026, 12, 13, 11, 0)
+    lines = [
+        "[2026-12-14 07:50:21] BLOCK (vimeo_blocked_until): sleeping 240 min --"
+        " town-a-2026-08-27-hdc: vimeo captions fallback: plain-fetch route:"
+        " player page returned a challenge (HTTP 401) (video 1222112039)",
+        START.format(t="2026-12-14 10:17:41"),
+        "[2026-12-14 10:29:06] vimeo    INGESTED city-b-2026-08-04 -- 2003 segments",
+    ]
+    out = snap.parse_log(lines, "vimeo_drip", since)
+    assert out["restarts"] == [datetime(2026, 12, 14, 10, 17, 41)]
+    # 07:50 + 240 min would be 11:50; the new process did not sleep it out
+    assert out["blocks"] == [
+        (
+            datetime(2026, 12, 14, 7, 50, 21),
+            datetime(2026, 12, 14, 10, 17, 41),
+            snap.LANE_VIMEO,
+        )
+    ]
+    now = datetime(2026, 12, 14, 11, 0)
+    assert snap.last_restart(out["restarts"], since, now) == out["restarts"][0]
+    early = datetime(2026, 12, 14, 10, 0)
+    assert snap.last_restart(out["restarts"], since, early) is None
+
+
+def _window(**kw):
+    w = {
+        "hours": 24.0,
+        "blocked_hours": 0.0,
+        "turns": 0,
+        "work_done": 0,
+        "eff": None,
+        "capacity_per_day": 411.4,
+        "waiting": 100,
+        "running": True,
+        "unit": "Vimeo turns",
+        "work_from": None,
+    }
+    w.update(kw)
+    return w
+
+
+def test_light_uses_the_hours_since_restart_once_two_hours_old():
+    # the Vimeo case: blocked most of the day on the old code, then about
+    # one ingest every 3.5 minutes since the restart
+    full = _window(blocked_hours=21.0, turns=22, work_done=14)
+    after = _window(hours=2.5, turns=40, work_done=40, eff=0.93)
+    restart = datetime(2026, 12, 14, 10, 17)
+    colour, reason, window = snap.pick_window(
+        full=full, since_restart=after, restarted_at=restart
+    )
+    assert (colour, window) == ("green", "since restart")
+    assert reason.startswith(
+        "Graded on the 2.5 hours since the drip restarted at 10:17."
+    )
+
+
+def test_light_keeps_the_24_hours_while_the_restart_is_under_two_hours_old():
+    full = _window(blocked_hours=23.2, turns=22, work_done=14)
+    after = _window(hours=0.7, turns=12, work_done=12)
+    restart = datetime(2026, 12, 14, 10, 17)
+    colour, reason, window = snap.pick_window(
+        full=full, since_restart=after, restarted_at=restart
+    )
+    assert (colour, window) == ("red", "24 hours")
+    assert "restarted at 10:17, under 2 hours ago" in reason
+    assert "since then 12 Vimeo turns in 0.7 hours" in reason
+    assert "Blocked for 23.2 of the last 24 hours." in reason
+
+
+def test_blocked_for_more_than_half_of_a_short_window_is_red():
+    full = _window(eff=0.9)
+    short = _window(hours=4.0, blocked_hours=2.5, eff=0.9)
+    colour, reason, _ = snap.pick_window(
+        full=full, since_restart=short, restarted_at=datetime(2026, 12, 14, 6)
+    )
+    assert colour == "red"
+    assert reason == (
+        "Graded on the 4.0 hours since the drip restarted at 06:00."
+        " Blocked for 2.5 of the 4.0 hours."
+    )
+
+
+def test_repeats_before_the_restart_do_not_grade_the_new_code():
+    # the direct case: 380 RETRY turns on three Drive files before the
+    # 09:50 restart, then only new files
+    since = datetime(2026, 12, 13, 11, 0)
+    restart = datetime(2026, 12, 14, 9, 50)
+    turns = [
+        (since + timedelta(minutes=3 * i), snap.LANE_DIRECT, "retry", "", f"d{i % 3}")
+        for i in range(380)
+    ]
+    turns += [
+        (
+            restart + timedelta(minutes=3 * i),
+            snap.LANE_DIRECT,
+            "direct",
+            "done",
+            f"n{i}",
+        )
+        for i in range(50)
+    ]
+    assert snap.useful_work(turns, since)[snap.LANE_DIRECT] == 53
+    assert snap.useful_work(turns, restart)[snap.LANE_DIRECT] == 50
+
+
+def test_leads_are_keyed_by_channel_and_second_fetches_are_turns(tmp_path):
+    results = tmp_path / "leads_results.jsonl"
+    results.write_text(
+        '{"channel_url": "https://youtube.com/@towna-schools?si=x", "government":'
+        ' "Town A School District", "verdict": "off-mission",'
+        ' "checked_at": "2026-12-14T09:30:09"}\n'
+        '{"channel_url": "https://www.youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa",'
+        ' "government": "Town A School District", "verdict": "off-mission",'
+        ' "checked_at": "2026-12-14T09:37:14"}\n'
+    )
+    channels = snap.load_lead_channels(results)
+    lines = [
+        "[2026-12-14 09:26:50] gate     waiting 220s before this lead's second fetch",
+        "[2026-12-14 09:30:09] leads    off-mission        Town A School District --"
+        " 8 videos checked, none is a real meeting (identity medium)",
+        "[2026-12-14 09:33:24] gate     waiting 220s before this lead's second fetch",
+        "[2026-12-14 09:37:14] leads    off-mission        Town A School District --"
+        " 8 videos checked, none is a real meeting (identity medium)",
+    ]
+    since = datetime(2026, 12, 13, 11, 0)
+    turns, _ = snap.parse_log_lines(lines, "youtube_drip", since, channels)
+    assert len(turns) == 4 and all(t[1] == snap.LANE_YT for t in turns)
+    one = "channel:url:youtube.com/@towna-schools"
+    two = "channel:url:youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa"
+    assert [t[4] for t in turns] == ["fetch2:" + one, one, "fetch2:" + two, two]
+    # two channels of one government are two items, each fetched twice
+    assert snap.useful_work(turns, since)[snap.LANE_YT] == 4
+    # without the results file, the government key is the fallback
+    turns, _ = snap.parse_log_lines(lines, "youtube_drip", since)
+    assert {t[4] for t in turns if not t[4].startswith("fetch2:")} == {
+        "lead:Town A School District"
+    }
+
+
+def test_capacity_flags_come_from_the_running_process():
+    line = (
+        "Mon Dec 14 10:34:02 2026 /usr/bin/python -u scripts/youtube_drip.py"
+        " --lanes captions,feed,audio,leads --audio-per-day 6"
+    )
+    lanes, s = snap.parse_process_line(line)
+    assert lanes == ["captions", "feed", "audio", "leads"]
+    assert s["started"] == "2026-12-14 10:34"
+    assert s["audio_per_day"] == 6.0
+    assert s["spacing"] is None and s["vimeo_audio_per_day"] is None
+    _, s = snap.parse_process_line(
+        "Mon Dec 14 10:17:41 2026 python scripts/youtube_drip.py --lanes vimeo,feed"
+        " --spacing-seconds 120 --vimeo-audio-per-day=4"
+    )
+    assert s["spacing"] == 120.0 and s["vimeo_audio_per_day"] == 4.0
+
+
+def test_vimeo_audio_lane_judged_on_its_own_blocks_and_work():
+    since = datetime(2026, 12, 13, 11, 0)
+    lines = [
+        "[2026-12-14 07:50:21] BLOCK (vimeo_blocked_until): sleeping 240 min --"
+        " town-a: vimeo captions fallback: player page returned a challenge",
+        "[2026-12-14 08:00:00] BLOCK (blocked_until): sleeping 15 min -- 429",
+        "[2026-12-14 10:47:21] vimeo    GATED    gated-a -- sent to the Vimeo"
+        " Whisper path",
+        "[2026-12-14 10:55:19] vimeo    GATED    gated-b -- sent to the Vimeo"
+        " Whisper path",
+    ]
+    out = snap.parse_log(lines, "vimeo_drip", since)
+    audio_blocks = [b for b in out["blocks"] if b[2] == snap.LANE_VIMEO_AUDIO]
+    # a Vimeo caption block does not pause the Whisper lane; a whole-process
+    # block does
+    assert audio_blocks == [
+        (
+            datetime(2026, 12, 14, 8, 0),
+            datetime(2026, 12, 14, 8, 15),
+            snap.LANE_VIMEO_AUDIO,
+        )
+    ]
+    work_from = snap.vimeo_audio_work_from
+    assert work_from(out["turns"], {"gated-a", "gated-b"}, since) == datetime(
+        2026, 12, 14, 10, 47, 21
+    )
+    # a queued slug with no GATED line in the log: the whole window
+    assert work_from(out["turns"], {"gated-a", "older"}, since) is None
+    # work that just arrived is too soon to grade, not red
+    w = _window(
+        capacity_per_day=3.0, waiting=2, work_from=datetime(2026, 12, 14, 10, 47, 21)
+    )
+    colour, reason, _ = snap.pick_window(full=w, since_restart=None, restarted_at=None)
+    assert colour == "gray" and "only arrived at 10:47" in reason

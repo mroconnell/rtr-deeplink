@@ -28,8 +28,20 @@ Each finding is a dict:
                    (defer or park one item, with a state.json backup).
                    This tool never applies it.
 
-Output: diagnosis.json (findings + a summary per lane) in the dashboard
-folder, or --out; and a short markdown report on stdout, for Ryan.
+Output (WO-2004), in the dashboard folder or --out:
+  diagnosis.json           a list of flat finding rows (id, lane, queue,
+                           severity, check, kind, suggested_action,
+                           auto_fixable, evidence_summary), so a dashboard
+                           table can render it as a dataset
+  diagnosis_evidence.json  each finding's nested evidence, by id
+  diagnosis_lanes.json     run times and a summary per lane
+and a short markdown report on stdout, for Ryan (--json-only prints only
+the file paths).
+
+Restarts (WO-2004): when a drip restarted inside the window ("drip start"
+in its log), the block and repeat checks judge only what happened after the
+restart. Evidence that is all from before it becomes a "reporting" finding
+that says it will clear itself.
 
 Facts only: every number comes from a file it read. Where a file does not
 say why something happened, the finding says that, rather than guessing.
@@ -38,7 +50,6 @@ say why something happened, the finding says that, rather than guessing.
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import re
 import subprocess
@@ -65,8 +76,18 @@ BLOCK_LANES = {
     snap.LANE_YT: {snap.LANE_YT},
     snap.LANE_AUDIO: {snap.LANE_YT, snap.LANE_AUDIO},
     snap.LANE_VIMEO: {snap.LANE_VIMEO},
-    snap.LANE_VIMEO_AUDIO: {snap.LANE_VIMEO},  # as in the snapshot (WO-1997)
+    # WO-2004: only a whole-process block pauses it (snap.BLOCK_ALSO)
+    snap.LANE_VIMEO_AUDIO: {snap.LANE_VIMEO_AUDIO},
     snap.LANE_DIRECT: {snap.LANE_DIRECT},
+}
+# WO-2004: the deferred_until key prefixes each lane writes (youtube_drip:
+# "vimeo|<slug>", "vimeo-audio|<slug>", "direct|<url>", "direct-host|<host>"),
+# so one lane's deferrals are not read as another's. A lane not named here
+# counts every deferral in its state file.
+DEFER_PREFIXES = {
+    snap.LANE_VIMEO: {"vimeo"},
+    snap.LANE_VIMEO_AUDIO: {"vimeo-audio"},
+    snap.LANE_DIRECT: {"direct", "direct-host"},
 }
 # scripts/youtube_drip.py DEFAULT_DIRECT_LOW_WATER: the direct drip waits
 # while Render has this many pages or more
@@ -75,7 +96,6 @@ BIG_QUEUE = 200
 STALE_SNAPSHOT_HOURS = 2
 
 START_RE = re.compile(r"drip start: .*?spacing=(\d+(?:\.\d+)?)s")
-SECOND_FETCH_RE = re.compile(r"gate +waiting \d+s before this lead's second fetch")
 _SECRET_PARAM_RE = re.compile(
     r"((?:signature|sig|token|key|auth|policy|credential|expires|x-amz-[a-z-]+)=)"
     r"[^&\s)'\"]+",
@@ -135,32 +155,98 @@ def finding(
     }
 
 
+def _plain(key: str, value) -> str:
+    words = key.replace("_", " ")
+    if isinstance(value, float):
+        value = f"{value:g}"
+    return f"{words} {value}"
+
+
+def evidence_summary(f: dict) -> str:
+    """WO-2004: a finding's evidence as one plain sentence, for a table
+    cell. Only the flat numbers are named (a dict-valued number, such as
+    blocks per item, is left to the evidence file), and only facts already
+    in the finding are used."""
+    nums = f["evidence"]["numbers"]
+    parts = [
+        _plain(k, v)
+        for k, v in nums.items()
+        if v is not None and not isinstance(v, (dict, list))
+    ]
+    if not parts:
+        ex = f["evidence"]["examples"]
+        return (str(ex[0]) if ex else "No numbers; see the suggested action.")[:220]
+    text = "; ".join(parts[:6]) + "."
+    return text[0].upper() + text[1:]
+
+
+ROW_FIELDS = (
+    "id",
+    "lane",
+    "queue",
+    "severity",
+    "check",
+    "kind",
+    "suggested_action",
+    "auto_fixable",
+    "evidence_summary",
+)
+
+
+def finding_rows(findings: list[dict]) -> list[dict]:
+    """WO-2004: diagnosis.json's rows, flat, one per finding, for a
+    dashboard table. The nested evidence goes to diagnosis_evidence.json,
+    keyed by the same id."""
+    rows = []
+    for f in findings:
+        row = {k: f.get(k) for k in ROW_FIELDS if k != "evidence_summary"}
+        row["evidence_summary"] = evidence_summary(f)
+        rows.append(row)
+    return rows
+
+
 # ---- reading a drip folder ---------------------------------------------------
 
 
-def window_turns(lines: list[str], folder: str, since: datetime, now: datetime):
+def window_turns(
+    lines: list[str],
+    folder: str,
+    since: datetime,
+    now: datetime,
+    lead_channels: dict | None = None,
+):
     """(time, lane, step, outcome, item, raw line) for each turn in
-    [since, now], classified by the snapshot's own parser so a turn here is
-    exactly a turn on the dashboard."""
-    out = []
-    since_s, now_s = since.strftime(snap.TS_FMT), now.strftime(snap.TS_FMT)
-    for line in lines:
-        m = snap.LINE_RE.match(line)
-        if not m or not (since_s <= m.group(1) <= now_s):
-            continue
-        turns, _ = snap.parse_log_lines([line], folder, since)
-        for t in turns:
-            if t[0] >= since:
-                out.append((*t, line))
-    return out
+    [since, now], classified by the snapshot's own parser (with the same
+    leads_results.jsonl channel keys) so a turn here is exactly a turn on
+    the dashboard."""
+    parsed = snap.parse_log(
+        lines, folder, since, lead_channels=lead_channels, keep_lines=True
+    )
+    return [t for t in parsed["turns"] if since <= t[0] <= now]
 
 
-def block_events(lines: list[str], folder: str, since: datetime, now: datetime):
+def restarts_in(lines: list[str]) -> list[datetime]:
+    """Every "drip start" line's time, in order."""
+    return sorted(
+        ts for ln in lines if snap.RESTART_RE.match(ln) and (ts := line_time(ln))
+    )
+
+
+def block_events(
+    lines: list[str],
+    folder: str,
+    since: datetime,
+    now: datetime,
+    restarts: list[datetime] | None = None,
+):
     """Every BLOCK line that overlaps [since, now]: (start, end, lane, item,
     reason, raw line). `reason` is the text after the item, with numbers
-    taken out, so the same refusal on two videos reads the same."""
+    taken out, so the same refusal on two videos reads the same. As in the
+    snapshot, a block ends at the next drip restart, and a whole-process
+    block also counts for the lane in snap.BLOCK_ALSO."""
     out = []
     earliest = since - timedelta(hours=5)
+    restarts = restarts if restarts is not None else restarts_in(lines)
     for line in lines:
         ts = line_time(line)
         if ts is None or ts < earliest or ts > now:
@@ -169,6 +255,7 @@ def block_events(lines: list[str], folder: str, since: datetime, now: datetime):
         if not b or b.group(1) not in snap.BLOCK_LANE.get(folder, {}):
             continue
         end = ts + timedelta(minutes=int(b.group(2)))
+        end = next((r for r in restarts if ts < r < end), end)
         if end < since:
             continue
         after = line[line.find(") ", 0, 80) + 2 :]
@@ -176,8 +263,16 @@ def block_events(lines: list[str], folder: str, since: datetime, now: datetime):
         tail = after.split(" -- ", 1)[-1]
         reason = tail.split(":", 1)[1] if item.startswith("page:") else tail
         reason = re.sub(r"\d+", "#", reason).strip()[:160]
-        out.append((ts, end, snap.BLOCK_LANE[folder][b.group(1)], item, reason, line))
+        lanes = [snap.BLOCK_LANE[folder][b.group(1)]]
+        if (folder, b.group(1)) in snap.BLOCK_ALSO:
+            lanes.append(snap.BLOCK_ALSO[(folder, b.group(1))])
+        for lane in lanes:
+            out.append((ts, end, lane, item, reason, line))
     return out
+
+
+def last_restart(drip: dict, since: datetime, now: datetime) -> datetime | None:
+    return snap.last_restart(restarts_in(drip.get("lines") or []), since, now)
 
 
 def spacing_seconds(lines: list[str]) -> float:
@@ -203,11 +298,9 @@ def load_drip(folder: str, root: Path = STATE_ROOT) -> dict:
     alerts: list[str] = []
     if (base / "alerts.log").exists():
         alerts = (base / "alerts.log").read_text(errors="replace").splitlines()
-    leads_rows: Counter = Counter()
-    if (base / "leads_queue.csv").exists():
-        with (base / "leads_queue.csv").open(newline="") as fh:
-            leads_rows = Counter(r.get("government") or "" for r in csv.DictReader(fh))
-    return {"lines": lines, "state": state, "alerts": alerts, "leads_rows": leads_rows}
+    # WO-2004: the channel each leads verdict was about, as the snapshot reads it
+    channels = snap.load_lead_channels(base / "leads_results.jsonl")
+    return {"lines": lines, "state": state, "alerts": alerts, "lead_channels": channels}
 
 
 def queue_lines_from_main(repo: Path, rel: str = snap.QUEUE_REL) -> list[str] | None:
@@ -301,7 +394,22 @@ def check_running(row, drip, now, findings):
     )
 
 
-def check_blocks(row, drip, since, now, findings):
+def _clears_at(times: list[datetime]) -> str:
+    """When the last of these leaves the 24-hour window."""
+    return hhmm(max(times) + timedelta(hours=24)) if times else ""
+
+
+def _blocks_qualify(events, start: datetime, now: datetime) -> tuple[bool, float]:
+    hours = snap._overlap_seconds([(a, b) for a, b, *_ in events], start, now) / 3600
+    started = [e for e in events if e[0] >= start]
+    return (hours >= 1 or len(started) >= 3), hours
+
+
+def check_blocks(row, drip, since, now, findings, restart: datetime | None = None):
+    """WO-2004: when the drip restarted inside the window, only blocks that
+    began after the restart are evidence about the code running now. If
+    every block came before it, the finding says so and that it clears
+    itself, rather than asking for a fix."""
     lane = row["lane"]
     folder = LANE_FOLDER[lane]
     events = [
@@ -309,25 +417,61 @@ def check_blocks(row, drip, since, now, findings):
         for e in block_events(drip["lines"], folder, since, now)
         if e[2] in BLOCK_LANES[lane]
     ]
-    in_window = [e for e in events if e[0] >= since]
-    blocked_h = snap._overlap_seconds([(a, b) for a, b, *_ in events], since, now)
-    blocked_h /= 3600
-    if blocked_h < 1 and len(in_window) < 3:
+    full_ok, full_h = _blocks_qualify(events, since, now)
+    start, window_h = since, 24.0
+    if restart is not None:
+        post = [e for e in events if e[0] >= restart]
+        post_ok, post_h = _blocks_qualify(post, restart, now)
+        if not post_ok:
+            if full_ok:
+                pre = [e for e in events if e[0] < restart and e[0] >= since]
+                findings.append(
+                    finding(
+                        lane,
+                        "blocked before restart",
+                        "",
+                        severity="yellow",
+                        kind="reporting",
+                        numbers={
+                            "blocks_24h": len(pre),
+                            "hours_blocked_of_24": round(full_h, 1),
+                            "drip_restarted_at": hhmm(restart),
+                            "blocks_since_restart": len(post),
+                            "hours_blocked_since_restart": round(post_h, 1),
+                        },
+                        examples=[scrub(e[5]) for e in pre[-3:]],
+                        action=f"Every block came before the drip restarted at"
+                        f" {hhmm(restart)}; it has not been blocked since. The"
+                        " 24-hour figures count them until they leave the"
+                        f" window (about {_clears_at([e[0] for e in pre])}),"
+                        " so this clears itself. Nothing to fix.",
+                    )
+                )
+            return
+        events, start, full_h = post, restart, post_h
+        window_h = (now - restart).total_seconds() / 3600
+    elif not full_ok:
         return
+    in_window = [e for e in events if e[0] >= start]
+    blocked_h = full_h
     by_item = Counter(e[3] for e in in_window)
     by_reason = Counter(e[4] for e in in_window)
     n = len(in_window)
     numbers = {
-        "blocks_24h": n,
-        "hours_blocked_of_24": round(blocked_h, 1),
-        "share_of_window_blocked": round(blocked_h / 24, 2),
+        "evidence_window": "since restart " + hhmm(start)
+        if restart is not None
+        else "24 hours",
+        "blocks": n,
+        "hours_blocked": round(blocked_h, 1),
+        "window_hours": round(window_h, 1),
+        "share_of_window_blocked": round(blocked_h / window_h, 2) if window_h else None,
         "items_that_hit_a_block": len(by_item),
         "blocks_per_item": dict(by_item.most_common(5)),
     }
     examples = [scrub(e[5]) for e in in_window[-5:]]
-    sev = "red" if blocked_h > 12 else lane_severity(row)
+    sev = "red" if blocked_h > window_h / 2 else lane_severity(row)
     top_item, top_n = by_item.most_common(1)[0] if by_item else ("", 0)
-    if top_n >= 2 and top_n / n >= 0.5:
+    if n and top_n >= 2 and top_n / n >= 0.5:
         numbers["top_item_share"] = round(top_n / n, 2)
         findings.append(
             finding(
@@ -378,60 +522,67 @@ def check_blocks(row, drip, since, now, findings):
     )
 
 
-def check_churn(row, turns, findings, leads_rows: Counter | None = None):
+def _churn_qualifies(total: int, repeats: int) -> bool:
+    return total >= 10 and repeats >= 10 and repeats / total >= 0.15
+
+
+def check_churn(row, turns, findings, restart: datetime | None = None):
+    """Repeat tries on items already tried. WO-2004: when the drip
+    restarted inside the window, only turns after the restart are judged
+    (a repeat is an item tried twice since the restart); repeats made only
+    before it get a reporting finding that says they clear themselves."""
     lane = row["lane"]
     total, useful = row.get("turns_24h"), row.get("work_done_24h")
     if total is None or useful is None:
         return
-    repeats = total - useful
-    if total < 10 or repeats < 10 or repeats / total < 0.15:
-        return
     mine = [t for t in turns if t[1] == lane]
-    counts = Counter(t[4] for t in mine)
-    # A leads verdict line names the government, not the channel, so two
-    # channel URLs of one government in leads_queue.csv read as one item
-    # tried twice. Those turns were new work.
-    if leads_rows:
-        channels = {
-            item: min(c, leads_rows.get(item[5:], 0)) - 1
-            for item, c in counts.items()
-            if c > 1 and item.startswith("lead:") and leads_rows.get(item[5:], 0) > 1
-        }
-        explained = sum(channels.values())
-        if explained:
-            top_govs = sorted(channels, key=lambda i: -counts[i])[:5]
-            findings.append(
-                finding(
-                    lane,
-                    "repeats that were separate channels",
-                    "",
-                    severity="yellow",
-                    kind="reporting",
-                    numbers={
-                        "repeat_turns": repeats,
-                        "repeats_on_another_channel_of_the_same_government": explained,
-                        "governments": len(channels),
-                    },
-                    examples=[
-                        f"{i[5:]}: {counts[i]} verdicts, {leads_rows[i[5:]]} channel"
-                        " URLs in leads_queue.csv"
-                        for i in top_govs
-                    ],
-                    action="The snapshot keys a channel lead by its government,"
-                    " so a second channel of one government counts as a repeat."
-                    " Key leads by channel URL in drip_dashboard_snapshot.py"
-                    " (the verdict line would need to carry it).",
+    window = "24 hours"
+    if restart is not None:
+        post = [t for t in mine if t[0] >= restart]
+        seen: set = set()
+        post_repeats = 0
+        for t in post:
+            if t[4] in seen:
+                post_repeats += 1
+            seen.add(t[4])
+        if not _churn_qualifies(len(post), post_repeats):
+            pre = [t for t in mine if t[0] < restart]
+            if _churn_qualifies(total, total - useful):
+                findings.append(
+                    finding(
+                        lane,
+                        "repeat churn before restart",
+                        "",
+                        severity="yellow",
+                        kind="reporting",
+                        numbers={
+                            "turns_24h": total,
+                            "repeat_turns_24h": total - useful,
+                            "drip_restarted_at": hhmm(restart),
+                            "turns_since_drip_started": len(post),
+                            "repeat_turns_since_drip_started": post_repeats,
+                        },
+                        examples=[scrub(t[5]) for t in pre[-2:]],
+                        action=f"The repeats were made before the drip restarted"
+                        f" at {hhmm(restart)}; since then it has made {len(post)}"
+                        f" turns and {post_repeats} repeats. The 24-hour light"
+                        " counts the old repeats until they leave the window"
+                        f" (about {_clears_at([t[0] for t in pre])}), so this"
+                        " clears itself.",
+                    )
                 )
-            )
-            repeats -= explained
-            for item, extra in channels.items():
-                counts[item] -= extra
-            if repeats < 10 or repeats / total < 0.15:
-                return
+            return
+        mine, total, repeats = post, len(post), post_repeats
+        window = "since restart " + hhmm(restart)
+    else:
+        repeats = total - useful
+        if not _churn_qualifies(total, repeats):
+            return
+    counts = Counter(t[4] for t in mine)
     top = [(item, c) for item, c in counts.most_common(5) if c > 1]
     numbers = {
-        "turns_24h": total,
-        "useful_work_24h": useful,
+        "evidence_window": window,
+        "turns": total,
         "repeat_turns": repeats,
         "repeat_share": round(repeats / total, 2),
         "most_repeated_items": dict(top),
@@ -440,39 +591,6 @@ def check_churn(row, turns, findings, leads_rows: Counter | None = None):
     for item, _c in top[:3]:
         lines = [t[5] for t in mine if t[4] == item]
         examples.append(scrub(lines[-1]))
-    # repeats since the running process started
-    started = row.get("running_since")
-    seen: set = set()
-    after_start = repeats_after_start = 0
-    start_dt = datetime.strptime(started, "%Y-%m-%d %H:%M") if started else None
-    for t in mine:
-        if start_dt and t[0] >= start_dt:
-            after_start += 1
-            if t[4] in seen:
-                repeats_after_start += 1
-        seen.add(t[4])
-    if start_dt and mine and start_dt > mine[0][0]:
-        numbers["turns_since_drip_started"] = after_start
-        numbers["repeat_turns_since_drip_started"] = repeats_after_start
-        if after_start >= 3 and repeats_after_start == 0:
-            clears = mine[-1][0] if mine else start_dt
-            last_old = max((t[0] for t in mine if t[0] < start_dt), default=clears)
-            findings.append(
-                finding(
-                    lane,
-                    "repeat churn before restart",
-                    "",
-                    severity="yellow",
-                    kind="reporting",
-                    numbers=numbers,
-                    examples=examples,
-                    action=f"The repeats were made before the drip restarted at"
-                    f" {started}; since then it has made {after_start} turns and"
-                    " no repeat. The light still counts them until they leave"
-                    f" the 24-hour window (about {hhmm(last_old + timedelta(hours=24))}).",
-                )
-            )
-            return
     top_item, top_n = top[0] if top else ("", 0)
     if top and (top_n - 1) / repeats >= 0.5:
         findings.append(
@@ -506,58 +624,18 @@ def check_churn(row, turns, findings, leads_rows: Counter | None = None):
     )
 
 
-def check_uncounted_requests(row, drip, since, now, findings):
-    """A lead's second fetch is a real YouTube request that takes its own
-    turn (youtube_drip.py docstring, WO-1990) but logs only a "gate waiting"
-    line, which the snapshot does not count as a turn."""
-    if row["lane"] != snap.LANE_YT:
-        return
-    since_s, now_s = since.strftime(snap.TS_FMT), now.strftime(snap.TS_FMT)
-    hits = [
-        ln
-        for ln in drip["lines"]
-        if SECOND_FETCH_RE.search(ln)
-        and (m := snap.LINE_RE.match(ln))
-        and since_s <= m.group(1) <= now_s
-    ]
-    if not hits:
-        return
-    total = row.get("turns_24h") or 0
-    cap = row.get("capacity_per_day")
-    numbers = {
-        "turns_24h_counted": total,
-        "second_fetches_not_counted": len(hits),
-        "turns_with_them": total + len(hits),
-        "capacity_per_day": cap,
-    }
-    if cap:
-        numbers["share_of_capacity_used_with_them"] = round(
-            (total + len(hits)) / cap, 2
-        )
-    findings.append(
-        finding(
-            row["lane"],
-            "requests not counted as turns",
-            "lead second fetch",
-            severity="yellow",
-            kind="reporting",
-            numbers=numbers,
-            examples=[scrub(h) for h in hits[-2:]],
-            action="Count each 'gate waiting ... second fetch' line as a turn in"
-            " drip_dashboard_snapshot.py, so the light measures the requests"
-            " YouTube really got.",
-        )
-    )
-
-
 def check_idle(row, hourly, blocks, drip, queue_lines, since, now, findings):
     lane = row["lane"]
     if not row.get("waiting"):
         return
     worked = {r["hour"] for r in hourly if r["lane"] == lane and r["count"]}
     lane_blocks = [(a, b) for a, b, ln, *_ in blocks if ln in BLOCK_LANES[lane]]
+    # WO-2004: an hour before the lane's work arrived is not idle
+    start = since
+    if row.get("work_waiting_since"):
+        start = max(since, datetime.strptime(row["work_waiting_since"], snap.TS_FMT))
     idle = []
-    h = since.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    h = start.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
     while h + timedelta(hours=1) <= now:
         end = h + timedelta(hours=1)
         if (
@@ -568,10 +646,12 @@ def check_idle(row, hourly, blocks, drip, queue_lines, since, now, findings):
         h = end
     st = drip["state"]
     epoch = now.timestamp()
+    prefixes = DEFER_PREFIXES.get(lane)
     until = {
         k: float(v)
         for k, v in (st.get("deferred_until") or {}).items()
         if float(v or 0) > epoch
+        and (prefixes is None or k.split("|", 1)[0] in prefixes)
     }
     host_defers = {k.split("|", 1)[1]: v for k, v in until.items() if "-host|" in k}
     item_defers = [k for k in until if "-host|" not in k]
@@ -1012,8 +1092,22 @@ def run_checks(
     turns, blocks = [], []
     for folder in FOLDERS:
         d = drips.get(folder) or empty
-        turns += window_turns(d["lines"], folder, since, now)
+        turns += window_turns(
+            d["lines"], folder, since, now, d.get("lead_channels") or {}
+        )
         blocks += block_events(d["lines"], folder, since, now)
+
+    def restart_of(row: dict, drip: dict) -> datetime | None:
+        """The last drip start in the window, from the log; else the
+        snapshot's running_since when that falls inside the window."""
+        r = last_restart(drip, since, now)
+        if r is None and row.get("running_since"):
+            try:
+                rs = datetime.strptime(row["running_since"], "%Y-%m-%d %H:%M")
+            except ValueError:
+                rs = None
+            r = rs if rs is not None and since < rs <= now else None
+        return r
 
     findings: list[dict] = []
     lanes = dashboard.get("lanes") or []
@@ -1023,10 +1117,10 @@ def run_checks(
         lane = row["lane"]
         if lane in LANE_FOLDER:
             drip = drips.get(LANE_FOLDER[lane]) or empty
+            restart = restart_of(row, drip)
             check_running(row, drip, now, findings)
-            check_blocks(row, drip, since, now, findings)
-            check_churn(row, turns, findings, drip.get("leads_rows"))
-            check_uncounted_requests(row, drip, since, now, findings)
+            check_blocks(row, drip, since, now, findings, restart)
+            check_churn(row, turns, findings, restart)
             check_idle(
                 row,
                 dashboard.get("hourly") or [],
@@ -1069,6 +1163,7 @@ def run_checks(
                 "lane": row["lane"],
                 "light": row.get("light"),
                 "light_reason": row.get("light_reason"),
+                "light_window": row.get("light_window"),
                 "waiting": row.get("waiting"),
                 "checked": lane_triggered(row) or row["lane"] == snap.LANE_NONE,
                 "findings": len(mine),
@@ -1161,6 +1256,12 @@ def main() -> int:
     ap.add_argument("--state-root", type=Path, default=STATE_ROOT)
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--big-queue", type=int, default=BIG_QUEUE)
+    ap.add_argument(
+        "--json-only",
+        action="store_true",
+        help="write the JSON files and print only their paths (no markdown),"
+        " for uploading diagnosis.json as a dashboard dataset",
+    )
     args = ap.parse_args()
 
     dashboard = load_dashboard(args.dashboard)
@@ -1176,11 +1277,33 @@ def main() -> int:
         real_now=datetime.now(),
         big_queue=args.big_queue,
     )
-    out = (args.out or args.dashboard) / "diagnosis.json"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result, indent=1))
-    sys.stdout.write(markdown(result))
+    paths = write_outputs(result, args.out or args.dashboard)
+    if args.json_only:
+        print(json.dumps({k: str(v) for k, v in paths.items()}))
+    else:
+        sys.stdout.write(markdown(result))
     return 0
+
+
+def write_outputs(result: dict, folder: Path) -> dict[str, Path]:
+    """WO-2004: three files, so a dashboard can render the first as a table.
+    diagnosis.json           a list of flat finding rows (finding_rows())
+    diagnosis_evidence.json  {finding id: {"numbers", "examples"}}
+    diagnosis_lanes.json     run times plus one summary row per lane"""
+    folder.mkdir(parents=True, exist_ok=True)
+    paths = {
+        "rows": folder / "diagnosis.json",
+        "evidence": folder / "diagnosis_evidence.json",
+        "lanes": folder / "diagnosis_lanes.json",
+    }
+    paths["rows"].write_text(json.dumps(finding_rows(result["findings"]), indent=1))
+    paths["evidence"].write_text(
+        json.dumps({f["id"]: f["evidence"] for f in result["findings"]}, indent=1)
+    )
+    paths["lanes"].write_text(
+        json.dumps({k: v for k, v in result.items() if k != "findings"}, indent=1)
+    )
+    return paths
 
 
 if __name__ == "__main__":

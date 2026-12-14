@@ -28,6 +28,16 @@ What it writes: four JSON files under --out (default ~/.rtr/dashboard/):
 and appends one line per run to history.jsonl, which is where "24 hours
 ago" comes from. When testing, always pass --out to a scratch folder.
 
+WO-2004 (grading after a restart): when a drip restarted inside the 24
+hours ("drip start" in its log), each of its lanes also carries the same
+measures over the time since the restart (since_restart_*), and its light
+is graded on those once the restart is MIN_RESTART_HOURS old; light_window
+and light_reason say which. A block ends at the next restart. Capacities
+come from the running process's own flags (--spacing-seconds,
+--audio-per-day, --vimeo-audio-per-day), else the drip's constants. A
+YouTube lead's second fetch is a turn, and a leads verdict is keyed by its
+channel URL (from leads_results.jsonl), not its government.
+
 It makes no request to YouTube or Vimeo: it installs
 scripts/youtube_fetch_guard before importing the drip's own line classifier.
 
@@ -97,6 +107,14 @@ RENDER_CHUNKS_PER_DAY = 1788
 
 LINE_RE = re.compile(r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] +(\S+) +(\S+)")
 BLOCK_RE = re.compile(r"BLOCK \((\w+)\): sleeping (\d+) min")
+# WO-2004: "drip start: lanes=..." is logged once per process start
+RESTART_RE = re.compile(r"^\[[^\]]+\] +drip start: ")
+# WO-1990/WO-2004: a lead's second fetch is a real YouTube request with its
+# own paced turn, logged only as this gate line
+SECOND_FETCH_RE = re.compile(r"gate +waiting \d+s before this lead's second fetch")
+# WO-2004: a lane is graded on the time since its drip restarted once the
+# restart is at least this many hours old
+MIN_RESTART_HOURS = 2.0
 TS_FMT = "%Y-%m-%d %H:%M:%S"
 
 # ---- lanes ----------------------------------------------------------------
@@ -282,6 +300,10 @@ BLOCK_LANE = {
     "vimeo_drip": {"vimeo_blocked_until": LANE_VIMEO, "blocked_until": LANE_VIMEO},
     "direct_drip": {"blocked_until": LANE_DIRECT},
 }
+# WO-2004: a block that also pauses another lane of the same process. The
+# Vimeo Whisper lane (lane_vimeo_audio) never reads vimeo_blocked_until; only
+# the whole-process blocked_until (tick()) stops it.
+BLOCK_ALSO = {("vimeo_drip", "blocked_until"): LANE_VIMEO_AUDIO}
 
 
 _URL_RE = re.compile(r"https?://[^\s)'\"]+")
@@ -317,50 +339,103 @@ def turn_item(step: str, rest: str) -> str:
     return "text:" + rest[:120]
 
 
-def parse_log_lines(
-    lines, folder: str, since: datetime
-) -> tuple[
-    list[tuple[datetime, str, str, str, str]], list[tuple[datetime, datetime, str]]
-]:
-    """From one drip.log: (time, lane, step, outcome, item) for every turn
-    since `since` minus 24 hours (the earlier day is what "already tried"
-    is judged against), and (start, end, lane) for every block that
-    overlaps the window.
+def load_lead_channels(path: Path) -> dict[tuple[str, str], str]:
+    """WO-2004: leads_results.jsonl -> {(time, government): channel_url}.
+
+    A leads verdict line names the government, not the channel, so two
+    channels of one government read as one item. The drip writes one
+    results row per verdict, with the verdict's own time as checked_at
+    ("2026-12-14T10:52:34", the same second as the log line), so the pair
+    (time, government) finds the channel the verdict was about."""
+    out: dict[tuple[str, str], str] = {}
+    if not path.exists():
+        return out
+    with path.open(errors="replace") as fh:
+        for ln in fh:
+            try:
+                r = json.loads(ln)
+            except ValueError:
+                continue
+            at, gov = r.get("checked_at"), r.get("government")
+            url = r.get("channel_url")
+            if at and gov and url:
+                out[(str(at).replace("T", " ")[:19], gov.strip())] = url
+    return out
+
+
+def parse_log(
+    lines,
+    folder: str,
+    since: datetime,
+    *,
+    lead_channels: dict | None = None,
+    keep_lines: bool = False,
+) -> dict:
+    """From one drip.log:
+      turns     (time, lane, step, outcome, item) for every turn since
+                `since` minus 24 hours (the earlier day is what "already
+                tried" is judged against); with keep_lines, the raw line is
+                a sixth element
+      blocks    (start, end, lane) for every block that overlaps the window,
+                each cut short at the next drip restart (a new process does
+                not sleep out the old one's block)
+      restarts  the time of every "drip start" line read
 
     A turn is one paced request to the bottleneck host: an outcome line, a
-    retry-later line, or a BLOCK line (the request that was refused)."""
-    turns: list[tuple[datetime, str, str, str, str]] = []
+    retry-later line, a BLOCK line (the request that was refused), or a
+    lead's second fetch (WO-2004: its gate line, keyed to the verdict that
+    follows it, so it is one more unit of work on that channel)."""
+    turns: list[tuple] = []
     blocks: list[tuple[datetime, datetime, str]] = []
+    restarts: list[datetime] = []
+    pending_fetch: list[int] = []  # second fetches waiting for their verdict
+    lead_channels = lead_channels or {}
     prior_s = (since - timedelta(hours=24)).strftime(TS_FMT)
     earliest_block_s = (since - timedelta(hours=5)).strftime(TS_FMT)
+
+    def add(t: tuple, line: str) -> None:
+        turns.append((*t, line) if keep_lines else t)
+
     for line in lines:
         m = LINE_RE.match(line)
         if not m or m.group(1) < min(prior_s, earliest_block_s):
             continue
         ts = datetime.strptime(m.group(1), TS_FMT)
         rest = line[m.end() :]
+        if RESTART_RE.match(line):
+            restarts.append(ts)
+            continue
         b = BLOCK_RE.search(line[:80])
         if b and b.group(1) in BLOCK_LANE.get(folder, {}):
             lane = BLOCK_LANE[folder][b.group(1)]
+            end = ts + timedelta(minutes=int(b.group(2)))
             if m.group(1) >= earliest_block_s:
-                blocks.append((ts, ts + timedelta(minutes=int(b.group(2))), lane))
+                blocks.append((ts, end, lane))
+                also = BLOCK_ALSO.get((folder, b.group(1)))
+                if also:
+                    blocks.append((ts, end, also))
             if m.group(1) >= prior_s:
                 after = line[line.find(") ", 0, 80) + 2 :]
-                turns.append((ts, lane, "blocked", "", turn_item("blocked", after)))
+                add((ts, lane, "blocked", "", turn_item("blocked", after)), line)
             continue
         if m.group(1) < prior_s:
+            continue
+        if folder == "youtube_drip" and SECOND_FETCH_RE.search(line):
+            pending_fetch.append(len(turns))
+            add((ts, LANE_YT, "channel leads", "", f"fetch2:{m.group(1)}"), line)
             continue
         if m.group(2) == "retry" and m.group(3) == "later":
             item = rest.strip().split("|", 1)[0]
             lane = {"audio": LANE_AUDIO, "vimeo": LANE_VIMEO, "direct": LANE_DIRECT}
-            turns.append(
+            add(
                 (
                     ts,
                     lane.get(item, BLOCK_LANE[folder]["blocked_until"]),
                     "retry",
                     "",
                     turn_item("retry", rest),
-                )
+                ),
+                line,
             )
             continue
         key = f"{m.group(2)} {m.group(3)}"
@@ -370,8 +445,41 @@ def parse_log_lines(
             lane, step, outcome = rule
             # `rest` is what follows the status word: the slug, the
             # government, or a line carrying the item's URL
-            turns.append((ts, lane, step, outcome, turn_item(step, rest)))
-    return turns, blocks
+            item = turn_item(step, rest)
+            if item.startswith("lead:"):
+                url = lead_channels.get((m.group(1), item[5:]))
+                if url:
+                    item = "channel:" + (url_identity(url) or url)
+                # the second fetches before this verdict were for this lead
+                for i in pending_fetch:
+                    t = turns[i]
+                    turns[i] = (*t[:4], "fetch2:" + item, *t[5:])
+                pending_fetch = []
+            add((ts, lane, step, outcome, item), line)
+    restarts.sort()
+    clipped = []
+    for start, end, lane in blocks:
+        nxt = next((r for r in restarts if start < r < end), None)
+        clipped.append((start, nxt or end, lane))
+    return {"turns": turns, "blocks": clipped, "restarts": restarts}
+
+
+def parse_log_lines(
+    lines, folder: str, since: datetime, lead_channels: dict | None = None
+) -> tuple[
+    list[tuple[datetime, str, str, str, str]], list[tuple[datetime, datetime, str]]
+]:
+    """(turns, blocks) of parse_log()."""
+    out = parse_log(lines, folder, since, lead_channels=lead_channels)
+    return out["turns"], out["blocks"]
+
+
+def last_restart(
+    restarts: list[datetime], since: datetime, now: datetime
+) -> datetime | None:
+    """The last drip start inside the window, or None."""
+    inside = [r for r in restarts if since < r <= now]
+    return inside[-1] if inside else None
 
 
 FINAL_OUTCOMES = ("done", "failed", "skipped", "needs_person")
@@ -395,12 +503,17 @@ def useful_work(
     return Counter({lane: len(items) for lane, items in useful.items()})
 
 
-def read_log(folder: str, since: datetime):
+def read_log(folder: str, since: datetime) -> dict:
     path = STATE_ROOT / folder / "drip.log"
     if not path.exists():
-        return [], []
+        return {"turns": [], "blocks": [], "restarts": []}
+    channels = (
+        load_lead_channels(STATE_ROOT / folder / "leads_results.jsonl")
+        if folder == "youtube_drip"
+        else None
+    )
     with path.open(errors="replace") as fh:
-        return parse_log_lines(fh, folder, since)
+        return parse_log(fh, folder, since, lead_channels=channels)
 
 
 def last_line_time(folder: str) -> str | None:
@@ -431,9 +544,40 @@ def first_line_time_since(folder: str, since: datetime) -> datetime | None:
     return None
 
 
+def _flag(line: str, name: str) -> float | None:
+    m = re.search(rf"--{name}(?:\s+|=)(\S+)", line)
+    try:
+        return float(m.group(1)) if m else None
+    except ValueError:
+        return None
+
+
+def parse_process_line(line: str) -> tuple[list[str], dict]:
+    """(lane words, settings) from one `ps -o lstart=,command=` line of a
+    running youtube_drip.py. WO-2004: the settings that set a lane's
+    capacity (--spacing-seconds, --audio-per-day, --vimeo-audio-per-day)
+    come from the process's own command line; None means the flag was not
+    given, so the drip runs on its built-in default."""
+    m = re.search(r"--lanes(?:\s+|=)(\S+)", line)
+    lanes = m.group(1).split(",") if m else ["captions", "feed", "audio"]
+    started = " ".join(line.split()[:5])
+    try:
+        started = datetime.strptime(started, "%a %b %d %H:%M:%S %Y").strftime(
+            "%Y-%m-%d %H:%M"
+        )
+    except ValueError:
+        pass
+    return lanes, {
+        "started": started,
+        "spacing": _flag(line, "spacing-seconds"),
+        "audio_per_day": _flag(line, "audio-per-day"),
+        "vimeo_audio_per_day": _flag(line, "vimeo-audio-per-day"),
+    }
+
+
 def running_processes() -> dict[str, dict]:
-    """lane word -> {"started": "YYYY-MM-DD HH:MM", "spacing": seconds} for
-    each running youtube_drip.py (its --lanes and --spacing-seconds)."""
+    """lane word -> parse_process_line()'s settings for each running
+    youtube_drip.py."""
     out = subprocess.run(
         ["ps", "-axo", "lstart=,command="], capture_output=True, text=True
     ).stdout
@@ -441,21 +585,9 @@ def running_processes() -> dict[str, dict]:
     for line in out.splitlines():
         if "youtube_drip.py" not in line or "caffeinate" in line:
             continue
-        m = re.search(r"--lanes\s+(\S+)", line)
-        lanes = m.group(1).split(",") if m else ["captions", "feed", "audio"]
-        s = re.search(r"--spacing-seconds\s+(\S+)", line)
-        started = " ".join(line.split()[:5])
-        try:
-            started = datetime.strptime(started, "%a %b %d %H:%M:%S %Y").strftime(
-                "%Y-%m-%d %H:%M"
-            )
-        except ValueError:
-            pass
+        lanes, settings = parse_process_line(line)
         for lane in lanes:
-            found[lane] = {
-                "started": started,
-                "spacing": float(s.group(1)) if s else None,
-            }
+            found[lane] = settings
     return found
 
 
@@ -892,16 +1024,23 @@ def light(
     blocked_hours: float,
     eff: float | None,
     capacity_unknown_reason: str = "",
+    window_hours: float = 24.0,
 ) -> tuple[str, str]:
-    """(green|yellow|red|gray, one plain sentence)."""
+    """(green|yellow|red|gray, one plain sentence). Blocked for more than
+    half the window is red."""
     if not waiting:
         return "gray", "No work is waiting in this lane."
     if not running:
         return "red", "The drip for this lane is not running while work waits."
     if capacity_per_day is None:
         return "gray", capacity_unknown_reason or "Its capacity is not known."
-    if blocked_hours > 12:
-        return "red", f"Blocked for {blocked_hours:.0f} of the last 24 hours."
+    if blocked_hours > window_hours / 2:
+        span = (
+            "the last 24 hours"
+            if window_hours == 24
+            else f"the {window_hours:.1f} hours"
+        )
+        return "red", f"Blocked for {blocked_hours:.1f} of {span}."
     if eff is None:
         return "red", "It had work but less than one free hour to do it in."
     if eff >= 0.8:
@@ -909,6 +1048,123 @@ def light(
     if eff >= 0.5:
         return "yellow", f"Working at {eff:.0%} of its pace in the hours it could work."
     return "red", f"Working at only {eff:.0%} of its pace in the hours it could work."
+
+
+def idle_gate_hours(
+    turn_hours: set,
+    *,
+    start: datetime,
+    end: datetime,
+    up_from: datetime | None,
+    up_to: datetime | None,
+    blocks: list[tuple[datetime, datetime]],
+) -> int:
+    """Whole clock hours inside [start, end] that the lane was up and not
+    blocked but took no turn at all (`turn_hours` holds "YYYY-MM-DD HH" of
+    each hour with a turn). For the direct drip that is the Render gate
+    holding it back on purpose."""
+    if not up_from or not up_to:
+        return 0
+    idle = 0
+    h = max(up_from, start).replace(minute=0, second=0, microsecond=0)
+    while h < up_to:
+        h_end = h + timedelta(hours=1)
+        if (
+            h.strftime("%Y-%m-%d %H") not in turn_hours
+            and h >= start
+            and h_end <= end
+            and _overlap_seconds(blocks, h, h_end) == 0
+        ):
+            idle += 1
+        h = h_end
+    return idle
+
+
+def vimeo_audio_work_from(
+    turns: list[tuple], queued: set, since: datetime
+) -> datetime | None:
+    """WO-2004: when work first waited for the Vimeo audio lane, from its
+    own evidence. The Vimeo caption lane logs "vimeo GATED <slug>" as it
+    hands a page to this lane's queue (state.json's vimeo_audio_queue,
+    whose entries carry no time). If every queued slug has a GATED line
+    inside the window, the lane had no work before the first of them;
+    otherwise (a slug queued before the log reaches, or none queued) None,
+    meaning the whole window."""
+    if not queued:
+        return None
+    gated: dict[str, datetime] = {}
+    for t in turns:
+        if t[1] == LANE_VIMEO and t[2] == "vimeo captions" and t[3] == "":
+            slug = t[4][5:] if t[4].startswith("page:") else None
+            if slug in queued:
+                gated.setdefault(slug, t[0])
+    if set(gated) != set(queued):
+        return None
+    first = min(gated.values())
+    return first if first > since else None
+
+
+def pick_window(
+    *,
+    full: dict,
+    since_restart: dict | None,
+    restarted_at: datetime | None,
+    min_hours: float = MIN_RESTART_HOURS,
+) -> tuple[str, str, str]:
+    """WO-2004: (light, light_reason, window) for a drip lane.
+
+    `full` and `since_restart` hold light()'s inputs for each window plus
+    "hours" (the window's length), "turns" and "work_done". A drip that
+    restarted inside the 24 hours is graded on the time since the restart
+    once that is `min_hours` or more: the restart usually brings new code,
+    so the hours before it say how the old code did. Otherwise the 24-hour
+    figures grade it, and the reason says the restart is too recent."""
+    use_restart = (
+        since_restart is not None
+        and restarted_at is not None
+        and since_restart["hours"] >= min_hours
+    )
+    w = since_restart if use_restart else full
+    colour, reason = light(
+        capacity_per_day=w["capacity_per_day"],
+        waiting=w["waiting"],
+        running=w["running"],
+        blocked_hours=w["blocked_hours"],
+        eff=w["eff"],
+        window_hours=w["hours"],
+    )
+    if (
+        colour == "red"
+        and w["eff"] is None
+        and w["blocked_hours"] < 1
+        and w.get("work_from") is not None
+    ):
+        # under one free hour because the work only just arrived, not
+        # because the lane was blocked: too soon to grade
+        colour = "gray"
+        reason = (
+            f"Its work only arrived at {w['work_from']:%H:%M}: under one hour"
+            " to grade it on."
+        )
+    raw, done = w.get("turns") or 0, w.get("work_done") or 0
+    if raw >= 2 * max(done, 1) and raw >= 10:
+        reason += f" {raw - done} of its {raw} turns were repeat tries on items already tried."
+    at = restarted_at.strftime("%H:%M") if restarted_at else ""
+    if use_restart:
+        prefix = (
+            f"Graded on the {since_restart['hours']:.1f} hours since the drip"
+            f" restarted at {at}."
+        )
+        return colour, f"{prefix} {reason}", "since restart"
+    if since_restart is not None and restarted_at is not None:
+        prefix = (
+            f"Graded on the last 24 hours: the drip restarted at {at}, under"
+            f" {min_hours:.0f} hours ago (since then {since_restart['work_done']}"
+            f" {since_restart.get('unit', 'items')} in {since_restart['hours']:.1f} hours)."
+        )
+    else:
+        prefix = "Graded on the last 24 hours."
+    return colour, f"{prefix} {reason}", "24 hours"
 
 
 # ---- main --------------------------------------------------------------------
@@ -952,10 +1208,12 @@ def main() -> int:
 
     all_turns: list[tuple[datetime, str, str, str, str]] = []
     blocks: list[tuple[datetime, datetime, str]] = []
+    restarted: dict[str, datetime | None] = {}
     for folder in ("youtube_drip", "vimeo_drip", "direct_drip"):
-        t, b = read_log(folder, since)
-        all_turns += t
-        blocks += b
+        parsed = read_log(folder, since)
+        all_turns += parsed["turns"]
+        blocks += parsed["blocks"]
+        restarted[folder] = last_restart(parsed["restarts"], since, now)
     useful = useful_work(all_turns, since)
     turns = [t for t in all_turns if t[0] >= since]
 
@@ -1235,12 +1493,20 @@ def main() -> int:
         names = [q for q, ln, _ in QUEUES if ln == lane]
         return any((queues_now[q] or 0) > 0 or (then.get(q) or 0) > 0 for q in names)
 
+    def proc(word: str) -> dict:
+        return running.get(word) or {}
+
     def turns_capacity(word: str) -> float:
-        sp = (running.get(word) or {}).get("spacing") or spacing_default
+        sp = proc(word).get("spacing") or spacing_default
         return round(86400 / (sp + jitter / 2), 1)
 
+    # WO-2004: the running process's own flags, else the drip's constants
+    yt_spacing = proc("captions").get("spacing") or spacing_default
+    audio_cap = proc("audio").get("audio_per_day") or audio_per_day
+    vimeo_audio_cap = proc("vimeo").get("vimeo_audio_per_day") or vimeo_audio_per_day
+
     # lane -> (process word, log folder, state, state block keys, bottleneck,
-    #          unit, capacity, work done)
+    #          unit)
     drip_lanes = {
         LANE_YT: (
             "captions",
@@ -1248,7 +1514,7 @@ def main() -> int:
             yt_state,
             ("blocked_until",),
             "YouTube request pacing: one request per turn, "
-            f"{spacing_default:.0f} s plus up to {jitter:.0f} s between turns",
+            f"{yt_spacing:.0f} s plus up to {jitter:.0f} s between turns",
             "YouTube requests",
         ),
         LANE_AUDIO: (
@@ -1256,7 +1522,7 @@ def main() -> int:
             "youtube_drip",
             yt_state,
             ("blocked_until", "audio_blocked_until"),
-            f"At most {audio_per_day} YouTube audio downloads a day",
+            f"At most {audio_cap:.0f} YouTube audio downloads a day",
             "audio downloads",
         ),
         LANE_VIMEO: (
@@ -1271,8 +1537,9 @@ def main() -> int:
             "vimeo",
             "vimeo_drip",
             vimeo_state,
-            ("vimeo_blocked_until", "blocked_until"),
-            f"At most {vimeo_audio_per_day} Vimeo audio downloads a day "
+            # WO-2004: lane_vimeo_audio never reads vimeo_blocked_until
+            ("blocked_until",),
+            f"At most {vimeo_audio_cap:.0f} Vimeo audio downloads a day "
             "(its own budget, not YouTube's)",
             "audio downloads",
         ),
@@ -1290,7 +1557,8 @@ def main() -> int:
         LANE_YT: {LANE_YT},
         LANE_AUDIO: {LANE_YT, LANE_AUDIO},  # a YouTube block pauses audio too
         LANE_VIMEO: {LANE_VIMEO},
-        LANE_VIMEO_AUDIO: {LANE_VIMEO},  # a Vimeo 429 pauses the whole process
+        # WO-2004: only a whole-process block (BLOCK_ALSO) pauses it
+        LANE_VIMEO_AUDIO: {LANE_VIMEO_AUDIO},
         LANE_DIRECT: {LANE_DIRECT},
     }
     epoch_now = now.timestamp()
@@ -1317,6 +1585,13 @@ def main() -> int:
             "hours_with_work_24h": None,
             "expected_24h": None,
             "efficiency": None,
+            "restarted_at": None,
+            "since_restart_hours": None,
+            "since_restart_turns": None,
+            "since_restart_work_done": None,
+            "since_restart_expected": None,
+            "since_restart_efficiency": None,
+            "light_window": None,
             "light": "gray",
             "light_reason": "",
         }
@@ -1344,89 +1619,133 @@ def main() -> int:
                 else (datetime.strptime(last, TS_FMT) if last else None)
             )
             if lane == LANE_AUDIO:
-                capacity: float | None = float(audio_per_day)
+                capacity: float | None = float(audio_cap)
             elif lane == LANE_VIMEO_AUDIO:
-                capacity = float(vimeo_audio_per_day)
+                capacity = float(vimeo_audio_cap)
             else:
                 capacity = turns_capacity(word)
+            work_waiting = (
+                # WO-2000: a line (or its whole host) the direct drip has
+                # deferred is not work it can do now
+                (direct_workable > 0) if lane == LANE_DIRECT else lane_had_work(lane)
+            )
+            waiting_for_light = (
+                row["waiting"]
+                if lane != LANE_YT
+                else (row["waiting"] or 0) + (leads_now or 0)
+            )
+            restart = restarted.get(folder)
+            work_from = (
+                vimeo_audio_work_from(all_turns, in_vimeo_audio, since)
+                if lane == LANE_VIMEO_AUDIO
+                else None
+            )
+
+            def grade(start: datetime, done: int, raw: int) -> dict:
+                # An up, unblocked hour with no direct turn at all means the
+                # Render gate held the lane back on purpose (the queue had
+                # lines): not counted as an hour it could work.
+                lo = up_from if start == since else start
+                late = work_from is not None and lo is not None and work_from > lo
+                if late:
+                    lo = work_from  # WO-2004: no work was waiting before it
+                idle = (
+                    idle_gate_hours(
+                        turn_hours[lane],
+                        start=start,
+                        end=now,
+                        up_from=lo,
+                        up_to=up_to,
+                        blocks=lane_blocks,
+                    )
+                    if lane == LANE_DIRECT
+                    else 0
+                )
+                hours, blocked_h = hours_with_work(
+                    start=start,
+                    end=now,
+                    up_from=lo,
+                    up_to=up_to,
+                    blocked=lane_blocks,
+                    work_waiting=work_waiting,
+                    idle_hours=idle,
+                )
+                expected, eff = efficiency(capacity, done, hours)
+                return {
+                    "hours": round((now - start).total_seconds() / 3600, 1),
+                    "work_hours": round(hours, 1),
+                    "blocked_hours": blocked_h,
+                    "idle": idle,
+                    "turns": raw,
+                    "work_done": done,
+                    "expected": expected,
+                    "eff": eff,
+                    "capacity_per_day": capacity,
+                    "waiting": waiting_for_light,
+                    "running": is_running,
+                    "unit": unit,
+                    "work_from": work_from if late else None,
+                }
+
             # useful use of the bottleneck: each item once, a repeat of an
             # item already tried the day before only if it reached a final
             # outcome (see useful_work()). For audio the download's outcome
             # line is logged when Whisper finishes, so it is the same count.
-            work_done = useful.get(lane, 0)
-            idle = 0
-            if lane == LANE_DIRECT and up_from and up_to:
-                # An up, unblocked hour with no direct turn at all means the
-                # Render gate held the lane back on purpose (the queue had
-                # lines): not counted as an hour it could work.
-                h = up_from.replace(minute=0, second=0, microsecond=0)
-                while h < up_to:
-                    key = h.strftime("%Y-%m-%d %H")
-                    h_end = h + timedelta(hours=1)
-                    if (
-                        key not in turn_hours[lane]
-                        and h >= since
-                        and h_end <= now
-                        and _overlap_seconds(lane_blocks, h, h_end) == 0
-                    ):
-                        idle += 1
-                    h = h_end
-            hours, blocked_h = hours_with_work(
-                start=since,
-                end=now,
-                up_from=up_from,
-                up_to=up_to,
-                blocked=lane_blocks,
-                # WO-2000: a line (or its whole host) the direct drip has
-                # deferred is not work it can do now
-                work_waiting=(direct_workable > 0)
-                if lane == LANE_DIRECT
-                else lane_had_work(lane),
-                idle_hours=idle,
+            full = grade(since, useful.get(lane, 0), turns_per_lane[lane])
+            full["hours"] = 24.0
+            since_r = None
+            if restart is not None:
+                # WO-2004: the same measures over [restart, now]; "already
+                # tried" is judged against everything before the restart
+                since_r = grade(
+                    restart,
+                    useful_work(all_turns, restart).get(lane, 0),
+                    sum(1 for t in turns if t[1] == lane and t[0] >= restart),
+                )
+            colour, reason, window = pick_window(
+                full=full, since_restart=since_r, restarted_at=restart
             )
-            expected, eff = efficiency(capacity, work_done, hours)
-            colour, reason = light(
-                capacity_per_day=capacity,
-                waiting=row["waiting"]
-                if lane != LANE_YT
-                else (row["waiting"] or 0) + (leads_now or 0),
-                running=is_running,
-                blocked_hours=blocked_h,
-                eff=eff,
-            )
+            used = since_r if window == "since restart" else full
             if lane == LANE_DIRECT and row["waiting"] and not direct_workable:
                 colour, reason = (
                     "gray",
                     "Every waiting line, or its host, is deferred for now.",
                 )
-            elif lane == LANE_DIRECT and idle:
+            elif lane == LANE_DIRECT and used["idle"]:
                 reason += (
-                    f" {idle} hour(s) with no turn: Render had enough work, or"
-                    " the hosts left were deferred."
+                    f" {used['idle']} hour(s) with no turn: Render had enough"
+                    " work, or the hosts left were deferred."
                 )
             if lane == LANE_DIRECT:
                 row["workable_now"] = direct_workable
-            raw = turns_per_lane[lane]
-            if raw >= 2 * max(work_done, 1) and raw >= 10:
-                reason += (
-                    f" {raw - work_done} of its {raw} turns were repeat tries"
-                    " on items already tried."
+            if work_from is not None:
+                # WO-2004: when its work first waited (vimeo_audio_work_from)
+                row["work_waiting_since"] = work_from.strftime(TS_FMT)
+            if since_r is not None:
+                row.update(
+                    restarted_at=restart.strftime("%Y-%m-%d %H:%M"),
+                    since_restart_hours=since_r["hours"],
+                    since_restart_turns=since_r["turns"],
+                    since_restart_work_done=since_r["work_done"],
+                    since_restart_expected=since_r["expected"],
+                    since_restart_efficiency=since_r["eff"],
                 )
             row.update(
                 status=status,
-                running_since=(running.get(word) or {}).get("started"),
+                running_since=proc(word).get("started"),
                 blocks_24h=sum(1 for a, _b, ln in blocks if ln == lane and a >= since),
                 last_log_line=last,
                 bottleneck=bottleneck,
                 unit=unit,
                 capacity_per_day=capacity,
-                work_done_24h=work_done,
-                turns_24h=turns_per_lane[lane],
+                work_done_24h=full["work_done"],
+                turns_24h=full["turns"],
                 work_done_label=f"{unit[0].upper()}{unit[1:]} on new items in the"
                 " last 24 hours (each item once)",
-                hours_with_work_24h=round(hours, 1),
-                expected_24h=expected,
-                efficiency=eff,
+                hours_with_work_24h=full["work_hours"],
+                expected_24h=full["expected"],
+                efficiency=full["eff"],
+                light_window=window,
                 light=colour,
                 light_reason=reason,
             )
@@ -1493,6 +1812,12 @@ def main() -> int:
             "hours_with_work_24h": "Hours it had work and was not blocked",
             "expected_24h": "Work expected in those hours",
             "efficiency": "Work done / work expected",
+            "restarted_at": "When the drip last restarted (in the 24 hours)",
+            "since_restart_hours": "Hours since the drip restarted",
+            "since_restart_work_done": "Useful work since the restart",
+            "since_restart_expected": "Work expected since the restart",
+            "since_restart_efficiency": "Work done / work expected, since the restart",
+            "light_window": "Which hours the light is graded on",
         },
         "reconcile": reconcile(queues, assigned, {Q_UNLISTED: unlisted}),
         "resting_rules": dict(resting_rules),
