@@ -32,18 +32,6 @@ https://vimeo.com/821090477	https://vimeo.com/821090477	us:sd:1700119	Organizati
 https://vimeo.com/1012214426/a2a3825261	https://vimeo.com/1012214426/a2a3825261	us:sd:0405070	Work Session	2024-09-23	Governing Board
 https://player.vimeo.com/video/944183126	https://www.cityofcombes.com/	us:place:4816204	City Council
 https://vimeo.com/321604076		rtr:us:ca:solano-transportation-authority	STA Board
-https://drive.google.com/file/d/1W0Bsw6DnawTTV_ugSkHqAvtysmGD1LKY/view?usp=sharing	https://www.flasher.k12.nd.us/schoolboard	us:sd:3806930	School Board
-https://drive.google.com/file/d/1WMMJT3ezOZLFVZUfNIxEVZC8s0tLxfr0/view?usp=drive_link		us:sd:4811220
-https://drive.google.com/file/d/1XXdm3g-1ArvjFYFn2TWdVsCJAXpsKb2Y/view?usp=drive_link	https://www.riverdaleschool.com/about-us/school-board-policy	us:sd:4110560	School Board & Policy
-https://drive.google.com/file/d/1_e_wJjuV1EEjKUYKQF5sgRBUnXJykGDU/view?usp=sharing	https://camdenschools.org/board-of-education-2	us:sd:3606240	Board of Education
-https://drive.google.com/file/d/1c1lrAEh2QVdcyZnTxnKfZEqDT22Whdmh/view	https://pilotpointisd.com/school-board-recording	us:sd:4834920
-https://drive.google.com/file/d/1cXZJQ9XwiwkhAzAI_MG_D7ARgw2O6OCo/view	https://www.austinisd.org:443/board	us:sd:4808940
-https://drive.google.com/file/d/1dTxvz7NFdnkKWiuANqqebRjfCpom6G9_/preview	https://www.buckeyeschools.org/board-of-education	us:sd:3904847	Board of Education
-https://drive.google.com/file/d/1dcYSaumotBIM3BlcNrq4iCxTvBJK3KN2/view?usp=sharing	https://www.cortez.k12.co.us/our-district/board-of-education/index	us:sd:0803090	Board of Education
-https://drive.google.com/file/d/1e6JsPLreMHwWgYB9ZJMmrJPb-mr3smrU/view?usp=sharing	https://www.gallatin.kyschools.us/our-district/board-of-education	us:sd:2102130	Board of Education
-https://drive.google.com/file/d/1fkfV-e7hCldnQ-F_1Owq1Ijftk2AXiFx/view?usp=sharing		us:sd:0604530
-https://drive.google.com/file/d/1fng7j-rKDCn0XJW__6x6l7eVNnwIGZhm/view?usp=sharing	https://www.wascocountyor.gov/departments/board_of_county_commissioners/agendas,_board_packets,_minutes.php	us:county:41065
-https://drive.google.com/file/d/1g0Vo6eFODFCO2dfQWPHxa8M-3lAfihH_/view?usp=sharing	https://wellsvilleschools.org/11729_4	us:sd:3630480
 https://drive.google.com/file/d/1gRPMRPTtWYtwI--i6AEjqtIqWiLsv1JH/view?usp=sharing	https://www.smasd.org/apps/pages/index.jsp?uREC_ID=450807&type=d&pREC_ID=972159	us:sd:4220640
 https://drive.google.com/file/d/1h4rMRhl4nsIBc92OYukjSIeNoo_-IBjW/view?usp=sharing	https://www.lawrence.org/live-feed/	us:sd:3616830	See All Posts
 https://drive.google.com/file/d/1hkQKCDZnjE3yFRCyKKvZQjz42oJNtynv/view?usp=drive_link	https://www.mcisd.net/apps/pages/index.jsp?uREC_ID=217519&type=d&pREC_ID=526112	us:sd:4831040
@@ -705,3 +693,13 @@ https://drive.google.com/file/d/1PVI8cDZGRbyFt5aJ2_owJB-SsjXmCxT4/view?usp=shari
 https://drive.google.com/file/d/1Pjj3EgJ8L6jIJQ6bAohQUspPcM9ETt2w/view?usp=drive_link	https://cityofkrum.com/government/agendas-and-minutes/	us:place:4839928
 https://drive.google.com/file/d/1RzIRCcM_faD0IcpJGaNfa8pFFunSTE15/view?usp=sharing	https://www.baugo.org/school_board/online_board_meetings	us:sd:1800420	Online Board Meetings
 https://drive.google.com/file/d/1Vo-beHXku6JdMTVhLytwRqFsbDpFvZBf/view	https://www.itasca10.org/apps/pages/index.jsp?uREC_ID=4380150&type=d&pREC_ID=2584245	us:sd:1720220	School Board
+https://drive.google.com/file/d/1W0Bsw6DnawTTV_ugSkHqAvtysmGD1LKY/view?usp=sharing	https://www.flasher.k12.nd.us/schoolboard	us:sd:3806930	School Board
+https://drive.google.com/file/d/1XXdm3g-1ArvjFYFn2TWdVsCJAXpsKb2Y/view?usp=drive_link	https://www.riverdaleschool.com/about-us/school-board-policy	us:sd:4110560	School Board & Policy
+https://drive.google.com/file/d/1_e_wJjuV1EEjKUYKQF5sgRBUnXJykGDU/view?usp=sharing	https://camdenschools.org/board-of-education-2	us:sd:3606240	Board of Education
+https://drive.google.com/file/d/1c1lrAEh2QVdcyZnTxnKfZEqDT22Whdmh/view	https://pilotpointisd.com/school-board-recording	us:sd:4834920
+https://drive.google.com/file/d/1cXZJQ9XwiwkhAzAI_MG_D7ARgw2O6OCo/view	https://www.austinisd.org:443/board	us:sd:4808940
+https://drive.google.com/file/d/1dTxvz7NFdnkKWiuANqqebRjfCpom6G9_/preview	https://www.buckeyeschools.org/board-of-education	us:sd:3904847	Board of Education
+https://drive.google.com/file/d/1dcYSaumotBIM3BlcNrq4iCxTvBJK3KN2/view?usp=sharing	https://www.cortez.k12.co.us/our-district/board-of-education/index	us:sd:0803090	Board of Education
+https://drive.google.com/file/d/1e6JsPLreMHwWgYB9ZJMmrJPb-mr3smrU/view?usp=sharing	https://www.gallatin.kyschools.us/our-district/board-of-education	us:sd:2102130	Board of Education
+https://drive.google.com/file/d/1fng7j-rKDCn0XJW__6x6l7eVNnwIGZhm/view?usp=sharing	https://www.wascocountyor.gov/departments/board_of_county_commissioners/agendas,_board_packets,_minutes.php	us:county:41065
+https://drive.google.com/file/d/1g0Vo6eFODFCO2dfQWPHxa8M-3lAfihH_/view?usp=sharing	https://wellsvilleschools.org/11729_4	us:sd:3630480
