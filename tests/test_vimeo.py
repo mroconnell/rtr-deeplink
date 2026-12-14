@@ -1129,3 +1129,84 @@ def test_owner_slug_comes_from_oembed_author_url():
     assert f({"author_url": "https://vimeo.com/CitySalisburyNC/"}) == "citysalisburync"
     assert f({"author_name": "CitySalisburyNC"}) is None
     assert f(None) is None
+
+
+# --- WO-1997: the Vimeo Whisper path's media URL, and the headless check ---
+#
+# Both fixtures are real, unmodified captures: the served Salisbury NC
+# player page (2026-08-31) and Vimeo's own "Verify to continue" Turnstile
+# page (vimeo.com/391007677). The live 2026-12-14 renders of Salisbury
+# 1219600094 and Covington 1216910052 had the same `request.files` shape
+# (`dash` + `hls`, host vod-adaptive-ak.vimeocdn.com) as the 2026-08-31
+# fixture.
+
+
+def test_media_url_from_real_player_page_is_the_hls_manifest():
+    from app.platforms.vimeo import media_url_from_player_html
+
+    url = media_url_from_player_html(
+        load_fixture("vimeo", "player_salisbury_1212025580.html")
+    )
+    assert url and url.startswith("https://vod-adaptive-ak.vimeocdn.com/")
+    assert (
+        media_url_from_player_html(
+            load_fixture("vimeo", "video_page_391007677_human_check.html")
+        )
+        is None
+    )
+    assert media_url_from_player_html(None) is None
+
+
+def test_real_turnstile_page_counts_as_a_challenge_and_served_player_does_not():
+    from app.platforms.vimeo import _looks_like_challenge_page
+
+    assert _looks_like_challenge_page(
+        load_fixture("vimeo", "video_page_391007677_human_check.html")
+    )
+    assert not _looks_like_challenge_page(
+        load_fixture("vimeo", "player_salisbury_1212025580.html")
+    )
+
+
+async def test_capture_media_url_sets_server_media_url_only_when_asked():
+    from app.platforms.vimeo import capture_media_url
+
+    player_html = load_fixture("vimeo", "player_salisbury_1212025580.html")
+
+    async def _served(fetch_url, **kwargs):
+        return player_html
+
+    with mock.patch("app.platforms.vimeo.fetch_via_browser", _served):
+        # The caption URL is not routed, so the captions half fails cleanly;
+        # only the media URL matters here.
+        with mock_session({}):
+            plain = await VimeoAssetFinder.resolve_video_id("1212025580")
+            with capture_media_url() as captured:
+                wanted = await VimeoAssetFinder.resolve_video_id("1212025580")
+    assert plain.server_media_url is None
+    assert wanted.server_media_url == captured["1212025580"]
+    assert wanted.server_media_url.startswith("https://vod-adaptive-ak.vimeocdn.com/")
+    # The reader-facing video_url stays the player page, never the signed HLS.
+    assert wanted.video_url == "https://player.vimeo.com/video/1212025580"
+
+
+async def test_headless_render_of_a_human_check_page_says_so(caplog):
+    challenge = load_fixture("vimeo", "video_page_391007677_human_check.html")
+
+    seen = {}
+
+    async def _gated(fetch_url, **kwargs):
+        seen.update(kwargs)
+        return challenge
+
+    with mock.patch("app.platforms.vimeo.fetch_via_browser", _gated):
+        with mock_session({}):
+            with caplog.at_level("WARNING", logger="rtr_deeplink.vimeo"):
+                result = await VimeoAssetFinder.resolve_video_id("1219600094")
+    assert result.segments == []
+    assert any(
+        "headless route: player page returned a challenge" in r.getMessage()
+        for r in caplog.records
+    )
+    # The Vimeo route asks the browser to hand a challenge page back at once.
+    assert seen["stop_if"](challenge) is True

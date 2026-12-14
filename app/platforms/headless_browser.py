@@ -98,7 +98,7 @@ import asyncio
 import logging
 import subprocess
 import sys
-from typing import Optional, Tuple
+from typing import Callable, Optional, Tuple
 from urllib.parse import urlparse
 
 try:
@@ -122,10 +122,14 @@ _REALISTIC_USER_AGENT = (
 )
 _VIEWPORT = {"width": 1280, "height": 800}
 
-# How long to let a Cloudflare JS challenge resolve before reading the
-# page -- confirmed live that 3s wasn't reliably enough for Minneapolis
-# LIMS's challenge to finish; 4s was. Not fine-tuned further than that;
-# tunable if a slower-resolving challenge turns up on a future platform.
+# How long to let a JS-rendered page settle (scripts run, the player or
+# listing fill in) before reading it. Set to 4s when 3s was not reliably
+# enough on Minneapolis LIMS (2026-08-09; that page sat behind a
+# non-interactive Cloudflare check, which is why older notes describe this
+# as "letting a challenge resolve"). WO-1997 (Ryan, 2026-12-14): this is a
+# settle wait, never a way to wait out a human check. A caller that can
+# recognise a challenge page passes `stop_if`, and a page that IS the
+# challenge comes back at once, with no settle wait and no retry.
 DEFAULT_WAIT_MS = 4000
 
 _browser: Optional[Browser] = None
@@ -264,12 +268,22 @@ async def _guard_route(route: "Route") -> None:
     await route.continue_()
 
 
-async def fetch_via_browser(url: str, *, wait_ms: int = DEFAULT_WAIT_MS) -> str:
+async def fetch_via_browser(
+    url: str,
+    *,
+    wait_ms: int = DEFAULT_WAIT_MS,
+    stop_if: Optional[Callable[[str], bool]] = None,
+) -> str:
     """Loads `url` in a real (headless) Chromium tab and returns the
-    rendered HTML -- for a source that returns a Cloudflare JS challenge
-    to a plain HTTP request. Each call gets its own browser context (cheap
-    relative to the shared browser instance itself) so concurrent fetches
-    don't share cookies/state with each other."""
+    rendered HTML -- for a source a plain HTTP request cannot read (a
+    JS-rendered page, or one that answers plain clients with a challenge).
+    Each call gets its own browser context (cheap relative to the shared
+    browser instance itself) so concurrent fetches don't share
+    cookies/state with each other.
+
+    `stop_if` (WO-1997): checked on the page as first loaded; when it is
+    true (the page is a human check) that HTML is returned at once, with
+    no settle wait. Nothing here clicks, solves or reloads a challenge."""
     await check_destination(url)
     browser = await _get_browser()
     context = await browser.new_context(
@@ -279,6 +293,10 @@ async def fetch_via_browser(url: str, *, wait_ms: int = DEFAULT_WAIT_MS) -> str:
         await context.route("**/*", _guard_route)
         page = await context.new_page()
         await page.goto(url, timeout=20000)
+        if stop_if is not None:
+            first = await page.content()
+            if stop_if(first):
+                return first
         await page.wait_for_timeout(wait_ms)
         return await page.content()
     finally:

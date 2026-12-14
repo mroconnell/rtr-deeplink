@@ -488,7 +488,7 @@ def test_lane_vimeo_block_is_independent_of_the_youtube_ladder(tmp_path, monkeyp
         return {
             "slug": page["slug"],
             "status": "blocked",
-            "detail": "player page returned a challenge (HTTP 401)",
+            "detail": "player page returned a challenge (HTTP 429)",
         }
 
     monkeypatch.setattr(vimeo_fetch, "_get_wanted", fake_get_wanted)
@@ -1438,3 +1438,214 @@ def test_audio_requests_read_failure_means_no_requests(tmp_path):
             raise RuntimeError("archive route not deployed yet")
 
     assert asyncio.run(drip._audio_requests(BrokenSession())) == []
+
+
+# --- WO-1997: Vimeo's human check is per item, not lane-wide ---------------
+#
+# Synthetic process_one() results (CLAUDE.md's synthetic-test rule): the
+# statuses are fetch_vimeo_transcripts.process_one()'s own; the gov_id is
+# Salisbury NC's real registry id (us:place:3758860) and real video 1219600094.
+
+_GATED_PAGE = {
+    "slug": "salisbury-gated",
+    "title": "Salisbury City Council",
+    "platform": "vimeo",
+    "external_id": "vimeo:1219600094",
+    "source_url_normalized": "https://vimeo.com/1219600094",
+    "video_url": "https://player.vimeo.com/video/1219600094",
+    "gov_id": "us:place:3758860",
+    "date": "2026-12-02",
+}
+
+
+def _vimeo_lane_returning(monkeypatch, tmp_path, status, detail="d"):
+    import scripts.fetch_vimeo_transcripts as vimeo_fetch
+
+    drip = _drip(tmp_path, lanes=("vimeo",))
+    drip.dry_run = False
+
+    async def fake_get_wanted(session):
+        return [dict(_GATED_PAGE)]
+
+    async def fake_process_one(session, page, *, dry_run):
+        return {"slug": page["slug"], "status": status, "detail": detail}
+
+    monkeypatch.setattr(vimeo_fetch, "_get_wanted", fake_get_wanted)
+    monkeypatch.setattr(vimeo_fetch, "process_one", fake_process_one)
+    return drip
+
+
+def test_lane_vimeo_human_check_goes_to_vimeo_audio_and_lane_keeps_going(
+    tmp_path, monkeypatch
+):
+    drip = _vimeo_lane_returning(
+        monkeypatch,
+        tmp_path,
+        "needs_audio",
+        "player page returned a challenge (HTTP 401)",
+    )
+    touched, sleep_for = asyncio.run(drip.lane_vimeo(None))
+    assert touched is True
+    assert sleep_for is None  # not paused
+    d = drip.state.data
+    assert d["vimeo_blocked_until"] == 0 and d["vimeo_block_level"] == 0
+    assert d["today"].get("vimeo_blocks", 0) == 0
+    assert d["vimeo_done"] == {"salisbury-gated": "needs_audio"}
+    assert d["vimeo_audio_queue"] == [
+        {
+            "slug": "salisbury-gated",
+            "platform": "vimeo",
+            "external_id": "vimeo:1219600094",
+            "source_url_normalized": "https://vimeo.com/1219600094",
+            "video_url": "https://player.vimeo.com/video/1219600094",
+            "video_format": "vimeo",
+            "gov_id": "us:place:3758860",
+        }
+    ]
+
+
+def test_lane_vimeo_rate_limit_still_pauses_the_lane(tmp_path, monkeypatch):
+    drip = _vimeo_lane_returning(
+        monkeypatch, tmp_path, "blocked", "player page returned a challenge (HTTP 429)"
+    )
+    touched, sleep_for = asyncio.run(drip.lane_vimeo(None))
+    assert touched is True and sleep_for == 900.0
+    assert drip.state.data["vimeo_blocked_until"] > 0
+    assert drip.state.data["vimeo_audio_queue"] == []
+
+
+def test_lane_vimeo_robots_disallowed_writes_a_queue_line_with_gov_id(
+    tmp_path, monkeypatch
+):
+    from app.platforms.queue_probe import parse_queue_entry
+
+    buffer = tmp_path / "vimeo_robots_disallowed_queue.local.txt"
+    tracked = tmp_path / "vimeo_robots_disallowed_queue.txt"
+    monkeypatch.setattr(yd, "LOCAL_ROBOTS_DISALLOWED_BUFFER", buffer)
+    drip = _vimeo_lane_returning(monkeypatch, tmp_path, "robots_disallowed")
+
+    touched, sleep_for = asyncio.run(drip.lane_vimeo(None))
+    assert touched is True and sleep_for is None
+    assert drip.state.data["vimeo_done"] == {"salisbury-gated": "robots_disallowed"}
+    assert drip.state.data["vimeo_audio_queue"] == []
+
+    # `advance` folds the buffer into the tracked file, every column kept.
+    assert yd.fold_queue_buffer(buffer, tracked) == 1
+    assert not buffer.exists()
+    lines = [ln for ln in tracked.read_text().splitlines() if ln.strip()]
+    assert len(lines) == 1
+    entry = parse_queue_entry(lines[0])
+    assert entry.url == "https://player.vimeo.com/video/1219600094"
+    assert entry.source_url == "https://vimeo.com/1219600094"
+    assert entry.gov_id == "us:place:3758860"
+    assert entry.title == "Salisbury City Council"
+    assert entry.date == "2026-12-02"
+
+
+def _run_vimeo_audio(drip, monkeypatch, result):
+    from scripts import transcribe_backlog_locally as tbl
+
+    seen = {}
+
+    async def fake_tbl_process_one(session, engine, page, **kwargs):
+        from app.platforms import vimeo
+
+        # The capture context is live inside the job (WO-1997).
+        seen["capturing"] = vimeo._MEDIA_CAPTURE.get() is not None
+        seen["page"] = page
+        return result
+
+    monkeypatch.setattr(tbl, "process_one", fake_tbl_process_one)
+    monkeypatch.setattr(drip, "_get_engine", lambda: object())
+
+    async def go():
+        touched, override = await drip.lane_vimeo_audio(None)
+        if drip._audio_task is not None:
+            await asyncio.wait({drip._audio_task})
+        drip._reap_audio()
+        return touched, override
+
+    return asyncio.run(go()), seen
+
+
+def test_vimeo_audio_uses_its_own_budget_not_youtubes(tmp_path, monkeypatch):
+    drip = _drip(tmp_path, lanes=("vimeo",))
+    d = drip.state.data
+    d["today"]["audio_downloads"] = 3  # YouTube's daily cap already used up
+    d["vimeo_audio_queue"] = [yd.vimeo_audio_item(_GATED_PAGE)]
+    d["vimeo_done"]["salisbury-gated"] = "needs_audio"
+
+    (touched, override), seen = _run_vimeo_audio(
+        drip,
+        monkeypatch,
+        {"slug": "salisbury-gated", "status": "ingested", "detail": "57 segments"},
+    )
+    assert touched is True and override is None
+    assert seen["capturing"] is True
+    assert seen["page"]["gov_id"] == "us:place:3758860"
+    assert d["today"]["vimeo_audio_downloads"] == 1
+    assert d["today"]["audio_downloads"] == 3  # YouTube's count untouched
+    assert d["vimeo_audio_queue"] == []
+    assert d["vimeo_audio_done"] == {"salisbury-gated": "ingested"}
+
+    # Its own cap: once spent, the lane has no work even with a queue.
+    drip.vimeo_audio_per_day = 1
+    d["vimeo_audio_queue"] = [yd.vimeo_audio_item(dict(_GATED_PAGE, slug="other"))]
+    assert asyncio.run(drip.lane_vimeo_audio(None)) == (False, None)
+
+
+def test_vimeo_audio_failure_is_skip_and_try_later(tmp_path, monkeypatch):
+    drip = _drip(tmp_path, lanes=("vimeo",))
+    d = drip.state.data
+    d["vimeo_audio_queue"] = [yd.vimeo_audio_item(_GATED_PAGE)]
+    d["vimeo_done"]["salisbury-gated"] = "needs_audio"
+
+    _run_vimeo_audio(
+        drip,
+        monkeypatch,
+        {"slug": "salisbury-gated", "status": "skipped", "detail": "no usable audio"},
+    )
+    assert d["vimeo_audio_queue"] == []
+    assert "salisbury-gated" not in d["vimeo_done"]  # the caption lane may retry
+    assert drip.state.is_deferred("vimeo|salisbury-gated")  # ...but later
+    assert d["vimeo_blocked_until"] == 0  # the lane itself is not paused
+
+
+def test_tick_orders_vimeo_audio_right_after_vimeo(tmp_path, monkeypatch):
+    drip = _drip(tmp_path, lanes=("vimeo",))
+    calls = []
+
+    async def vimeo(session):
+        calls.append("vimeo")
+        return False, None
+
+    async def vimeo_audio(session):
+        calls.append("vimeo_audio")
+        return False, None
+
+    monkeypatch.setattr(drip, "lane_vimeo", vimeo)
+    monkeypatch.setattr(drip, "lane_vimeo_audio", vimeo_audio)
+    asyncio.run(drip.tick(None, tmp_path / "status.csv"))
+    assert calls == ["vimeo", "vimeo_audio"]
+
+
+def test_lane_vimeo_retry_later_is_deferred_not_done_and_survives_tick(
+    tmp_path, monkeypatch
+):
+    drip = _vimeo_lane_returning(
+        monkeypatch,
+        tmp_path,
+        "retry_later",
+        "human check on both the plain fetch and the headless browser",
+    )
+
+    async def no_audio(session):
+        return False, None
+
+    monkeypatch.setattr(drip, "lane_vimeo_audio", no_audio)
+    sleep_for = asyncio.run(drip.tick(None, tmp_path / "status.csv"))
+    d = drip.state.data
+    assert sleep_for < 900  # an ordinary gap, not a block sleep
+    assert d["vimeo_blocked_until"] == 0
+    assert "salisbury-gated" not in d["vimeo_done"]
+    assert drip.state.is_deferred("vimeo|salisbury-gated")

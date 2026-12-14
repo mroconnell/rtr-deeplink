@@ -126,6 +126,9 @@ async def test_wanted_lists_vimeo_page_without_transcript():
     assert match[0]["platform"] == "vimeo"
     assert match[0]["source_url_normalized"]
     assert match[0]["video_url"] == "https://player.vimeo.com/video/wanted-yes"
+    # WO-1997: Vimeo rows carry gov_id and date, for the robots-disallowed
+    # queue line the drip may write (present even when blank).
+    assert "gov_id" in match[0] and "date" in match[0]
 
 
 async def test_wanted_excludes_vimeo_page_with_transcript():

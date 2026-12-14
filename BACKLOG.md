@@ -114,7 +114,7 @@ verbatim prefix of a real line further down, so any entry opens with
 
 ```text
 
-Standing decisions — do NOT re-raise  (23)
+Standing decisions — do NOT re-raise  (24)
   The tier-3 queue is hand-approved meetings, not crawling: robots.txt…
   English Whisper stays shown over a station's English captions; fix…
   No Viebit meeting can get a real transcript today -- confirmed at…
@@ -127,6 +127,7 @@ Standing decisions — do NOT re-raise  (23)
   Never run an unbounded scan or bulk workload against the production…
   Prefer a generated/computed column over "add a column, then backfill…
   Never attempt to auto-solve a Cloudflare "Verify you are human"…
+  Vimeo's human check on one video is handled for that video alone,…
   Don't lower `dedupe_rollup_transcripts.py --min-retained` below 0.05
   Don't lower `MIN_PLAUSIBLE_MEETING_SECONDS` below 60s to catch more…
   Handover: 120 of the wildcard-sweep's 350 tenants remain unresolved —…
@@ -340,7 +341,7 @@ Dormant — needs a real example first `[LATER]`  (23)
   [NEEDS-AUDIT] No adapter for a meeting recording pointing at a…
   [NEEDS-AUDIT] Garbled source transcripts still produce garbled…
   `[LATER]` ~25 smaller consolidated city-county governments still need…
-  [NEEDS-AUDIT] Vimeo Whisper-fallback audio: unverified whether the…
+  [NEEDS-AUDIT] Vimeo Whisper audio: works from the drip Mac (WO-1997),…
   [JUST-DO-IT] City-YouTube-channel fallback: duplicate-posted meetings…
   [LATER] `[EXAMPLE]` Town Hall Streams: transcript endpoint…
   [LATER] `[EXAMPLE]` SuiteOne Media: dead CDX leads and unconfirmed…
@@ -610,6 +611,30 @@ General principle and good/bad examples now in `CLAUDE.md` — we query
 sites politely and don't defeat a host's own access controls. Hit live
 on Spokane WA building the Vimeo adapter (WO-29); that adapter ships
 video-only rather than going near it.
+
+### Vimeo's human check on one video is handled for that video alone, robots.txt first (Ryan, 2026-12-14, WO-1997)
+
+- **Decision**: when Vimeo answers one video with its "verify you are
+  human" page, the drip does not pause the whole Vimeo lane. For that
+  video: (1) check robots.txt for the player URL, then the plain
+  vimeo.com URL, with the repo's own user agent, cached a day; (2) if
+  every path is disallowed, file it in
+  `scripts/vimeo_robots_disallowed_queue.txt` (its own lane) and move
+  on; (3) keep captions the headless browser reads; (4) with no
+  captions, send it to the Vimeo Whisper path, on its own daily budget,
+  never YouTube's 3 slots; (5) only if all of that fails, skip it and
+  try later.
+- **Still never**: solving, clicking or waiting out a challenge, stealth
+  or anti-detection plugins, rotating addresses, faking identity. An
+  ordinary headless browser that the host chooses to serve is fine.
+- **Still pauses the lane**: a lane-wide signal, HTTP 429 (Vimeo
+  rate-limiting this address).
+- **Why**: the check follows the video's owner, not this Mac's address.
+  Salisbury NC and Covington were gated while San Diego County opened
+  normally, and the lane-wide pause held every ungated video for up to
+  4 hours. On 2026-12-14 both gated videos' headless renders were
+  served the ordinary player, with captions.
+- **History**: `BACKLOG_DONE.md`'s WO-1997 entry.
 
 ### Don't lower `dedupe_rollup_transcripts.py --min-retained` below 0.05
 
@@ -2813,25 +2838,25 @@ actionability sections above.
   already done.
 - **History**: `BACKLOG_DONE.md`, 2026-08-20/21.
 
-### [NEEDS-AUDIT] Vimeo Whisper-fallback audio: unverified whether the headless route reaches the media file
+### [NEEDS-AUDIT] Vimeo Whisper audio: works from the drip Mac (WO-1997), not yet run end to end there or tried from Render
 
-- **Issue**: The captions half of this entry is solved: since 2026-08-31
-  (PR #643) `app/platforms/vimeo.py` reads the signed caption URL from
-  the player page in the headless browser (re-confirmed 2026-09-23:
-  Salisbury NC `player.vimeo.com/video/1223368476`, 1,336 caption
-  segments). What is not known is whether a Vimeo video WITHOUT
-  captions can get an on-demand Whisper transcript: the real progressive
-  media file sits in `player.vimeo.com/video/{id}/config`, which 403s
-  plain clients, and nobody has checked whether the headless route (or a
-  `.m3u8` from the player) gives the worker usable audio.
-- **Impact**: Vimeo meetings with no captions stay video-only, with the
-  existing reader-facing warning.
-- **Next action**: find a real captionless Vimeo meeting and try the
-  headless route for its media URL, then `media_probe.py`'s extraction.
+- **Issue**: WO-1997 (2026-12-14) answered the media half from an office
+  Mac: a headless render of the player page carries the signed HLS
+  manifest in `window.playerConfig.request.files` (Salisbury NC
+  1219600094, Covington 1216910052), and a 5-minute slice of it
+  transcribed cleanly in local Whisper (57 segments). The drip's new
+  `lane_vimeo_audio` uses it. Not yet seen: one full meeting through
+  that lane, and whether Render's headless browser is served the player
+  at all (Render gets the 401 plus no `<track>`, CLAUDE.md's Vimeo
+  tier-2 note).
+- **Impact**: until the lane runs on the drip Mac, captionless Vimeo
+  meetings stay video-only; the cloud worker still cannot do Vimeo.
+- **Next action**: after the WO-1997 deploy to the drip worktree, read
+  the first `vimeo-audio` lines in `~/.rtr/vimeo_drip/drip.log`.
 - **Constraint**: never attempt to auto-solve a Cloudflare challenge
-  (see Standing decisions).
-- **History**: `BACKLOG_DONE.md` (residual of WO-29); captions half
-  closed by PR #643 (2026-08-31); entry narrowed 2026-09-23.
+  (see Standing decisions, including the WO-1997 entry).
+- **History**: `BACKLOG_DONE.md` (residual of WO-29; WO-1997 entry);
+  captions half closed by PR #643 (2026-08-31).
 
 ### [JUST-DO-IT] City-YouTube-channel fallback: duplicate-posted meetings decline instead of resolving
 

@@ -22,6 +22,8 @@ scripts/meeting_card_backfill_state.json
 # `youtube_drip.py advance`, then cleared -- never committed itself.
 scripts/tier3_auto_transcription_queue_probe.local.csv
 scripts/tier3_leads_new_lines.local.txt
+# WO-1997: the Vimeo drip's robots-disallowed buffer, folded by `advance`.
+scripts/vimeo_robots_disallowed_queue.local.txt
 # scripts/dedupe_rollup_transcripts.py's run artifacts: the dry run's
 # findings (large -- it carries a before/after excerpt per affected page)
 # and the resume state. Both are point-in-time records of one operator's

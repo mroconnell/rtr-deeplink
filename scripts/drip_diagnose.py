@@ -57,6 +57,7 @@ LANE_FOLDER = {
     snap.LANE_YT: "youtube_drip",
     snap.LANE_AUDIO: "youtube_drip",
     snap.LANE_VIMEO: "vimeo_drip",
+    snap.LANE_VIMEO_AUDIO: "vimeo_drip",
     snap.LANE_DIRECT: "direct_drip",
 }
 # a YouTube block pauses the audio lane too (as in the snapshot)
@@ -64,6 +65,7 @@ BLOCK_LANES = {
     snap.LANE_YT: {snap.LANE_YT},
     snap.LANE_AUDIO: {snap.LANE_YT, snap.LANE_AUDIO},
     snap.LANE_VIMEO: {snap.LANE_VIMEO},
+    snap.LANE_VIMEO_AUDIO: {snap.LANE_VIMEO},  # as in the snapshot (WO-1997)
     snap.LANE_DIRECT: {snap.LANE_DIRECT},
 }
 # scripts/youtube_drip.py DEFAULT_DIRECT_LOW_WATER: the direct drip waits

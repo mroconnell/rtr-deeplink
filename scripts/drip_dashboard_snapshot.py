@@ -84,6 +84,7 @@ ROBOTS_REL = "scripts/vimeo_robots_disallowed_queue.txt"
 DEFAULT_SPACING = 180.0
 DEFAULT_JITTER = 60.0
 DEFAULT_AUDIO_PER_DAY = 3
+DEFAULT_VIMEO_AUDIO_PER_DAY = 3
 
 # WO-2001: the Render workers' capacity, in audio chunks a day. A MEASURED
 # FLOOR, not a limit: the most chunks the two workers finished in one day
@@ -103,14 +104,26 @@ TS_FMT = "%Y-%m-%d %H:%M:%S"
 LANE_YT = "YouTube"
 LANE_AUDIO = "YouTube audio downloads"
 LANE_VIMEO = "Vimeo"
+# WO-1997: gated Vimeo videos sent to local Whisper. Its own bottleneck: a
+# daily download budget separate from YouTube's (--vimeo-audio-per-day).
+LANE_VIMEO_AUDIO = "Vimeo audio downloads"
 LANE_DIRECT = "Direct files"
 LANE_RENDER = "Render workers"
 LANE_NONE = "No lane yet"
-LANES = (LANE_YT, LANE_AUDIO, LANE_VIMEO, LANE_DIRECT, LANE_RENDER, LANE_NONE)
+LANES = (
+    LANE_YT,
+    LANE_AUDIO,
+    LANE_VIMEO,
+    LANE_VIMEO_AUDIO,
+    LANE_DIRECT,
+    LANE_RENDER,
+    LANE_NONE,
+)
 
 # ---- queues: (name, lane, unit), in PRECEDENCE order ----------------------
 
 Q_AUDIO = "YouTube audio queue (on this Mac)"
+Q_VIMEO_AUDIO = "Vimeo audio queue (on this Mac)"
 Q_YT_STUCK = "YouTube pages stuck (captions skipped or failed, in no queue)"
 Q_YT_NEW = "YouTube pages not yet tried for captions"
 Q_VIMEO_PAGES = "Vimeo pages waiting for captions"
@@ -130,6 +143,9 @@ Q_CHANNELS = "YouTube channels not yet checked"
 
 QUEUES: tuple[tuple[str, str, str], ...] = (
     (Q_AUDIO, LANE_AUDIO, "meetings"),
+    # WO-1997: ahead of "Vimeo pages waiting for captions", so a gated page
+    # waiting for Whisper is counted here only.
+    (Q_VIMEO_AUDIO, LANE_VIMEO_AUDIO, "meetings"),
     (Q_YT_STUCK, LANE_NONE, "meetings"),
     (Q_YT_NEW, LANE_YT, "meetings"),
     (Q_VIMEO_PAGES, LANE_VIMEO, "meetings"),
@@ -223,7 +239,17 @@ _rules(
         "vimeo MARKED": "skipped",
         "vimeo FAILED": "failed",
         "vimeo SKIPPED": "skipped",
+        # WO-1997: a turn that handed the video on (to Whisper, or to the
+        # robots-disallowed file)
+        "vimeo GATED": "",
+        "vimeo ROBOTS": "skipped",
     },
+)
+_rules(
+    "vimeo_drip",
+    LANE_VIMEO_AUDIO,
+    "vimeo audio",
+    {"vimeo-audio INGESTED": "done", "vimeo-audio FAILED": "failed"},
 )
 _rules(
     "vimeo_drip",
@@ -525,7 +551,12 @@ def page_identity(slug: str) -> str:
 
 
 def classify_backlog_page(
-    page: dict, *, in_audio: set, captions_tried: dict, vimeo_tried: dict
+    page: dict,
+    *,
+    in_audio: set,
+    captions_tried: dict,
+    vimeo_tried: dict,
+    in_vimeo_audio: set = frozenset(),
 ) -> str:
     """Which queue an Archive page waiting for a transcript sits in.
 
@@ -542,6 +573,8 @@ def classify_backlog_page(
         if slug in in_audio:
             return Q_AUDIO
         return Q_YT_STUCK if slug in captions_tried else Q_YT_NEW
+    if vf == "vimeo" and slug in in_vimeo_audio:
+        return Q_VIMEO_AUDIO
     if vf == "vimeo" and slug not in vimeo_tried:
         return Q_VIMEO_PAGES
     # Everything else, and a Vimeo page whose captions were already tried
@@ -913,6 +946,9 @@ def main() -> int:
     spacing_default = getattr(drip_mod, "SPACING_SECONDS", DEFAULT_SPACING)
     jitter = getattr(drip_mod, "SPACING_JITTER_SECONDS", DEFAULT_JITTER)
     audio_per_day = getattr(drip_mod, "AUDIO_DOWNLOADS_PER_DAY", DEFAULT_AUDIO_PER_DAY)
+    vimeo_audio_per_day = getattr(
+        drip_mod, "VIMEO_AUDIO_DOWNLOADS_PER_DAY", DEFAULT_VIMEO_AUDIO_PER_DAY
+    )
 
     all_turns: list[tuple[datetime, str, str, str, str]] = []
     blocks: list[tuple[datetime, datetime, str]] = []
@@ -975,6 +1011,24 @@ def main() -> int:
                 if url_identity(u):
                     alias.setdefault(url_identity(u), page_identity(slug))
 
+    # WO-1997: gated Vimeo videos waiting for Whisper (the Vimeo state file)
+    vimeo_audio_done = vimeo_state.get("vimeo_audio_done") or {}
+    vimeo_audio_queue = [
+        a
+        for a in vimeo_state.get("vimeo_audio_queue") or []
+        if a.get("slug") not in vimeo_audio_done
+    ]
+    in_vimeo_audio = {a.get("slug") for a in vimeo_audio_queue}
+    for a in vimeo_audio_queue:
+        slug = a.get("slug")
+        ident = page_identity(slug) if slug else None
+        members.append((Q_VIMEO_AUDIO, ident, slug or "?"))
+        if slug:
+            named_pages.add(slug)
+            for u in (a.get("video_url"), a.get("source_url_normalized")):
+                if url_identity(u):
+                    alias.setdefault(url_identity(u), page_identity(slug))
+
     resting_rules: Counter = Counter()
     if backlog is not None:
         for p in backlog:
@@ -984,12 +1038,14 @@ def main() -> int:
                 in_audio=in_audio,
                 captions_tried=yt_state.get("captions_done") or {},
                 vimeo_tried=vimeo_state.get("vimeo_done") or {},
+                in_vimeo_audio=in_vimeo_audio,
             )
             if p.get("resting"):
                 resting_rules[str(p["resting"].get("rule") or "?")] += 1
                 if q == Q_RENDER:  # the Render workers skip a resting page
                     q = Q_RESTING
-            if q != Q_AUDIO:  # an audio-queue page is already counted there
+            # an audio-queue page is already counted there
+            if q not in (Q_AUDIO, Q_VIMEO_AUDIO):
                 members.append((q, page_identity(slug) if slug else None, slug or "?"))
             if slug:
                 named_pages.add(slug)
@@ -1211,6 +1267,15 @@ def main() -> int:
             "The Vimeo drip's pacing and Vimeo's blocks",
             "Vimeo turns",
         ),
+        LANE_VIMEO_AUDIO: (
+            "vimeo",
+            "vimeo_drip",
+            vimeo_state,
+            ("vimeo_blocked_until", "blocked_until"),
+            f"At most {vimeo_audio_per_day} Vimeo audio downloads a day "
+            "(its own budget, not YouTube's)",
+            "audio downloads",
+        ),
         LANE_DIRECT: (
             "direct",
             "direct_drip",
@@ -1225,6 +1290,7 @@ def main() -> int:
         LANE_YT: {LANE_YT},
         LANE_AUDIO: {LANE_YT, LANE_AUDIO},  # a YouTube block pauses audio too
         LANE_VIMEO: {LANE_VIMEO},
+        LANE_VIMEO_AUDIO: {LANE_VIMEO},  # a Vimeo 429 pauses the whole process
         LANE_DIRECT: {LANE_DIRECT},
     }
     epoch_now = now.timestamp()
@@ -1279,6 +1345,8 @@ def main() -> int:
             )
             if lane == LANE_AUDIO:
                 capacity: float | None = float(audio_per_day)
+            elif lane == LANE_VIMEO_AUDIO:
+                capacity = float(vimeo_audio_per_day)
             else:
                 capacity = turns_capacity(word)
             # useful use of the bottleneck: each item once, a repeat of an
