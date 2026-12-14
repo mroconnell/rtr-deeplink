@@ -25,9 +25,14 @@ these two pages that is over a million segment objects, twice.
 non-Whisper captions, then newest), one at a time, keeping only `start`,
 `end` and `text`. The worker logs "saving the finished transcript" with
 its peak memory before the write, so a future kill can be placed.
-`tests/test_finish_write_memory.py` covers both. The near-copy versions
-themselves are still there: see BACKLOG.md's "Two Cablecast pages hold
-over 1,000 near-copy transcripts each".
+`tests/test_finish_write_memory.py` covers both. Deployed 2026-12-14 01:18 UTC
+(both workers and the Archive).
+
+**Cleanup (Ryan's yes, 2026-12-13).** `scripts/prune_transcript_versions.py`
+ran from the rtr-deeplink-archive Render shell on 2026-12-14 at 02:02 UTC:
+page 4787 went from 1,569 versions to 6 (1,563 deleted), page 4790 from
+1,197 to 5 (1,192 deleted). It keeps the default, the newest 5 of our own
+versions, and every caption version.
 
 ## [Done 2026-12-11] WO-1992: the audio lane uses a page's own YouTube video; a skip before any download no longer uses a daily slot
 
