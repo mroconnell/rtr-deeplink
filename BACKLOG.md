@@ -118,7 +118,7 @@ Standing decisions — do NOT re-raise  (25)
   The tier-3 queue is hand-approved meetings, not crawling: robots.txt…
   Parked long meetings may be re-queued when the Render workers are…
   English Whisper stays shown over a station's English captions; fix…
-  No Viebit meeting can get a real transcript today -- confirmed at…
+  No Viebit meeting can get a real transcript today: its media host…
   Cablecast, Granicus, eScribe, and Swagit have no real `meeting_body`…
   Guessing a bare tenant name for a small government is unsafe unless…
   Bulk sweeps ingest only meetings that have video — agenda-only…
@@ -283,7 +283,8 @@ Reliability, ops & cost  (8)
   `/coverage` as a QA surface
   Re-test the origin lock now that the apex goes through our Cloudflare…
 
-Trust, safety & data quality  (12)
+Trust, safety & data quality  (13)
+  Two Viebit pages use a city AgendaCenter listing as their source_url…
   Shade the stretches of a Whisper transcript where Whisper itself was…
   Known wrong names in Whisper transcripts are not fixed yet…
   Pinned hosts: machine-made pins with no Archive pages yet are…
@@ -384,38 +385,23 @@ something hasn't been decided.
 - **What this means**: Ryan, 2026-09-29: keep Whisper shown. Do not promote sourced English captions over it by default. Where a name is wrong, correct the word with `POST /internal/transcript-version/correct-text` (WO-1964; see "Trust, safety & data quality").
 - **History**: `BACKLOG_DONE.md` WO-1160 (the 3 TelVue pages, caption versions 12320, 12322, 12326 left hidden).
 
-### No Viebit meeting can get a real transcript today -- confirmed at both the probe level and the transcription level `[STANDING]`
+### No Viebit meeting can get a real transcript today: its media host forbids all robots `[STANDING]`
 
-- **Issue**: `app/platforms/queue_probe.py`'s `_probe_viebit()` already
-  documented (WO-306, 2026-09-12) that Viebit's raw video file
-  (`master.m3u8`) refuses the request (HTTP 403) even with the right
-  Referer/Origin/browser-like headers -- so the step that decides
-  whether to *queue* a Viebit meeting never actually fetches the real
-  video; it accepts on a different, weaker signal instead. Confirmed
-  live 2026-09-15, running a real end-to-end transcription attempt
-  against 4 independent real Viebit meetings: the exact same 403 also
-  blocks the *transcription* step itself. `transcribe_backlog_locally.
-  py --url` against a real Viebit meeting skips in about 6 seconds with
-  "ffprobe couldn't read the media" -- not a dead video, a CDN gate
-  only a real browser gets through.
-- **Impact**: every Viebit meeting ever queued -- past or future --
-  will sit forever as a video-only page with no transcript. This
-  includes 16 meetings in the 2026-09-15 breadth-355 local Whisper
-  batch; they'll add a real page (a real improvement on their own,
-  since the government previously had no page at all), but none of
-  them will get a transcript from this attempt or any future retry,
-  by either the local script or the cloud worker (both share the same
-  `app/platforms/media_probe.py` extraction code).
-- **What this means**: nothing to build here without a much bigger
-  piece of work (real browser automation specifically for Viebit,
-  since a plain HTTP client can never satisfy whatever gate their CDN
-  checks). Not worth doing for one small platform today. Revisit only
-  if Viebit meetings become a large enough share of remaining coverage
-  gaps to justify it, or if a real sample is ever found where the gate
-  doesn't apply.
-- **History**: `CLAUDE.md`'s ffmpeg-trust-store gotcha (2026-09-15, the
-  same investigation that confirmed this); `app/platforms/queue_probe.
-  py`'s own WO-306 comment (the original, narrower probe-level finding).
+- **Issue**: 36 Archive pages on Viebit have no transcript. They come from 22 governments. WO-2009 (2026-12-14) tested 3 of them read-only: Delano MN, Tullytown PA and Prior Lake MN. None showed a browser challenge, and Viebit reported `hasAccess=true`. Each gave an HLS stream on `vbfast-vod.viebit.com`. But the caption track list was empty on all three. And `vbfast-vod.viebit.com/robots.txt` says `User-Agent: *` / `Disallow: /`. So there is no polite automated route: the media host forbids every automated client. (Earlier, WO-306 and 2026-09-15 runs also saw HTTP 403 on the stream.)
+- **Impact**: these 36 stay video-only pages. Most are small places. The largest, by Census 2024 population:
+
+  | Government | Population | Pages |
+  |---|---|---|
+  | Fort Wayne IN | 273,203 | 3 (one is a data error, see "Two Viebit pages use a city AgendaCenter listing as their source_url") |
+  | Great Falls MT | 60,013 | 2 |
+  | East Hartford CT | 51,127 | 1 |
+  | Brunswick OH | 35,166 | 1 |
+  | Prior Lake MN | 28,018 | 1 |
+
+  All the others are under 17,000. Viebit is not blocked everywhere: 11 Viebit pages already have good transcripts (New York NY 3, Fremont CA 5, Abington PA, Methuen MA, Richland School District One SC), where the city turned captions on or posted the meeting elsewhere.
+- **Next action**: keep all 36 out of the tier-3 queue. Only human routes remain. Fort Wayne is the one worth an ask: ask the city (or Viebit) to turn on captions or send the recordings. For any of the 36, look for the same meeting posted elsewhere (city YouTube, Facebook, another host) through the normal sweep.
+- **Constraint**: do not fetch Viebit media with a script, headless browser included. robots.txt is the host's explicit "no automated client", the same line as a human-verification gate (`CLAUDE.md`, "We query sites politely").
+- **History**: `app/platforms/queue_probe.py` `_probe_viebit()` comment (WO-306, WO-2009); `CLAUDE.md`'s ffmpeg trust-store note (2026-09-15).
 
 ### Cablecast, Granicus, eScribe, and Swagit have no real `meeting_body` field to extract -- checked, not assumed `[STANDING]`
 
@@ -2177,6 +2163,14 @@ actionability sections above.
 - **History**: `BACKLOG_DONE.md`, "Singapore scraper"; README "Cloudflare and the origin lock"; PRs #2169, #2170, #2172.
 
 ## Trust, safety & data quality
+
+### Two Viebit pages use a city AgendaCenter listing as their source_url `[NEEDS-AUDIT]`
+
+- **Issue**: 2 of the 36 no-transcript Viebit pages are keyed to a city's whole AgendaCenter listing, not to a Viebit meeting page. Page 6145 `2026-06-16-fort-wayne-redevelopment-commission` has source_url `https://www.cityoffortwayne.in.gov/AgendaCenter`. Page 6252 `2026-08-18-buffalo-city-council-meeting-monday-august-17-2026` has `https://www.ci.buffalo.mn.us/AgendaCenter` (its slug says Aug 18, its title Aug 17). Found by WO-2009 (2026-12-14) from `/internal/export/pages`.
+- **Impact**: the Archive finds a page by its source_url. Any later ingest from the same listing URL would land on one of these pages, not a new one. The source link on the page also sends a reader to the listing, not the meeting.
+- **Next action**: find which ingest wrote these two (check `git log -S` for the listing URLs and the feed log). Then find each meeting's own Viebit URL and decide how to rekey the page without making a duplicate.
+- **Constraint**: do not change source_url through a normal re-ingest. Ingest looks pages up by source_url, so a new URL makes a second page.
+- **History**: none yet.
 
 ### Shade the stretches of a Whisper transcript where Whisper itself was unsure
 
