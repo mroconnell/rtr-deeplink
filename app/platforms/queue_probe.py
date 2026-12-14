@@ -724,11 +724,14 @@ async def _probe_viebit(
     above -- every Viebit candidate died here as "no probe recipe" even
     when the video is real and playable.
 
-    **No duration recipe exists, and none is being added.** Confirmed
-    live: the raw `master.m3u8` URL 403s even with a matching Referer/
-    Origin/realistic User-Agent (the same CDN gate `viebit.py`'s own
-    docstring already documents for playback) -- not merely unbuilt, a
-    real wall this probe can't get past without a browser. Viebit's own
+    **No duration recipe exists, and none is being added.** The reason
+    is the host's own rule: `vbfast-vod.viebit.com/robots.txt` says
+    `User-Agent: *` / `Disallow: /` (checked WO-2009, 2026-12-14), so no
+    automated client may fetch the media, headless browser included.
+    That is the polite-querying line in CLAUDE.md, not a technical wall
+    to work around. (Earlier runs also saw the raw `master.m3u8` 403
+    even with a matching Referer/Origin/User-Agent; WO-2009 also found
+    the caption track list empty on all 3 pages it tested.) Viebit's own
     `pageConfig` JSON carries no duration field of its own either
     (confirmed against a real sample, Delano, MN). So this probe accepts
     with `duration_seconds=None` (unknown) rather than reject-dead --
