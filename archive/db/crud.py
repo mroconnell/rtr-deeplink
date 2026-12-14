@@ -2786,6 +2786,7 @@ async def list_open_youtube_audio_requests(limit: int = 50) -> list[dict]:
 
 async def list_transcription_backlog_candidates(
     limit: Optional[int] = None,
+    include_resting: bool = False,
 ) -> list[dict]:
     """Oldest-archived-first MeetingPages missing a good transcript, across
     ANY platform -- the batch counterpart to find_auto_transcription_
@@ -2863,6 +2864,14 @@ async def list_transcription_backlog_candidates(
     payload" rule -- find_auto_transcription_candidate() already returned
     it for exactly this reason; this was the one candidate-search function
     that didn't.
+
+    `include_resting` (WO-2002, 2026-12-14) also returns the pages the
+    cooldown would skip, each with a `resting` dict saying why (see
+    _resting_detail()). Without it nothing could name them: the drip
+    dashboard's "pages no list offers" was a total minus every page it
+    could name, and 546 of 666 pages missing a transcript were resting.
+    Default off, so every existing caller is unchanged. A page that is not
+    resting carries `resting: None` when the flag is on.
     """
     async with async_session() as session:
         pages = (
@@ -2879,10 +2888,14 @@ async def list_transcription_backlog_candidates(
         for page in pages:
             if await _has_good_transcript(session, page.id):
                 continue
-            if await _in_auto_transcription_cooldown(session, page.id):
+            resting = None
+            if include_resting:
+                resting = await _resting_detail(session, page.id)
+            elif await _in_auto_transcription_cooldown(session, page.id):
                 continue
             candidates.append(
                 {
+                    **({"resting": resting} if include_resting else {}),
                     "meeting_page_id": page.id,
                     "slug": page.slug,
                     "title": page.title,
@@ -11256,6 +11269,52 @@ async def _in_auto_transcription_cooldown(session, meeting_page_id: int) -> bool
         await session.execute(_jobless_own_transcripts_newest_query([meeting_page_id]))
     ).first()
     return _jobless_own_transcript_waiting(local_made[1] if local_made else None, now)
+
+
+async def _resting_detail(session, meeting_page_id: int) -> Optional[dict]:
+    """Why this page is in cooldown, or None if it is not (WO-2002).
+
+    Makes the same decision as _in_auto_transcription_cooldown() -- the
+    same two rules over the same rows -- and also returns what decided
+    it: the newest job's status, time and error, how many failures in a
+    row, and the newest own transcript made outside a job. Reads no
+    `partial_segments` and no `segments`."""
+    jobs = (
+        await session.execute(
+            select(
+                TranscriptionJob.status,
+                TranscriptionJob.updated_at,
+                TranscriptionJob.error_message,
+            )
+            .where(TranscriptionJob.meeting_page_id == meeting_page_id)
+            .order_by(TranscriptionJob.created_at.desc())
+        )
+    ).all()
+    now = datetime.now(timezone.utc)
+    pairs = [(j[0], j[1]) for j in jobs]
+    local_made = (
+        await session.execute(_jobless_own_transcripts_newest_query([meeting_page_id]))
+    ).first()
+    local_at = local_made[1] if local_made else None
+    by_jobs = _cooldown_active(pairs, now)
+    by_local = _jobless_own_transcript_waiting(local_at, now)
+    if not (by_jobs or by_local):
+        return None
+    failures = 0
+    for status, _ in pairs:
+        if status != "failed":
+            break
+        failures += 1
+    newest = jobs[0] if jobs else None
+    return {
+        "rule": "job_history" if by_jobs else "local_transcript",
+        "newest_job_status": newest[0] if newest else None,
+        "newest_job_at": _aware(newest[1]).isoformat() if newest else None,
+        "newest_job_error": (newest[2] or "")[:300] if newest else None,
+        "consecutive_failures": failures,
+        "job_count": len(jobs),
+        "local_transcript_at": _aware(local_at).isoformat() if local_at else None,
+    }
 
 
 async def find_auto_transcription_candidate() -> Optional[dict]:

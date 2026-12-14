@@ -3178,6 +3178,62 @@ async def test_probe_failure_recording_removes_candidate_from_next_backlog_call(
         assert pid not in ids_after
 
 
+async def test_backlog_include_resting_names_cooldown_pages_with_reason():
+    """WO-2002: include_resting=True returns the page the cooldown skips,
+    with the newest job's error and the failure streak; the default call
+    still skips it. Synthetic page, same ingest shape as the WO-83 test
+    above (a real Granicus probe-failure pattern)."""
+    from archive.db.engine import async_session
+    from archive.db.models import MeetingPage
+    from sqlalchemy import select
+
+    url = "https://archive-stream.granicus.com/player/clip/wo2002-resting"
+    await crud.ingest_resolution(
+        {
+            "platform": "granicus",
+            "source_url": url,
+            "external_id": "granicus:wo2002-resting",
+            "title": "T",
+            "date": "2026-01-01",
+            "jurisdiction": "City of Test",
+            "video_url": "https://example.com/v.m3u8",
+            "video_format": "m3u8",
+            "segments": [],
+            "agenda_items": [],
+            "transcript_language": None,
+            "transcript_warnings": [],
+        },
+        url,
+    )
+    slug = (await crud.lookup_page_for_url(url))["slug"]
+    async with async_session() as session:
+        pid = (
+            (await session.execute(select(MeetingPage).where(MeetingPage.slug == slug)))
+            .scalars()
+            .first()
+            .id
+        )
+    await crud.create_failed_auto_transcription_job(
+        meeting_page_id=pid,
+        requester_email="auto@example.com",
+        error_message="ffprobe couldn't read the media",
+    )
+
+    async with _first_in_backlog([pid]):
+        default = await crud.list_transcription_backlog_candidates(limit=1)
+        everything = await crud.list_transcription_backlog_candidates(
+            limit=1, include_resting=True
+        )
+    assert pid not in {c["meeting_page_id"] for c in default}
+    assert "resting" not in (default[0] if default else {})
+    row = everything[0]
+    assert row["meeting_page_id"] == pid
+    assert row["resting"]["rule"] == "job_history"
+    assert row["resting"]["newest_job_status"] == "failed"
+    assert row["resting"]["consecutive_failures"] == 1
+    assert "ffprobe" in row["resting"]["newest_job_error"]
+
+
 async def test_has_good_transcript_treats_sparse_captions_as_not_good():
     # WO-1181: _SPARSE_CAPTIONS_MARKER. Same "SQL predicate and per-page
     # helper must agree" shape as the tests above. Wording is the by-hand
