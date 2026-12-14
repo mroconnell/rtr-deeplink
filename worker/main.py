@@ -17,6 +17,7 @@ import asyncio
 import contextlib
 import logging
 import os
+import resource
 import shutil
 import tempfile
 import time
@@ -970,6 +971,15 @@ async def process_next_chunk(engine: TranscriptionEngine) -> bool:
             media_url=media_url,
             source_url=source_url,
             chunk_plan=chunk_plan,
+        )
+    if chunk_index + 1 >= total_chunks:
+        # Marks where the finishing write starts, so an out-of-memory kill
+        # inside it is told apart from one inside transcription (WO-1996:
+        # Render's 30 s memory samples were too coarse to show which).
+        logger.info(
+            "Job %s: saving the finished transcript (peak memory so far %s MB)",
+            job_id,
+            resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024,
         )
     result = await crud.report_chunk_result(
         job_id,

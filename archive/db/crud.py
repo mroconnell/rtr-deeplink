@@ -1701,22 +1701,77 @@ async def _refresh_search_corpus(session, page: MeetingPage) -> None:
     itself in sync is the natural place to keep the vocabulary in sync
     too, rather than duplicating this call at both real call sites.
     """
-    all_segments = (
-        (
-            await session.execute(
-                select(TranscriptVersion.segments).where(
-                    TranscriptVersion.meeting_page_id == page.id
-                )
-            )
-        )
-        .scalars()
-        .all()
-    )
+    all_segments = await _page_segment_texts(session, page.id)
     page.search_corpus = compute_search_corpus(
         page.title, page.jurisdiction, page.agenda_items, all_segments
     )
     await _upsert_vocabulary_words(session, tokenize(page.search_corpus))
     await _refresh_meeting_highlight(session, page, all_segments)
+
+
+# The only segment fields the search corpus and the highlight read.
+_CORPUS_SEGMENT_KEYS = ("start", "end", "text")
+
+# Most versions whose text goes into a page's search corpus and highlight.
+# Hamilton OH's 2026-08-12 council page had 1,197 versions, nearly all
+# re-transcriptions of the same meeting (WO-1996); reading them all is what
+# ran the workers out of memory, and the 11th near-copy adds nothing a
+# search would miss.
+MAX_CORPUS_VERSIONS = 10
+
+
+async def _page_segment_texts(session, page_id: int) -> list:
+    """Segments for a page's search corpus and highlight, cut down to
+    `_CORPUS_SEGMENT_KEYS`, from at most `MAX_CORPUS_VERSIONS` versions,
+    read one version at a time.
+
+    Which versions: the default first, then any not made by our own
+    transcription (a government's captions keep their place, since their
+    wording differs from ours), then the newest. `list_pages()` still
+    wants a demoted version's text to count; this keeps that for every
+    page with up to 10 versions, which is nearly all of them.
+
+    Why (WO-1996, 2026-12-13): the earlier single SELECT held every
+    version's full segment JSON at once, and `promote_transcript_version()`
+    loaded the same rows again. On the Hamilton page that was ~1.2 million
+    segments, and both 2 GB transcription workers were killed on the last
+    chunk every try, while transcribing that chunk peaked at 0.45 GB.
+    """
+    version_ids = (
+        (
+            await session.execute(
+                select(TranscriptVersion.id)
+                .where(TranscriptVersion.meeting_page_id == page_id)
+                .order_by(
+                    TranscriptVersion.is_default.desc(),
+                    (TranscriptVersion.source != "transcribed").desc(),
+                    TranscriptVersion.created_at.desc(),
+                    TranscriptVersion.id.desc(),
+                )
+                .limit(MAX_CORPUS_VERSIONS)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    out = []
+    for version_id in version_ids:
+        segments = (
+            await session.execute(
+                select(TranscriptVersion.segments).where(
+                    TranscriptVersion.id == version_id
+                )
+            )
+        ).scalar_one_or_none()
+        out.append(
+            [
+                {k: seg.get(k) for k in _CORPUS_SEGMENT_KEYS if k in seg}
+                for seg in (segments or [])
+                if isinstance(seg, dict)
+            ]
+        )
+        del segments
+    return out
 
 
 async def _refresh_meeting_highlight(session, page: MeetingPage, all_segments) -> None:
@@ -10053,19 +10108,16 @@ async def promote_transcript_version(session, page_id: int, version_id: int) -> 
     session/transaction (this doesn't commit) -- both call sites below
     (finalize) already are.
     """
-    versions = (
-        (
-            await session.execute(
-                select(TranscriptVersion).where(
-                    TranscriptVersion.meeting_page_id == page_id
-                )
-            )
-        )
-        .scalars()
-        .all()
+    # One UPDATE, not a SELECT of every full version row (segments and
+    # all) just to flip this flag -- see _page_segment_texts()'s docstring
+    # for the out-of-memory kill this was part of. "fetch" keeps any
+    # version already loaded in this session in step with the new value.
+    await session.execute(
+        update(TranscriptVersion)
+        .where(TranscriptVersion.meeting_page_id == page_id)
+        .values(is_default=(TranscriptVersion.id == version_id))
+        .execution_options(synchronize_session="fetch")
     )
-    for v in versions:
-        v.is_default = v.id == version_id
 
 
 async def manually_promote_transcript_version(

@@ -1,5 +1,34 @@
 # Backlog — done
 
+## [Done 2026-12-13] WO-1996: the finishing write read every transcript version of a page, and two pages had over 1,000
+
+**What happened.** On 2026-12-12 and 12-13 both cloud workers were killed
+for going over 2 GB, six times, always on the last chunk (18 s) of Hamilton
+OH's 2026-08-12 council meeting (jobs 14327, 14400). Portage MI's chunk 9
+of 9 crashed the same way in November (jobs 12410, 12555).
+
+**What was measured.** On the office Mac the last chunk's audio cut peaked
+at 53 MB and its transcription at 0.45 GB; the finishing checks
+(language, hallucination, corpus, highlight) on the whole transcript used
+under 60 MB. A read-only count showed page 4790 (Hamilton) with 1,197
+transcript versions and 1,345,725 segments (62.5 MB stored), and page 4787
+(Portage) with 1,569. No other page had more than 20.
+
+**Cause.** Only a job's last chunk runs `report_chunk_result()`'s finishing
+write. `promote_transcript_version()` loaded every version row of the page
+(segments included) to flip `is_default`, and `_refresh_search_corpus()`
+loaded every version's segments again for the corpus and highlight. On
+these two pages that is over a million segment objects, twice.
+
+**Fix.** `promote_transcript_version()` is one UPDATE.
+`_page_segment_texts()` reads at most 10 versions (default first, then
+non-Whisper captions, then newest), one at a time, keeping only `start`,
+`end` and `text`. The worker logs "saving the finished transcript" with
+its peak memory before the write, so a future kill can be placed.
+`tests/test_finish_write_memory.py` covers both. The near-copy versions
+themselves are still there: see BACKLOG.md's "Two Cablecast pages hold
+over 1,000 near-copy transcripts each".
+
 ## [Done 2026-12-11] WO-1992: the audio lane uses a page's own YouTube video; a skip before any download no longer uses a daily slot
 
 **What was wrong.** 24 of the 54 pages the audio lane had tried were skipped with "no usable audio/video source on re-resolve". Four were checked by hand (Somerset, Lenox Township, Pittsfield, Clinton Township). Each page's source is a government home page with no video on it. The page also stores its own YouTube video, but `reresolve_for_transcription()` refuses a YouTube fallback on purpose (CLAUDE.md: YouTube is fetched only by the drip Mac, and the cloud worker and local scripts also call it). Each skip used one of the 3 daily slots, though it made no YouTube request.

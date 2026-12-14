@@ -183,7 +183,7 @@ Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (84)
   [NEEDS-AUDIT] A YouTube lookup that returns no caption list is…
   [NEEDS-AUDIT] The drip's leads lane queues addresses that are not…
   [NEEDS-AUDIT] The drip's `direct` lane counts waiting pages the wrong…
-  [NEEDS-AUDIT] One Portage MI chunk runs a 2 GB cloud worker out of…
+  [NEEDS-AUDIT] Two Cablecast pages hold over 1,000 near-copy…
   [NEEDS-AUDIT] Two pages for one Portage MI meeting: auto-generation's…
   [NEEDS-AUDIT] Tampa deep links assume the video starts at the first…
   [NEEDS-AUDIT] Caption timing: 13 pages corrected; the rest of the…
@@ -1242,12 +1242,12 @@ of human step they need.
   - **Constraint**: keep the 180s default for this process until fixed.
   - **History**: WO-1168; noticed when a 20s pace added pages quickly.
 
-- **[NEEDS-AUDIT] One Portage MI chunk runs a 2 GB cloud worker out of memory every time (found 2026-11-08, WO-1980/WO-1981).**
-  - **Issue**: job 12410 and then job 12555, both Portage MI "City Council Meeting 8-11-2026" (`portagemi.cablecast.tv/internetchannel/show/305`), chunk 9 of 9, 6m49s of audio. The worker logs "Detected language 'en'" and then restarts about 90 seconds later with no error line. Render says "Ran out of memory (used over 2GB)". Unknown whether the memory goes to Whisper itself or to the last-chunk work that follows it (the early-end tail sample in `_finished_transcript_warnings()`, an ffmpeg cut). Hamilton ON (`tvhamilton.cablecast.tv/show/528`, job 12556) may be the same case.
-  - **Impact**: with WO-1981 each such meeting now costs 3 crashes per cooldown cycle (1, 2, 4... days) instead of crashing the pool around the clock. The meeting never gets a transcript.
-  - **Next action**: on the office Mac, run the worker's chunk path for show 305 chunk 9 under `/usr/bin/time -l`, once with the early-end check off (`RTR_PARTIAL_TRANSCRIPT_CHECK=0`) and once on. That tells which half uses the memory.
-  - **Constraint**: Cablecast only, no YouTube, so the office Mac may fetch it.
-  - **History**: `BACKLOG_DONE.md` WO-1980 and WO-1981.
+- **[NEEDS-AUDIT] Two Cablecast pages hold over 1,000 near-copy transcripts each (found 2026-12-13, WO-1996).**
+  - **Issue**: page 4787 (Portage MI council 8-11-2026) has 1,569 transcript versions and page 4790 (Hamilton OH council 8-12-26) has 1,197, nearly all our own Whisper runs of the same meeting (40-58 a day from 2026-10-05 to 11-12, the re-queue loop in WO-1981). No other page has more than 20. WO-1996 stopped the finishing write from reading them all, so the workers no longer crash on these pages.
+  - **Impact**: the version picker on both pages lists over 1,000 entries, and `scripts/backfill_search_corpus.py` / `scripts/backfill_meeting_highlights.py` still read every version of a page and could run out of memory on these two.
+  - **Next action**: with Ryan's yes, delete the near-duplicate `transcribed` versions on 4787 and 4790, keeping the default and the newest few; run it from the Render shell.
+  - **Constraint**: a delete in production; needs Ryan's yes.
+  - **History**: `BACKLOG_DONE.md` WO-1996 and WO-1981.
 
 - **[NEEDS-AUDIT] Two pages for one Portage MI meeting: auto-generation's re-resolve lands on a different page than its candidate (found 2026-11-12, WO-1981).**
   - **Issue**: the candidate search kept offering `2026-08-11-city-council-meeting-8-11-2026` while job 12555 was live, so job 12555 sits on another page (the search skips a page with a live job). `_find_existing_page()` matches by URL alias, then `platform`+`external_id`, then `source_url_normalized`; one of those sends the re-resolve to the second page. Not checked which, or which page is the right one.
