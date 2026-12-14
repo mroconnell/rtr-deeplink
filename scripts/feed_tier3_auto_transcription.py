@@ -133,6 +133,7 @@ from app.platforms.queue_probe import (  # noqa: E402
     web_source_url,
     probe_queue_entry,
 )
+from app.platforms.direct_file import is_drive_file_url  # noqa: E402
 from app.platforms.media_probe import transcription_media_url  # noqa: E402
 from app.utils.url_normalize import normalize_url  # noqa: E402
 from scripts.bulk_ingest import (  # noqa: E402
@@ -326,11 +327,31 @@ async def _push_if_has_video(
     except CalendarPageError as e:
         return f"[SKIP] calendar page, not a single meeting: {url} ({e})"
     except Exception as e:
+        if is_drive_file_url(url):
+            # WO-2000: see the no-video case just below.
+            return (
+                f"[RETRY-LATER] drive-not-served: {DRIVE_RETRY_MARKER} "
+                f"(resolve raised: {e}) ({url})"
+            )
         return f"[SKIP] resolve raised: {url} ({e})"
 
     # WO-1045: a server-only stream (ChampDS VOD2) is transcribable too.
     media_url = transcription_media_url(result)
     if not media_url:
+        if is_drive_file_url(url):
+            # WO-2000: a Drive link resolves to no video when Drive answers
+            # the resolver's HEAD with a page (its virus-scan warning)
+            # instead of the file: the same "refused for now" the probe
+            # below reports as RETRY-LATER (WO-1993). From 2026-12-11 to
+            # 12-14 the direct drip dropped 7 Drive lines this way, each
+            # after hours of RETRY-LATER turns on the same file. The drip
+            # parks a line that keeps coming back here, so a deleted file
+            # is not retried forever.
+            warnings = "; ".join(getattr(result, "video_warnings", None) or [])
+            return (
+                f"[RETRY-LATER] drive-not-served: {DRIVE_RETRY_MARKER} "
+                f"(no video on re-resolve: {warnings}) ({url})"
+            )
         return f"[SKIP] no video found on re-resolve: {url}"
 
     # WO-1991 (Ryan, 2026-12-10): a transcript that came with the resolve is

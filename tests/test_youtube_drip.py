@@ -880,6 +880,160 @@ def test_wo1993_direct_lane_defers_a_retry_later_line_instead_of_dropping(
     assert dropped == 0 and kept == [url]
 
 
+# WO-2000: real queue lines (scripts/tier3_auto_transcription_queue.txt,
+# 2026-12-14): two Drive files from the front of the queue and one hamden.org
+# line from further down. The push results are stubbed: the RETRY-LATER text
+# is the one ~/.rtr/direct_drip/drip.log printed ~1,050 times 2026-12-11..14.
+_WO2000_DRIVE_1 = (
+    "https://drive.google.com/file/d/1gRPMRPTtWYtwI--i6AEjqtIqWiLsv1JH/view"
+    "?usp=sharing\thttps://www.smasd.org/apps/pages/index.jsp?uREC_ID=450807"
+    "&type=d&pREC_ID=972159\tus:sd:4220640"
+)
+_WO2000_DRIVE_2 = (
+    "https://drive.google.com/file/d/1hkQKCDZnjE3yFRCyKKvZQjz42oJNtynv/view"
+    "?usp=drive_link\thttps://www.mcisd.net/apps/pages/index.jsp?uREC_ID=217519"
+    "&type=d&pREC_ID=526112\tus:sd:4831040"
+)
+_WO2000_HAMDEN = (
+    "https://hamden.org/boe-meeting-agendas-minutes-2020\t"
+    "https://hamden.org/boe-meeting-agendas-minutes-2020\tus:sd:0901860"
+)
+_WO2000_REFUSAL = (
+    "[RETRY-LATER] drive-not-served: [SKIP] reject-dead: Google Drive did not "
+    "serve the file: it served a page ('Google Drive - Virus scan warning') "
+    "instead of the file ({url})"
+)
+
+
+def _wo2000_drip(tmp_path, monkeypatch, lines, push):
+    import scripts.feed_tier3_auto_transcription as feed_mod
+
+    queue = tmp_path / "queue.txt"
+    queue.write_text("\n".join(lines) + "\n")
+    monkeypatch.setattr(yd, "QUEUE_FILE", queue)
+    drip = _drip(tmp_path, lanes=("direct",))
+    drip.dry_run = False
+    monkeypatch.setattr(drip, "_direct_backlog_count", _async_const(0))
+    pushed = []
+
+    async def recording_push(session, url, *args, **kwargs):
+        pushed.append(url)
+        return push(url)
+
+    monkeypatch.setattr(feed_mod, "_push_if_has_video", recording_push)
+    return drip, pushed
+
+
+def test_wo2000_retry_later_deferral_survives_tick_and_other_hosts_get_turns(
+    tmp_path, monkeypatch
+):
+    """The live bug: tick() cleared the strikes (and so the deferral) of
+    the item a lane had just deferred, so every turn asked Drive for the
+    same file again, and the hamden.org line below it never got a turn.
+    Through tick(), as the drip runs, with the state read back from disk."""
+    drive_1, drive_2, hamden = (
+        line.split("\t")[0]
+        for line in (_WO2000_DRIVE_1, _WO2000_DRIVE_2, _WO2000_HAMDEN)
+    )
+
+    def push(url):
+        if "drive.google.com" in url:
+            return _WO2000_REFUSAL.format(url=url)
+        return f"[OK] {url} -> /m/1"
+
+    drip, pushed = _wo2000_drip(
+        tmp_path,
+        monkeypatch,
+        [_WO2000_DRIVE_1, _WO2000_DRIVE_2, _WO2000_HAMDEN],
+        push,
+    )
+    for _ in range(3):
+        asyncio.run(drip.tick(None, tmp_path / "daily.csv"))
+
+    # Turn 1 asks Drive once; turn 2 skips Drive (file AND host deferred)
+    # and feeds hamden; turn 3 has nothing left it may try.
+    assert pushed == [drive_1, hamden]
+    assert drive_2 not in pushed
+    saved = yd.State(tmp_path / "state.json")
+    assert saved.is_deferred(f"direct|{drive_1}")
+    assert saved.is_deferred("direct-host|google-drive")
+    assert saved.data["strikes"] == {f"direct|{drive_1}": 1}
+    assert hamden in saved.data["fed"]
+    assert drive_1 not in saved.data["fed"]
+
+
+def test_wo2000_host_backoff_ends_and_drive_lines_are_tried_again(
+    tmp_path, monkeypatch
+):
+    """After the host backoff the next Drive file gets its turn (the first
+    one is still deferred on its own, longer clock)."""
+    drive_1, drive_2 = (
+        line.split("\t")[0] for line in (_WO2000_DRIVE_1, _WO2000_DRIVE_2)
+    )
+    drip, pushed = _wo2000_drip(
+        tmp_path,
+        monkeypatch,
+        [_WO2000_DRIVE_1, _WO2000_DRIVE_2],
+        lambda url: _WO2000_REFUSAL.format(url=url),
+    )
+    asyncio.run(drip.tick(None, tmp_path / "daily.csv"))
+    drip.state.data["deferred_until"]["direct-host|google-drive"] = 0.0
+    asyncio.run(drip.tick(None, tmp_path / "daily.csv"))
+    assert pushed == [drive_1, drive_2]
+
+
+def test_wo2000_a_line_refused_again_and_again_is_parked_not_dropped(
+    tmp_path, monkeypatch
+):
+    drive_1 = _WO2000_DRIVE_1.split("\t")[0]
+    drip, pushed = _wo2000_drip(
+        tmp_path,
+        monkeypatch,
+        [_WO2000_DRIVE_1],
+        lambda url: _WO2000_REFUSAL.format(url=url),
+    )
+    for _ in range(yd.DIRECT_RETRY_LATER_PARK_AFTER):
+        drip.state.data["deferred_until"].clear()  # as if the hours passed
+        asyncio.run(drip.tick(None, tmp_path / "daily.csv"))
+    assert len(pushed) == yd.DIRECT_RETRY_LATER_PARK_AFTER
+    assert drip.state.data["direct_parked"] == [drive_1]
+    assert drip.state.data["fed"] == {}
+    drip.state.data["deferred_until"].clear()
+    asyncio.run(drip.tick(None, tmp_path / "daily.csv"))
+    assert len(pushed) == yd.DIRECT_RETRY_LATER_PARK_AFTER  # parked: not asked
+
+
+def test_wo2000_an_ok_still_clears_the_items_strikes(tmp_path, monkeypatch):
+    """The tick() rule this WO stops applying to a deferral must still
+    apply to a success: a Drive file that finally uploads loses its
+    strikes."""
+    drive_1 = _WO2000_DRIVE_1.split("\t")[0]
+    answers = iter([_WO2000_REFUSAL.format(url=drive_1), f"[OK] {drive_1} -> /m/2"])
+    drip, _pushed = _wo2000_drip(
+        tmp_path, monkeypatch, [_WO2000_DRIVE_1], lambda url: next(answers)
+    )
+    asyncio.run(drip.tick(None, tmp_path / "daily.csv"))
+    drip.state.data["deferred_until"].clear()
+    asyncio.run(drip.tick(None, tmp_path / "daily.csv"))
+    assert drip.state.data["strikes"] == {}
+    assert drive_1 in drip.state.data["fed"]
+
+
+def test_wo2000_direct_host_key_groups_every_drive_shape():
+    assert yd.direct_host_key(_WO2000_DRIVE_1.split("\t")[0]) == "google-drive"
+    assert (
+        yd.direct_host_key(
+            "https://drive.usercontent.google.com/download?id=10xgZaCXbx5zD0lm90"
+            "-Q7mAlzsHlzkNto&export=download&confirm=t"
+        )
+        == "google-drive"
+    )
+    assert (
+        yd.direct_host_key("https://Hamden.org/boe-meeting-agendas-minutes-2020")
+        == "hamden.org"
+    )
+
+
 def test_direct_lane_gate_closed_makes_no_push_and_is_not_touched(
     tmp_path, monkeypatch
 ):

@@ -992,6 +992,73 @@ async def test_wo1993_drive_refusal_at_ingest_is_retry_later_not_fail(
     assert outcome.startswith(expected_prefix), outcome
 
 
+class _RaisingFinder:
+    async def resolve(self, url):
+        raise TimeoutError("drive.usercontent.google.com timed out")
+
+
+@pytest.mark.parametrize("raises", [False, True])
+async def test_wo2000_drive_link_with_no_video_on_resolve_is_retry_later(
+    monkeypatch, raises
+):
+    """WO-2000: between 2026-12-11 and 12-14 the direct drip dropped 7
+    Drive lines as "[SKIP] no video found on re-resolve" or "[SKIP] resolve
+    raised" (~/.rtr/direct_drip/stdout_20261211.log), each right after
+    hours of RETRY-LATER on the same file: Drive was answering the
+    resolver's HEAD with its virus-scan page. Synthetic resolve result
+    (the real ResolvedMeeting shape, the real direct_file warning text);
+    the URL is a real queue line's."""
+    import scripts.feed_tier3_auto_transcription as mod
+    from app.platforms.base import ResolvedMeeting
+    from scripts.feed_tier3_auto_transcription import (
+        _push_if_has_video,
+        route_kept_line,
+    )
+
+    url = (
+        "https://drive.google.com/file/d/12UEfUVFJWGJcLI9hL6b4kaktoOaDAT-H/view"
+        "?usp=sharing"
+    )
+    no_video = ResolvedMeeting(
+        platform="direct_file",
+        source_url=url,
+        video_warnings=[
+            "direct_file: could not confirm this URL serves a playable video "
+            "or audio file (Content-Type: 'text/html; charset=utf-8')"
+        ],
+    )
+    monkeypatch.setattr(mod, "detect_platform", lambda u: "direct_file")
+    monkeypatch.setattr(
+        mod,
+        "get_finder",
+        lambda platform: _RaisingFinder() if raises else _FakeFinder(no_video),
+    )
+
+    outcome = await _push_if_has_video(session=None, url=url)
+
+    assert outcome.startswith("[RETRY-LATER] drive-not-served:"), outcome
+    assert url in outcome
+    assert route_kept_line(outcome) == "not-reachable"  # GitHub feed keeps it
+
+
+async def test_wo2000_non_drive_link_with_no_video_still_skips(monkeypatch):
+    import scripts.feed_tier3_auto_transcription as mod
+    from app.platforms.base import ResolvedMeeting
+    from scripts.feed_tier3_auto_transcription import _push_if_has_video
+
+    url = "https://hamden.org/boe-meeting-agendas-minutes-2020"
+    monkeypatch.setattr(mod, "detect_platform", lambda u: "direct_file")
+    monkeypatch.setattr(
+        mod,
+        "get_finder",
+        lambda platform: _FakeFinder(
+            ResolvedMeeting(platform="direct_file", source_url=url)
+        ),
+    )
+    outcome = await _push_if_has_video(session=None, url=url)
+    assert outcome == f"[SKIP] no video found on re-resolve: {url}"
+
+
 async def test_push_if_has_video_keeps_a_line_403d_only_from_this_runner(
     monkeypatch,
 ):
