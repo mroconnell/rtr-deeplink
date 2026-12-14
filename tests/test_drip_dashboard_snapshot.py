@@ -283,3 +283,65 @@ def test_direct_line_deferred_by_line_or_by_host():
     assert deferred("https://city.granicus.com/clip/1", state, host, now)
     assert not deferred("https://city.granicus.com/clip/2", state, host, now)
     assert not deferred("https://drive.google.com/file/d/x", state, None, now)
+
+
+# ---- WO-2001: the transcript-wanted lists and the Render lane ------------
+# Synthetic: page dicts in the shape /internal/transcript-wanted returns
+# (slug, title, platform, external_id, source_url_normalized, video_url) and
+# the queue-stats fields get_transcription_queue_summary() returns.
+
+
+def test_wanted_pages_go_to_the_lane_that_reads_that_list():
+    kw = {
+        "named": {"already-counted"},
+        "in_audio": {"in-audio"},
+        "captions_tried": {"tried": "failed", "already-counted": "failed"},
+        "vimeo_tried": {"vimeo-tried": "skipped"},
+    }
+    yt = [{"slug": s} for s in ("tried", "new", "in-audio", "already-counted")]
+    assert snap.attribute_wanted(yt, "youtube", **kw) == [
+        (snap.Q_YT_STUCK, "page:tried", "tried"),
+        (snap.Q_YT_NEW, "page:new", "new"),
+    ]
+    vimeo = [{"slug": "v-new"}, {"slug": "vimeo-tried"}]
+    # a Vimeo page already tried is no lane's; it stays in the remainder row
+    assert snap.attribute_wanted(vimeo, "vimeo", **kw) == [
+        (snap.Q_VIMEO_PAGES, "page:v-new", "v-new")
+    ]
+
+
+def test_render_lane_is_graded_in_chunks_and_gray_when_starved():
+    stats = {
+        "active_jobs": 0,
+        "remaining_chunks_in_active_jobs": 0,
+        "cumulative_chunks_completed_all_time": 50_209,
+        "cumulative_jobs_completed_all_time": 5_000,
+    }
+    prev = {"render_chunks_completed_all_time": 50_000}
+    row = snap.render_lane(stats=stats, prev_counters=prev, waiting=2, had_work=True)
+    assert row["unit"] == "audio chunks"
+    assert row["capacity_per_day"] == snap.RENDER_CHUNKS_PER_DAY == 1788
+    assert row["work_done_24h"] == 209
+    assert row["chunks_per_job_all_time"] == 10.0
+    assert row["starved"] is True and row["light"] == "gray"
+    assert row["light_reason"].startswith("Starved: only 2 pages it can take")
+    assert "209 chunks" in row["light_reason"]
+
+
+def test_render_lane_with_a_full_queue_gets_a_real_light():
+    stats = {
+        "active_jobs": 2,
+        "remaining_chunks_in_active_jobs": 40,
+        "cumulative_chunks_completed_all_time": 51_600,
+        "cumulative_jobs_completed_all_time": 5_000,
+    }
+    prev = {"render_chunks_completed_all_time": 50_000}
+    row = snap.render_lane(stats=stats, prev_counters=prev, waiting=400, had_work=True)
+    assert row["starved"] is False
+    assert row["efficiency"] == round(1600 / 1788, 2)
+    assert row["light"] == "green"
+
+
+def test_unlisted_note_says_why_resting_is_not_known_yet():
+    assert "PR #2258" in snap.unlisted_note(False)
+    assert "Resting pages have their own row" in snap.unlisted_note(True)

@@ -13,9 +13,11 @@ What it reads (never writes to any of these):
     (the three drip processes started from scripts/youtube_drip.py)
   - the tier-3 queue and the long-meetings file as they are on origin/main
   - ~/.rtr/youtube_drip/leads_queue.csv and leads_progress.json
-  - the Archive's read-only GET /internal/transcription-queue-stats and
-    GET /internal/transcription-backlog (token from the drip worktree's
-    .env; the token is never printed)
+  - the Archive's read-only GET /internal/transcription-queue-stats,
+    GET /internal/transcription-backlog (?include_resting=true, WO-2001)
+    and GET /internal/transcript-wanted (YouTube, and ?platform=vimeo),
+    the lists the captions and Vimeo lanes really read (token from the
+    drip worktree's .env; the token is never printed)
   - `ps`, for which drips run and with what --spacing-seconds
 
 What it writes: four JSON files under --out (default ~/.rtr/dashboard/):
@@ -36,7 +38,9 @@ the furthest step it has reached.
   2. An Archive page waiting for a transcript, by what can take it
      (video_format, the same field the lanes and the Render worker read):
      YouTube pages (never tried / stuck), Vimeo pages, then pages the
-     Render workers can take.
+     Render workers can take, then pages resting after failed tries.
+     A page only the transcript-wanted lists name (it rests, so the
+     backlog list skips it) is still the YouTube or Vimeo lane's work.
   3. A tier-3 queue line (not yet a page), sorted by the lane that takes
      it, using youtube_drip's own _classify_queue_url().
   4. Long meetings set aside (no lane reads that file).
@@ -81,6 +85,15 @@ DEFAULT_SPACING = 180.0
 DEFAULT_JITTER = 60.0
 DEFAULT_AUDIO_PER_DAY = 3
 
+# WO-2001: the Render workers' capacity, in audio chunks a day. A MEASURED
+# FLOOR, not a limit: the most chunks the two workers finished in one day
+# in Ryan's "Transcription worker daily report" emails for 2026-12-01..14
+# (197, 102, 88, 49, 71, 301, 338, 92, 90, 1012, 1788, 540, 319, 209; the
+# 1788 is the 2026-12-11 report). "Active jobs 0" on almost every report:
+# the workers were idle, so those days measure the work they were given,
+# not what they can do. Raise it when a day beats it.
+RENDER_CHUNKS_PER_DAY = 1788
+
 LINE_RE = re.compile(r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] +(\S+) +(\S+)")
 BLOCK_RE = re.compile(r"BLOCK \((\w+)\): sleeping (\d+) min")
 TS_FMT = "%Y-%m-%d %H:%M:%S"
@@ -102,6 +115,9 @@ Q_YT_STUCK = "YouTube pages stuck (captions skipped or failed, in no queue)"
 Q_YT_NEW = "YouTube pages not yet tried for captions"
 Q_VIMEO_PAGES = "Vimeo pages waiting for captions"
 Q_RENDER = "Archive pages the Render workers can take"
+# WO-2001: pages the backlog list skips while they rest after failed tries
+# (PR #2258's ?include_resting=true); only filled once that is deployed
+Q_RESTING = "Archive pages resting after failed tries"
 Q_T3_YT = "Tier-3 queue: YouTube"
 Q_T3_VIMEO = "Tier-3 queue: Vimeo"
 Q_T3_DRIVE = "Tier-3 queue: Google Drive"
@@ -118,6 +134,7 @@ QUEUES: tuple[tuple[str, str, str], ...] = (
     (Q_YT_NEW, LANE_YT, "meetings"),
     (Q_VIMEO_PAGES, LANE_VIMEO, "meetings"),
     (Q_RENDER, LANE_RENDER, "meetings"),
+    (Q_RESTING, LANE_NONE, "meetings"),
     (Q_T3_YT, LANE_YT, "meetings"),
     (Q_T3_VIMEO, LANE_VIMEO, "meetings"),
     (Q_T3_DRIVE, LANE_DIRECT, "meetings"),
@@ -532,6 +549,120 @@ def classify_backlog_page(
     return Q_RENDER
 
 
+def attribute_wanted(
+    pages: list[dict],
+    platform: str,
+    *,
+    named: set,
+    in_audio: set,
+    captions_tried: dict,
+    vimeo_tried: dict,
+) -> list[tuple[str, str, str]]:
+    """WO-2001: (queue, identity, slug) for the pages of
+    GET /internal/transcript-wanted (?platform=vimeo for Vimeo) that no
+    earlier source already counted. These lists ignore the cooldown the
+    backlog list applies, and they are what the YouTube captions lane
+    (fetch_youtube_transcripts._get_wanted) and the Vimeo lane
+    (fetch_vimeo_transcripts) really read, so a resting page on them is
+    still that lane's work.
+
+    YouTube: not yet tried by the captions lane -> its "not yet tried"
+    queue; tried (captions_done) and not in the audio queue -> "stuck".
+    Vimeo: not yet tried (vimeo_done) -> "Vimeo pages waiting for
+    captions"; a tried one is left out (no lane takes it; it stays in the
+    remainder row)."""
+    out = []
+    for p in pages:
+        slug = p.get("slug")
+        if not slug or slug in named or slug in in_audio:
+            continue
+        if platform == "vimeo":
+            if slug in vimeo_tried:
+                continue
+            q = Q_VIMEO_PAGES
+        else:
+            q = Q_YT_STUCK if slug in captions_tried else Q_YT_NEW
+        out.append((q, page_identity(slug), slug))
+    return out
+
+
+def render_lane(
+    *,
+    stats: dict | None,
+    prev_counters: dict,
+    waiting: int | None,
+    had_work: bool,
+) -> dict:
+    """WO-2001: the Render workers' lane row fields, graded in audio chunks.
+
+    work done = the change in cumulative_chunks_completed_all_time between
+    this snapshot and the one 24 hours ago (history.jsonl's "counters").
+    hours with work = 24 when its queue held pages now or 24 hours ago,
+    else 0 (snapshots are too sparse to say more).
+    Starved = the work waiting is under one day of capacity: the waiting
+    pages times the measured all-time chunks per job, plus the chunks left
+    in active jobs. Its light is then gray: the workers cannot be graded
+    on work they were not given."""
+    cur = (stats or {}).get("cumulative_chunks_completed_all_time")
+    prev = prev_counters.get("render_chunks_completed_all_time")
+    done = (cur - prev) if (cur is not None and prev is not None) else None
+    capacity = float(RENDER_CHUNKS_PER_DAY)
+    hours = 24.0 if had_work else 0.0
+    expected, eff = efficiency(capacity, done, hours)
+    jobs_all = (stats or {}).get("cumulative_jobs_completed_all_time")
+    per_job = round(cur / jobs_all, 1) if cur and jobs_all else None
+    active_left = (stats or {}).get("remaining_chunks_in_active_jobs") or 0
+    work_waiting = (
+        round((waiting or 0) * per_job + active_left) if per_job is not None else None
+    )
+    starved = work_waiting is not None and work_waiting < capacity
+    done_txt = f"{done}" if done is not None else "an unknown number of"
+    if not stats:
+        colour, reason = light(
+            capacity_per_day=capacity,
+            waiting=waiting,
+            running=False,
+            blocked_hours=0,
+            eff=None,
+        )
+    elif starved:
+        colour = "gray"
+        reason = (
+            f"Starved: only {waiting or 0} pages it can take; it finished"
+            f" {done_txt} chunks in the last 24 hours."
+        )
+    elif done is None:
+        colour, reason = (
+            "gray",
+            "Chunks finished shows once a snapshot from 24 hours ago carries"
+            " the chunk counter.",
+        )
+    else:
+        colour, reason = light(
+            capacity_per_day=capacity,
+            waiting=waiting,
+            running=True,
+            blocked_hours=0,
+            eff=eff,
+        )
+    return {
+        "unit": "audio chunks",
+        "capacity_per_day": capacity,
+        "capacity_note": "Measured floor (most chunks in one day, 2026-12-11"
+        " report), not a limit",
+        "work_done_24h": done,
+        "work_done_label": "Audio chunks finished in the last 24 hours",
+        "hours_with_work_24h": hours,
+        "expected_24h": expected,
+        "efficiency": eff,
+        "chunks_per_job_all_time": per_job,
+        "chunks_waiting_estimate": work_waiting,
+        "starved": starved,
+        "light": colour,
+        "light_reason": reason,
+    }
+
+
 def classify_queue_line(url: str, classify_url, *, handed: set, parked: set) -> str:
     """Which queue a tier-3 line sits in, by the lane that really takes it.
 
@@ -623,6 +754,22 @@ def residual_unlisted(no_transcript_total: int | None, named_pages: set) -> int 
     if no_transcript_total is None:
         return None
     return max(0, no_transcript_total - len(named_pages))
+
+
+def unlisted_note(resting_listed: bool) -> str:
+    """WO-2001: what the remainder row holds, in plain words."""
+    if resting_listed:
+        return (
+            "Pages with no good transcript that no list names. Resting pages"
+            " have their own row; these are the rest (for example a page with"
+            " a permanent caption-failure marker)."
+        )
+    return (
+        "Mostly pages resting after failed tries. The Archive cannot yet say"
+        " why a page rests: PR #2258 adds ?include_resting=true to"
+        " /internal/transcription-backlog, and this snapshot reads it once it"
+        " is deployed."
+    )
 
 
 def reconcile(rows: list[dict], assigned: dict, extra_counts: dict) -> dict:
@@ -778,16 +925,32 @@ def main() -> int:
 
     # ---- Archive -------------------------------------------------------
     stats = backlog = None
+    wanted: dict[str, list] = {}
     if not args.skip_archive:
         try:
             stats = archive_get("/internal/transcription-queue-stats", 120)
         except Exception as e:
             problems.append(f"Archive stats not read: {type(e).__name__}")
         try:
-            b = archive_get("/internal/transcription-backlog", 300)
+            # WO-2001: ?include_resting=true (PR #2258) also lists the pages
+            # in cooldown, each with a "resting" reason. An Archive without
+            # it ignores the parameter and lists only the others.
+            b = archive_get("/internal/transcription-backlog?include_resting=true", 300)
             backlog = b["pages"] if b else None
         except Exception as e:
             problems.append(f"Archive backlog not read: {type(e).__name__}")
+        for plat, path in (
+            ("youtube", "/internal/transcript-wanted"),
+            ("vimeo", "/internal/transcript-wanted?platform=vimeo"),
+        ):
+            try:
+                w = archive_get(path, 300)
+                if w is not None:
+                    wanted[plat] = w.get("pages") or []
+            except Exception as e:
+                problems.append(
+                    f"Archive {plat} wanted list not read: {type(e).__name__}"
+                )
 
     yt_state = read_state("youtube_drip")
     vimeo_state = read_state("vimeo_drip")
@@ -812,6 +975,7 @@ def main() -> int:
                 if url_identity(u):
                     alias.setdefault(url_identity(u), page_identity(slug))
 
+    resting_rules: Counter = Counter()
     if backlog is not None:
         for p in backlog:
             slug = p.get("slug")
@@ -821,6 +985,10 @@ def main() -> int:
                 captions_tried=yt_state.get("captions_done") or {},
                 vimeo_tried=vimeo_state.get("vimeo_done") or {},
             )
+            if p.get("resting"):
+                resting_rules[str(p["resting"].get("rule") or "?")] += 1
+                if q == Q_RENDER:  # the Render workers skip a resting page
+                    q = Q_RESTING
             if q != Q_AUDIO:  # an audio-queue page is already counted there
                 members.append((q, page_identity(slug) if slug else None, slug or "?"))
             if slug:
@@ -828,6 +996,18 @@ def main() -> int:
                 for u in (p.get("video_url"), p.get("source_url_normalized")):
                     if url_identity(u):
                         alias.setdefault(url_identity(u), page_identity(slug))
+
+    for plat in ("youtube", "vimeo"):
+        for q, ident, slug in attribute_wanted(
+            wanted.get(plat) or [],
+            plat,
+            named=named_pages,
+            in_audio=in_audio,
+            captions_tried=yt_state.get("captions_done") or {},
+            vimeo_tried=vimeo_state.get("vimeo_done") or {},
+        ):
+            members.append((q, ident, slug))
+            named_pages.add(slug)
 
     git_fetch_main()
     from app.platforms.queue_probe import parse_queue_entry
@@ -910,7 +1090,7 @@ def main() -> int:
     except Exception as e:
         problems.append(f"leads queue not read: {type(e).__name__}")
 
-    backlog_queues = {Q_YT_STUCK, Q_YT_NEW, Q_VIMEO_PAGES, Q_RENDER}
+    backlog_queues = {Q_YT_STUCK, Q_YT_NEW, Q_VIMEO_PAGES, Q_RENDER, Q_RESTING}
     queues_now: dict[str, int | None] = {}
     for q, _lane, _unit in QUEUES:
         if q == Q_UNLISTED:
@@ -943,16 +1123,17 @@ def main() -> int:
     queues = []
     for q, lane, unit in QUEUES:
         n, prev = queues_now[q], then.get(q)
-        queues.append(
-            {
-                "queue": q,
-                "lane": lane,
-                "unit": unit,
-                "waiting_now": n,
-                "waiting_24h_ago": prev,
-                "change": (n - prev) if (n is not None and prev is not None) else None,
-            }
-        )
+        row = {
+            "queue": q,
+            "lane": lane,
+            "unit": unit,
+            "waiting_now": n,
+            "waiting_24h_ago": prev,
+            "change": (n - prev) if (n is not None and prev is not None) else None,
+        }
+        if q == Q_UNLISTED:
+            row["note"] = unlisted_note(bool(resting_rules))
+        queues.append(row)
 
     counters = {
         "render_jobs_completed_all_time": stats.get(
@@ -1182,8 +1363,6 @@ def main() -> int:
                 light_reason=reason,
             )
         elif lane == LANE_RENDER:
-            prev = then_counters.get("render_jobs_completed_all_time")
-            cur = counters["render_jobs_completed_all_time"]
             row.update(
                 status=f"{stats.get('active_jobs', 0)} jobs running"
                 if stats
@@ -1193,38 +1372,19 @@ def main() -> int:
                 skipped_24h=None,
                 needs_person_24h=None,
                 bottleneck="Two Render Whisper workers, one chunk at a time each",
-                unit="transcription jobs",
-                # Only worker/main.py ever sets a job to "completed"
+                # Only worker/main.py ever finishes a chunk or a job
                 # (crud.report_chunk_result()), so the change in the
-                # all-time completed count between two snapshots is the two
-                # workers' finished jobs. jobs_completed_last_24h is NOT
-                # used: it filters on updated_at, which any later write to
-                # a finished job moves (scripts/prune_transcript_versions.py
-                # rewrites thousands), so it read 2698 one day and 172 the
-                # next. The Archive gives no split per worker.
-                work_done_label="Transcription jobs finished in the last 24 hours",
-                work_done_24h=(cur - prev)
-                if (cur is not None and prev is not None)
-                else None,
-            )
-            colour, reason = light(
-                capacity_per_day=None,
-                waiting=row["waiting"],
-                running=bool(stats),
-                blocked_hours=0,
-                eff=None,
-                capacity_unknown_reason=(
-                    "Capacity unknown: a job's time depends on meeting length "
-                    "and the Archive keeps no finish time per job."
-                    + (
-                        ""
-                        if row["work_done_24h"] is not None
-                        else " Jobs finished shows once a snapshot from 24 hours"
-                        " ago exists."
-                    )
+                # all-time counters between two snapshots is the two
+                # workers' work. jobs_completed_last_24h is NOT used: it
+                # filters on updated_at, which any later write to a
+                # finished job moves.
+                **render_lane(
+                    stats=stats,
+                    prev_counters=then_counters,
+                    waiting=row["waiting"],
+                    had_work=lane_had_work(lane),
                 ),
             )
-            row.update(light=colour, light_reason=reason)
         else:
             row.update(
                 status="no lane",
@@ -1267,6 +1427,8 @@ def main() -> int:
             "efficiency": "Work done / work expected",
         },
         "reconcile": reconcile(queues, assigned, {Q_UNLISTED: unlisted}),
+        "resting_rules": dict(resting_rules),
+        "wanted_lists_read": sorted(wanted),
         "problems": problems,
     }
     for name, rows in (

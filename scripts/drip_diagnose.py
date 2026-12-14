@@ -1,0 +1,1185 @@
+#!/usr/bin/env python3
+"""WO-2001: explain why a drip lane is yellow, red, or idle with work waiting.
+
+Read-only. It reads the dashboard snapshot that
+scripts/drip_dashboard_snapshot.py (WO-1999) writes, plus each drip's own
+drip.log, state.json and alerts.log, and the tier-3 queue as it is on the
+local origin/main ref (`git cat-file`, no fetch). It makes no network
+request and changes no file other than its own diagnosis.json.
+
+What it looks at (see run_checks()):
+  - each lane whose light is yellow or red, or gray while meetings wait;
+  - each queue over --big-queue meetings whose lane is not green;
+  - each "No lane yet" queue over --big-queue meetings ("needs a lane");
+  - the snapshot's own reconciliation and "problems".
+
+Each finding is a dict:
+  id               "<lane>|<check>|<item>", stable between runs
+  lane, queue      queue is "" when the finding is about the whole lane
+  severity         "red" or "yellow"
+  check            which check found it
+  evidence         {"numbers": {...}, "examples": [up to 5 lines or items]}
+  kind             "reporting"  the dashboard itself is wrong or blind
+                   "one-off"    a state cleanup or a single item to move
+                   "long-term"  needs a code change
+                   "decision"   needs Ryan: a trade-off
+  suggested_action plain words
+  auto_fixable     True only for a one-off that is safe and reversible
+                   (defer or park one item, with a state.json backup).
+                   This tool never applies it.
+
+Output: diagnosis.json (findings + a summary per lane) in the dashboard
+folder, or --out; and a short markdown report on stdout, for Ryan.
+
+Facts only: every number comes from a file it read. Where a file does not
+say why something happened, the finding says that, rather than guessing.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import subprocess
+import sys
+from collections import Counter
+from datetime import datetime, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts import drip_dashboard_snapshot as snap  # noqa: E402
+
+STATE_ROOT = snap.STATE_ROOT
+FOLDERS = ("youtube_drip", "vimeo_drip", "direct_drip")
+LANE_FOLDER = {
+    snap.LANE_YT: "youtube_drip",
+    snap.LANE_AUDIO: "youtube_drip",
+    snap.LANE_VIMEO: "vimeo_drip",
+    snap.LANE_DIRECT: "direct_drip",
+}
+# a YouTube block pauses the audio lane too (as in the snapshot)
+BLOCK_LANES = {
+    snap.LANE_YT: {snap.LANE_YT},
+    snap.LANE_AUDIO: {snap.LANE_YT, snap.LANE_AUDIO},
+    snap.LANE_VIMEO: {snap.LANE_VIMEO},
+    snap.LANE_DIRECT: {snap.LANE_DIRECT},
+}
+# scripts/youtube_drip.py DEFAULT_DIRECT_LOW_WATER: the direct drip waits
+# while Render has this many pages or more
+DIRECT_LOW_WATER = 10
+BIG_QUEUE = 200
+STALE_SNAPSHOT_HOURS = 2
+
+START_RE = re.compile(r"drip start: .*?spacing=(\d+(?:\.\d+)?)s")
+SECOND_FETCH_RE = re.compile(r"gate +waiting \d+s before this lead's second fetch")
+_SECRET_PARAM_RE = re.compile(
+    r"((?:signature|sig|token|key|auth|policy|credential|expires|x-amz-[a-z-]+)=)"
+    r"[^&\s)'\"]+",
+    re.IGNORECASE,
+)
+
+
+# ---- small helpers -----------------------------------------------------------
+
+
+def scrub(line: str, width: int = 220) -> str:
+    """A log line safe to show: signed-URL parameters masked, cut short."""
+    return _SECRET_PARAM_RE.sub(r"\1...", line.rstrip("\n"))[:width]
+
+
+def line_time(line: str) -> datetime | None:
+    m = snap.LINE_RE.match(line)
+    return datetime.strptime(m.group(1), snap.TS_FMT) if m else None
+
+
+def parse_at(value: str) -> datetime:
+    """meta.json's "at" (with offset) or "window_start" (naive), as naive
+    local time, the clock drip.log is written in."""
+    dt = datetime.fromisoformat(value)
+    if dt.tzinfo is not None:
+        dt = dt.astimezone().replace(tzinfo=None)
+    return dt
+
+
+def hhmm(dt: datetime) -> str:
+    return dt.strftime("%Y-%m-%d %H:%M")
+
+
+def finding(
+    lane: str,
+    check: str,
+    item: str,
+    *,
+    severity: str,
+    kind: str,
+    numbers: dict,
+    examples: list[str] | None = None,
+    action: str,
+    queue: str = "",
+    auto_fixable: bool = False,
+) -> dict:
+    return {
+        "id": f"{lane}|{check}|{item}",
+        "lane": lane,
+        "queue": queue,
+        "severity": severity,
+        "check": check,
+        "evidence": {"numbers": numbers, "examples": (examples or [])[:5]},
+        "kind": kind,
+        "suggested_action": action,
+        "auto_fixable": auto_fixable,
+    }
+
+
+# ---- reading a drip folder ---------------------------------------------------
+
+
+def window_turns(lines: list[str], folder: str, since: datetime, now: datetime):
+    """(time, lane, step, outcome, item, raw line) for each turn in
+    [since, now], classified by the snapshot's own parser so a turn here is
+    exactly a turn on the dashboard."""
+    out = []
+    since_s, now_s = since.strftime(snap.TS_FMT), now.strftime(snap.TS_FMT)
+    for line in lines:
+        m = snap.LINE_RE.match(line)
+        if not m or not (since_s <= m.group(1) <= now_s):
+            continue
+        turns, _ = snap.parse_log_lines([line], folder, since)
+        for t in turns:
+            if t[0] >= since:
+                out.append((*t, line))
+    return out
+
+
+def block_events(lines: list[str], folder: str, since: datetime, now: datetime):
+    """Every BLOCK line that overlaps [since, now]: (start, end, lane, item,
+    reason, raw line). `reason` is the text after the item, with numbers
+    taken out, so the same refusal on two videos reads the same."""
+    out = []
+    earliest = since - timedelta(hours=5)
+    for line in lines:
+        ts = line_time(line)
+        if ts is None or ts < earliest or ts > now:
+            continue
+        b = snap.BLOCK_RE.search(line[:80])
+        if not b or b.group(1) not in snap.BLOCK_LANE.get(folder, {}):
+            continue
+        end = ts + timedelta(minutes=int(b.group(2)))
+        if end < since:
+            continue
+        after = line[line.find(") ", 0, 80) + 2 :]
+        item = snap.turn_item("blocked", after)
+        tail = after.split(" -- ", 1)[-1]
+        reason = tail.split(":", 1)[1] if item.startswith("page:") else tail
+        reason = re.sub(r"\d+", "#", reason).strip()[:160]
+        out.append((ts, end, snap.BLOCK_LANE[folder][b.group(1)], item, reason, line))
+    return out
+
+
+def spacing_seconds(lines: list[str]) -> float:
+    """The --spacing-seconds the drip last started with (its "drip start"
+    line), or the drip's default."""
+    for line in reversed(lines):
+        m = START_RE.search(line)
+        if m:
+            return float(m.group(1))
+    return snap.DEFAULT_SPACING
+
+
+def load_drip(folder: str, root: Path = STATE_ROOT) -> dict:
+    base = root / folder
+    lines: list[str] = []
+    if (base / "drip.log").exists():
+        with (base / "drip.log").open(errors="replace") as fh:
+            lines = fh.read().splitlines()
+    try:
+        state = json.loads((base / "state.json").read_text())
+    except Exception:
+        state = {}
+    alerts: list[str] = []
+    if (base / "alerts.log").exists():
+        alerts = (base / "alerts.log").read_text(errors="replace").splitlines()
+    leads_rows: Counter = Counter()
+    if (base / "leads_queue.csv").exists():
+        with (base / "leads_queue.csv").open(newline="") as fh:
+            leads_rows = Counter(r.get("government") or "" for r in csv.DictReader(fh))
+    return {"lines": lines, "state": state, "alerts": alerts, "leads_rows": leads_rows}
+
+
+def queue_lines_from_main(repo: Path, rel: str = snap.QUEUE_REL) -> list[str] | None:
+    """A queue file on the local origin/main ref (no fetch)."""
+    r = subprocess.run(
+        ["git", "-C", str(repo), "cat-file", "-p", f"origin/main:{rel}"],
+        capture_output=True,
+        text=True,
+    )
+    return r.stdout.splitlines() if r.returncode == 0 else None
+
+
+def host_key(url: str) -> str:
+    """The direct drip's host unit (youtube_drip.direct_host_key, WO-2000):
+    every Google Drive link shape is one host. Kept here so this tool does
+    not import youtube_drip."""
+    low = url.lower()
+    if "drive.google.com" in low or "drive.usercontent.google.com" in low:
+        return "google-drive"
+    if "docs.google.com" in low:
+        return "google-drive"
+    from urllib.parse import urlparse
+
+    return (urlparse(url).hostname or "").lower()
+
+
+# ---- the checks --------------------------------------------------------------
+
+
+def lane_severity(row: dict) -> str:
+    return "red" if row.get("light") == "red" else "yellow"
+
+
+def check_running(row, drip, now, findings):
+    lane = row["lane"]
+    status = row.get("status") or ""
+    last = row.get("last_log_line")
+    if status == "not running":
+        findings.append(
+            finding(
+                lane,
+                "not running",
+                "",
+                severity="red",
+                kind="one-off",
+                numbers={"waiting": row.get("waiting"), "last_log_line": last},
+                action="Start this lane's drip again (docs/YOUTUBE_DRIP_RUNBOOK.md,"
+                " 'Start it'). Read the end of its stdout log first for why it"
+                " stopped.",
+            )
+        )
+        return
+    if not last or status.startswith("blocked"):
+        return  # a blocked drip sleeps without writing; that is the block check
+    spacing = spacing_seconds(drip["lines"])
+    gap_limit = 2 * (spacing + snap.DEFAULT_JITTER)
+    quiet = (now - datetime.strptime(last, snap.TS_FMT)).total_seconds()
+    if quiet <= gap_limit:
+        return
+    numbers = {
+        "minutes_since_last_line": round(quiet / 60, 1),
+        "limit_minutes": round(gap_limit / 60, 1),
+        "spacing_seconds": spacing,
+    }
+    action = (
+        "Check the process is alive and not stuck: read the end of its"
+        " stdout log. Restart it only if it is stuck."
+    )
+    if lane == snap.LANE_DIRECT:
+        st = drip["state"]
+        numbers["render_pages_last_read"] = st.get("direct_backlog_count")
+        checked = st.get("direct_backlog_checked_at")
+        numbers["render_count_read_at"] = (
+            hhmm(datetime.fromtimestamp(checked)) if checked else None
+        )
+        action = (
+            "The direct drip writes no line while it waits for Render. If the"
+            f" last Render count is {DIRECT_LOW_WATER} or more, this quiet is the"
+            " gate working; otherwise check the process."
+        )
+    findings.append(
+        finding(
+            lane,
+            "stale log",
+            "",
+            severity=lane_severity(row),
+            kind="one-off",
+            numbers=numbers,
+            action=action,
+        )
+    )
+
+
+def check_blocks(row, drip, since, now, findings):
+    lane = row["lane"]
+    folder = LANE_FOLDER[lane]
+    events = [
+        e
+        for e in block_events(drip["lines"], folder, since, now)
+        if e[2] in BLOCK_LANES[lane]
+    ]
+    in_window = [e for e in events if e[0] >= since]
+    blocked_h = snap._overlap_seconds([(a, b) for a, b, *_ in events], since, now)
+    blocked_h /= 3600
+    if blocked_h < 1 and len(in_window) < 3:
+        return
+    by_item = Counter(e[3] for e in in_window)
+    by_reason = Counter(e[4] for e in in_window)
+    n = len(in_window)
+    numbers = {
+        "blocks_24h": n,
+        "hours_blocked_of_24": round(blocked_h, 1),
+        "share_of_window_blocked": round(blocked_h / 24, 2),
+        "items_that_hit_a_block": len(by_item),
+        "blocks_per_item": dict(by_item.most_common(5)),
+    }
+    examples = [scrub(e[5]) for e in in_window[-5:]]
+    sev = "red" if blocked_h > 12 else lane_severity(row)
+    top_item, top_n = by_item.most_common(1)[0] if by_item else ("", 0)
+    if top_n >= 2 and top_n / n >= 0.5:
+        numbers["top_item_share"] = round(top_n / n, 2)
+        findings.append(
+            finding(
+                lane,
+                "single item blocking a lane",
+                top_item,
+                severity=sev,
+                kind="one-off",
+                numbers=numbers,
+                examples=examples,
+                auto_fixable=True,
+                action=f"{top_item} triggered {top_n} of {n} blocks. Back up"
+                " state.json, then defer or park that one item so the lane"
+                " stops walking into a block on it.",
+            )
+        )
+        return
+    reason, reason_n = by_reason.most_common(1)[0] if by_reason else ("", 0)
+    numbers["most_common_block_reason"] = reason
+    numbers["blocks_with_that_reason"] = reason_n
+    st = drip["state"]
+    numbers["items_with_strikes"] = len(st.get("strikes") or {})
+    if n and reason_n / n >= 0.8 and len(by_item) >= 3:
+        action = (
+            f"{len(by_item)} different items hit the same refusal, so this is"
+            " the host refusing this Mac, not one bad item. Moving items will"
+            " not help. Decide whether to pause this lane until the host lets"
+            " this Mac through, or to route these meetings another way."
+        )
+        kind = "decision"
+    else:
+        action = (
+            "Blocks are spread over several items and reasons. Read the"
+            " example lines; no single item explains them."
+        )
+        kind = "long-term"
+    findings.append(
+        finding(
+            lane,
+            "blocked",
+            "",
+            severity=sev,
+            kind=kind,
+            numbers=numbers,
+            examples=examples,
+            action=action,
+        )
+    )
+
+
+def check_churn(row, turns, findings, leads_rows: Counter | None = None):
+    lane = row["lane"]
+    total, useful = row.get("turns_24h"), row.get("work_done_24h")
+    if total is None or useful is None:
+        return
+    repeats = total - useful
+    if total < 10 or repeats < 10 or repeats / total < 0.15:
+        return
+    mine = [t for t in turns if t[1] == lane]
+    counts = Counter(t[4] for t in mine)
+    # A leads verdict line names the government, not the channel, so two
+    # channel URLs of one government in leads_queue.csv read as one item
+    # tried twice. Those turns were new work.
+    if leads_rows:
+        channels = {
+            item: min(c, leads_rows.get(item[5:], 0)) - 1
+            for item, c in counts.items()
+            if c > 1 and item.startswith("lead:") and leads_rows.get(item[5:], 0) > 1
+        }
+        explained = sum(channels.values())
+        if explained:
+            top_govs = sorted(channels, key=lambda i: -counts[i])[:5]
+            findings.append(
+                finding(
+                    lane,
+                    "repeats that were separate channels",
+                    "",
+                    severity="yellow",
+                    kind="reporting",
+                    numbers={
+                        "repeat_turns": repeats,
+                        "repeats_on_another_channel_of_the_same_government": explained,
+                        "governments": len(channels),
+                    },
+                    examples=[
+                        f"{i[5:]}: {counts[i]} verdicts, {leads_rows[i[5:]]} channel"
+                        " URLs in leads_queue.csv"
+                        for i in top_govs
+                    ],
+                    action="The snapshot keys a channel lead by its government,"
+                    " so a second channel of one government counts as a repeat."
+                    " Key leads by channel URL in drip_dashboard_snapshot.py"
+                    " (the verdict line would need to carry it).",
+                )
+            )
+            repeats -= explained
+            for item, extra in channels.items():
+                counts[item] -= extra
+            if repeats < 10 or repeats / total < 0.15:
+                return
+    top = [(item, c) for item, c in counts.most_common(5) if c > 1]
+    numbers = {
+        "turns_24h": total,
+        "useful_work_24h": useful,
+        "repeat_turns": repeats,
+        "repeat_share": round(repeats / total, 2),
+        "most_repeated_items": dict(top),
+    }
+    examples = []
+    for item, _c in top[:3]:
+        lines = [t[5] for t in mine if t[4] == item]
+        examples.append(scrub(lines[-1]))
+    # repeats since the running process started
+    started = row.get("running_since")
+    seen: set = set()
+    after_start = repeats_after_start = 0
+    start_dt = datetime.strptime(started, "%Y-%m-%d %H:%M") if started else None
+    for t in mine:
+        if start_dt and t[0] >= start_dt:
+            after_start += 1
+            if t[4] in seen:
+                repeats_after_start += 1
+        seen.add(t[4])
+    if start_dt and mine and start_dt > mine[0][0]:
+        numbers["turns_since_drip_started"] = after_start
+        numbers["repeat_turns_since_drip_started"] = repeats_after_start
+        if after_start >= 3 and repeats_after_start == 0:
+            clears = mine[-1][0] if mine else start_dt
+            last_old = max((t[0] for t in mine if t[0] < start_dt), default=clears)
+            findings.append(
+                finding(
+                    lane,
+                    "repeat churn before restart",
+                    "",
+                    severity="yellow",
+                    kind="reporting",
+                    numbers=numbers,
+                    examples=examples,
+                    action=f"The repeats were made before the drip restarted at"
+                    f" {started}; since then it has made {after_start} turns and"
+                    " no repeat. The light still counts them until they leave"
+                    f" the 24-hour window (about {hhmm(last_old + timedelta(hours=24))}).",
+                )
+            )
+            return
+    top_item, top_n = top[0] if top else ("", 0)
+    if top and (top_n - 1) / repeats >= 0.5:
+        findings.append(
+            finding(
+                lane,
+                "repeat churn",
+                top_item,
+                severity=lane_severity(row),
+                kind="one-off",
+                numbers=numbers,
+                examples=examples,
+                auto_fixable=True,
+                action=f"{top_item} took {top_n} turns. Back up state.json, then"
+                " defer or park it so its turns go to new items.",
+            )
+        )
+        return
+    findings.append(
+        finding(
+            lane,
+            "repeat churn",
+            "",
+            severity=lane_severity(row),
+            kind="long-term",
+            numbers=numbers,
+            examples=examples,
+            action="Repeats are spread over many items, so no single item"
+            " explains them. The retry rule for this lane needs a code"
+            " change to stop re-trying items it already tried today.",
+        )
+    )
+
+
+def check_uncounted_requests(row, drip, since, now, findings):
+    """A lead's second fetch is a real YouTube request that takes its own
+    turn (youtube_drip.py docstring, WO-1990) but logs only a "gate waiting"
+    line, which the snapshot does not count as a turn."""
+    if row["lane"] != snap.LANE_YT:
+        return
+    since_s, now_s = since.strftime(snap.TS_FMT), now.strftime(snap.TS_FMT)
+    hits = [
+        ln
+        for ln in drip["lines"]
+        if SECOND_FETCH_RE.search(ln)
+        and (m := snap.LINE_RE.match(ln))
+        and since_s <= m.group(1) <= now_s
+    ]
+    if not hits:
+        return
+    total = row.get("turns_24h") or 0
+    cap = row.get("capacity_per_day")
+    numbers = {
+        "turns_24h_counted": total,
+        "second_fetches_not_counted": len(hits),
+        "turns_with_them": total + len(hits),
+        "capacity_per_day": cap,
+    }
+    if cap:
+        numbers["share_of_capacity_used_with_them"] = round(
+            (total + len(hits)) / cap, 2
+        )
+    findings.append(
+        finding(
+            row["lane"],
+            "requests not counted as turns",
+            "lead second fetch",
+            severity="yellow",
+            kind="reporting",
+            numbers=numbers,
+            examples=[scrub(h) for h in hits[-2:]],
+            action="Count each 'gate waiting ... second fetch' line as a turn in"
+            " drip_dashboard_snapshot.py, so the light measures the requests"
+            " YouTube really got.",
+        )
+    )
+
+
+def check_idle(row, hourly, blocks, drip, queue_lines, since, now, findings):
+    lane = row["lane"]
+    if not row.get("waiting"):
+        return
+    worked = {r["hour"] for r in hourly if r["lane"] == lane and r["count"]}
+    lane_blocks = [(a, b) for a, b, ln, *_ in blocks if ln in BLOCK_LANES[lane]]
+    idle = []
+    h = since.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    while h + timedelta(hours=1) <= now:
+        end = h + timedelta(hours=1)
+        if (
+            h.strftime("%Y-%m-%d %H:00") not in worked
+            and snap._overlap_seconds(lane_blocks, h, end) < 1800
+        ):
+            idle.append(h)
+        h = end
+    st = drip["state"]
+    epoch = now.timestamp()
+    until = {
+        k: float(v)
+        for k, v in (st.get("deferred_until") or {}).items()
+        if float(v or 0) > epoch
+    }
+    host_defers = {k.split("|", 1)[1]: v for k, v in until.items() if "-host|" in k}
+    item_defers = [k for k in until if "-host|" not in k]
+    numbers: dict = {
+        "idle_hours_with_work_waiting": len(idle),
+        "waiting_now": row.get("waiting"),
+        "items_deferred_now": len(item_defers),
+        "hosts_deferred_now": {
+            k: hhmm(datetime.fromtimestamp(v)) for k, v in host_defers.items()
+        },
+        "items_with_strikes": len(st.get("strikes") or {}),
+        "lines_parked": len(st.get("direct_parked") or []),
+    }
+    if lane == snap.LANE_DIRECT:
+        numbers["workable_now"] = row.get("workable_now")
+        numbers["render_pages_last_read"] = st.get("direct_backlog_count")
+    # how many waiting queue lines sit on each deferred host
+    if host_defers and queue_lines is not None:
+        fed = set(st.get("fed") or [])
+        on_host: Counter = Counter()
+        for ln in queue_lines:
+            if not ln.strip() or ln.lstrip().startswith("#"):
+                continue
+            url = ln.strip().split("\t", 1)[0]
+            if url not in fed and host_key(url) in host_defers:
+                on_host[host_key(url)] += 1
+        numbers["queue_lines_on_deferred_hosts"] = dict(on_host)
+    examples = [f"idle hour {hhmm(x)}" for x in idle[:3]]
+    examples += [f"deferred: {k}" for k in sorted(until)[:2]]
+    all_deferred = lane == snap.LANE_DIRECT and row.get("workable_now") == 0
+    if not idle and not all_deferred:
+        return
+    if host_defers:
+        hosts = ", ".join(numbers["hosts_deferred_now"])
+        latest = max(host_defers.values())
+        findings.append(
+            finding(
+                lane,
+                "idle with work: host deferral",
+                hosts,
+                severity=lane_severity(row),
+                kind="decision" if all_deferred else "one-off",
+                numbers=numbers,
+                examples=examples,
+                action=f"The drip is backing off {hosts} until"
+                f" {hhmm(datetime.fromtimestamp(latest))}, on purpose, after the"
+                " host refused it. Nothing to clean up: clearing the deferral"
+                " only sends it back to a host that refused."
+                + (
+                    " Every waiting line is on a deferred host, so decide"
+                    " whether these lines need another route."
+                    if all_deferred
+                    else ""
+                ),
+            )
+        )
+        return
+    gate = (
+        lane == snap.LANE_DIRECT
+        and (st.get("direct_backlog_count") or 0) >= DIRECT_LOW_WATER
+    )
+    if gate:
+        findings.append(
+            finding(
+                lane,
+                "idle with work: Render gate",
+                "",
+                severity="yellow",
+                kind="decision",
+                numbers=numbers,
+                examples=examples,
+                action=f"Render had {st.get('direct_backlog_count')} pages"
+                f" (the gate waits at {DIRECT_LOW_WATER} or more), so the"
+                " direct drip held back on purpose. Keep the gate, or raise"
+                " it if Render keeps up.",
+            )
+        )
+        return
+    if item_defers and row.get("waiting") and len(item_defers) >= row["waiting"]:
+        kind, action = (
+            "one-off",
+            "Every waiting item is deferred. Wait for the deferrals to end, or"
+            " park the items that keep failing (back up state.json first).",
+        )
+    else:
+        kind, action = (
+            "long-term",
+            "No deferral, block or gate in state.json explains these hours, and"
+            " the log has no line for them. Add a log line when the drip"
+            " waits, so the next idle hour can be explained.",
+        )
+    findings.append(
+        finding(
+            lane,
+            "idle with work",
+            "",
+            severity=lane_severity(row),
+            kind=kind,
+            numbers=numbers,
+            examples=examples,
+            action=action,
+        )
+    )
+
+
+def check_lane_reporting(row, findings):
+    lane = row["lane"]
+    if lane == snap.LANE_NONE or not row.get("waiting"):
+        return
+    if row.get("capacity_per_day") is None:
+        findings.append(
+            finding(
+                lane,
+                "capacity unknown",
+                "",
+                severity="yellow",
+                kind="reporting",
+                numbers={
+                    "waiting": row.get("waiting"),
+                    "work_done_24h": row.get("work_done_24h"),
+                },
+                examples=[row.get("light_reason", "")],
+                action="The dashboard cannot grade this lane: it has no"
+                " capacity figure"
+                + (
+                    " and no work count yet."
+                    if row.get("work_done_24h") is None
+                    else "."
+                )
+                + " The gray light means 'not measured', not 'fine'.",
+            )
+        )
+    elif row.get("efficiency") is None and (row.get("hours_with_work_24h") or 0) >= 1:
+        findings.append(
+            finding(
+                lane,
+                "efficiency missing",
+                "",
+                severity="yellow",
+                kind="reporting",
+                numbers={"hours_with_work_24h": row.get("hours_with_work_24h")},
+                action=(
+                    "No work count yet: it needs a snapshot from 24 hours ago"
+                    " that carries this lane's counter. It fills in by itself;"
+                    " keep the snapshot running."
+                    if row.get("work_done_24h") is None
+                    else "The lane had working hours but no efficiency: check"
+                    " the snapshot's work count for this lane."
+                ),
+            )
+        )
+
+
+def check_render_starved(row, queues, deferred_lines, findings):
+    """The Render workers had less than a day of work while meetings sit
+    in no lane. Only meetings that are not YouTube are counted for the long
+    meetings file: the Render workers never take a YouTube page
+    (maybe_generate_batch_auto_jobs() skips video_format == "youtube")."""
+    if not row.get("starved"):
+        return
+    by_name = {q["queue"]: q.get("waiting_now") or 0 for q in queues}
+    numbers = {
+        "render_pages_waiting": row.get("waiting"),
+        "chunks_finished_24h": row.get("work_done_24h"),
+        "capacity_chunks_per_day": row.get("capacity_per_day"),
+        "chunks_waiting_estimate": row.get("chunks_waiting_estimate"),
+    }
+    other = {}
+    if deferred_lines is not None:
+        urls = [
+            ln.split("\t", 1)[0].strip()
+            for ln in deferred_lines
+            if ln.strip() and not ln.startswith("#")
+        ]
+        other[snap.Q_DEFERRED] = sum(1 for u in urls if "youtu" not in u.lower())
+        numbers["long_meetings_youtube_left_out"] = len(urls) - other[snap.Q_DEFERRED]
+    for q in (snap.Q_RESTING, snap.Q_UNLISTED):
+        if by_name.get(q):
+            other[q] = by_name[q]
+    other = {k: v for k, v in other.items() if v}
+    if not other:
+        return
+    numbers["meetings_in_no_lane_it_could_take"] = other
+    findings.append(
+        finding(
+            row["lane"],
+            "needs work routed to it",
+            "",
+            severity="yellow",
+            kind="decision",
+            numbers=numbers,
+            examples=[row.get("light_reason", "")],
+            action="The Render workers sat mostly idle while meetings wait in"
+            " no lane. Decide whether to route some of them to Render: the"
+            " long meetings file is held back by Ryan's WO-299 rule (re-queue"
+            " only when the tier-3 queue is empty), and resting pages wait out"
+            " the Archive's cooldown after failed tries.",
+        )
+    )
+
+
+def check_youtube_stuck(queues, findings):
+    """YouTube pages whose captions were tried and failed or were skipped
+    for a reason other than "captions are disabled": the audio lane only
+    queues a page on that one reason (youtube_drip.lane_captions), so no
+    lane ever sends these to Whisper."""
+    n = next((q["waiting_now"] for q in queues if q["queue"] == snap.Q_YT_STUCK), 0)
+    if not n:
+        return
+    findings.append(
+        finding(
+            snap.LANE_NONE,
+            "YouTube pages no lane takes",
+            snap.Q_YT_STUCK,
+            queue=snap.Q_YT_STUCK,
+            severity="yellow",
+            kind="long-term",
+            numbers={"waiting_now": n},
+            action="The audio lane only takes a page whose captions are"
+            " disabled, so a page whose captions failed or were skipped for"
+            " another reason is never sent to Whisper. Widen the audio lane's"
+            " intake in youtube_drip.py, within its 3-downloads-a-day cap.",
+        )
+    )
+
+
+def check_queues(queues, lanes_by_name, history, big, findings):
+    no_history = []
+    for q in queues:
+        name, lane, n = q["queue"], q["lane"], q["waiting_now"]
+        if n is None:
+            findings.append(
+                finding(
+                    lane,
+                    "queue not read",
+                    name,
+                    queue=name,
+                    severity="yellow",
+                    kind="reporting",
+                    numbers={"waiting_now": None},
+                    action="The snapshot could not read this queue's source;"
+                    " see meta.json problems.",
+                )
+            )
+            continue
+        if q["waiting_24h_ago"] is None and n:
+            no_history.append(name)
+        if n <= big:
+            continue
+        unit = q.get("unit", "meetings")
+        if lane == snap.LANE_NONE:
+            findings.append(
+                finding(
+                    lane,
+                    "needs a lane",
+                    name,
+                    queue=name,
+                    severity="yellow",
+                    kind="decision",
+                    numbers={"waiting_now": n, "change_24h": q["change"]},
+                    action=f"{n} {unit} wait here and no drip or worker takes"
+                    " them. Decide whether they need a lane, a person, or to be"
+                    " dropped.",
+                )
+            )
+            continue
+        light = (lanes_by_name.get(lane) or {}).get("light")
+        if light == "green":
+            continue
+        change = q["change"]
+        numbers = {"waiting_now": n, "change_24h": change, "lane_light": light}
+        if change is not None and change < 0:
+            numbers["days_to_clear_at_this_rate"] = round(n / -change, 1)
+            action = (
+                f"It is shrinking by {-change} a day, so about"
+                f" {numbers['days_to_clear_at_this_rate']} days to clear at the"
+                " last 24 hours' rate. Nothing to do unless that is too slow."
+            )
+        elif change is None:
+            action = "Its change over 24 hours is not known yet; check again tomorrow."
+        else:
+            action = (
+                "It is not shrinking while its lane is not green. Decide"
+                " whether this queue needs more of the lane's turns."
+            )
+        findings.append(
+            finding(
+                lane,
+                "large queue",
+                name,
+                queue=name,
+                severity="red" if light == "red" else "yellow",
+                kind="decision",
+                numbers=numbers,
+                action=action,
+            )
+        )
+    if no_history:
+        first_seen = {}
+        for name in no_history:
+            for h in history:
+                if name in (h.get("queues") or {}):
+                    first_seen[name] = h["at"]
+                    break
+        numbers = {"queues_with_no_24h_ago_value": len(no_history)}
+        if first_seen:
+            numbers["first_snapshot_with_the_name"] = first_seen
+        findings.append(
+            finding(
+                "All lanes",
+                "no 24 h-ago value",
+                "",
+                severity="yellow",
+                kind="reporting",
+                numbers=numbers,
+                examples=no_history,
+                action="These queues show no change because no snapshot from 24"
+                " hours ago carries their name yet. It fills in by itself 24"
+                " hours after the first snapshot that has the name; keep the"
+                " snapshot running.",
+            )
+        )
+
+
+def check_meta(meta, real_now, findings):
+    rec = meta.get("reconcile") or {}
+    if rec and not rec.get("equal", True):
+        findings.append(
+            finding(
+                "All lanes",
+                "reconcile mismatch",
+                "",
+                severity="red",
+                kind="reporting",
+                numbers={
+                    "meetings_in_queue_rows": rec.get("meetings_in_queue_rows"),
+                    "distinct_meetings": rec.get("distinct_meetings"),
+                    "difference": (rec.get("meetings_in_queue_rows") or 0)
+                    - (rec.get("distinct_meetings") or 0),
+                },
+                examples=rec.get("duplicate_examples") or [],
+                action="The queue rows do not add up to the distinct meetings,"
+                " so the dashboard's total is wrong. Fix the snapshot's"
+                " counting before reading the lanes.",
+            )
+        )
+    if rec.get("not_attributed"):
+        findings.append(
+            finding(
+                "All lanes",
+                "unattributed meetings",
+                "",
+                severity="yellow",
+                kind="reporting",
+                numbers={"not_attributed": rec["not_attributed"]},
+                action="Some items had no identity, so no queue counts them."
+                " Find which source gives items with no slug or URL.",
+            )
+        )
+    # a meeting repeated inside one queue is a repeated line in its file
+    for ex in rec.get("duplicate_examples") or []:
+        m = re.match(r"(.+?): kept in '(.+?)', also in '(.+)'$", ex)
+        if m and m.group(2) in m.group(3).split("', '"):
+            findings.append(
+                finding(
+                    snap.QUEUE_LANE.get(m.group(2), "All lanes"),
+                    "repeated line in one queue",
+                    m.group(1),
+                    queue=m.group(2),
+                    severity="yellow",
+                    kind="one-off",
+                    numbers={"duplicates_total": rec.get("duplicates")},
+                    examples=[ex],
+                    action=f"The file behind '{m.group(2)}' holds two lines for"
+                    f" one meeting ({m.group(1)}). Remove one (a small PR).",
+                )
+            )
+    for p in meta.get("problems") or []:
+        key = re.sub(r"[^a-z0-9]+", "-", p.lower())[:40].strip("-")
+        findings.append(
+            finding(
+                "All lanes",
+                "snapshot problem",
+                key,
+                severity="yellow",
+                kind="reporting",
+                numbers={},
+                examples=[p],
+                action="The snapshot could not read one source, so a number on"
+                " the page is incomplete. Read the problem text; it says which.",
+            )
+        )
+    if meta.get("at"):
+        age = (real_now - parse_at(meta["at"])).total_seconds() / 3600
+        if age > STALE_SNAPSHOT_HOURS:
+            findings.append(
+                finding(
+                    "All lanes",
+                    "snapshot stale",
+                    "",
+                    severity="red",
+                    kind="reporting",
+                    numbers={"snapshot_age_hours": round(age, 1)},
+                    action="Rerun scripts/drip_dashboard_snapshot.py; every"
+                    " finding below is about an old snapshot.",
+                )
+            )
+
+
+# ---- run ---------------------------------------------------------------------
+
+
+def lane_triggered(row: dict) -> bool:
+    if row["lane"] == snap.LANE_NONE:
+        return False  # its queues are judged by "needs a lane"
+    light = row.get("light")
+    return light in ("yellow", "red") or (light == "gray" and bool(row.get("waiting")))
+
+
+def run_checks(
+    dashboard: dict,
+    drips: dict[str, dict],
+    *,
+    queue_lines: list[str] | None = None,
+    deferred_lines: list[str] | None = None,
+    real_now: datetime | None = None,
+    big_queue: int = BIG_QUEUE,
+) -> dict:
+    """All findings for one snapshot. `dashboard` holds the parsed lanes,
+    queues, hourly, meta and history; `drips` maps a drip folder name to
+    load_drip()'s {"lines", "state", "alerts"}."""
+    meta = dashboard.get("meta") or {}
+    now = parse_at(meta["at"]) if meta.get("at") else datetime.now()
+    since = parse_at(meta["window_start"]) if meta.get("window_start") else None
+    since = since or now - timedelta(hours=24)
+    empty = {"lines": [], "state": {}, "alerts": []}
+
+    turns, blocks = [], []
+    for folder in FOLDERS:
+        d = drips.get(folder) or empty
+        turns += window_turns(d["lines"], folder, since, now)
+        blocks += block_events(d["lines"], folder, since, now)
+
+    findings: list[dict] = []
+    lanes = dashboard.get("lanes") or []
+    for row in lanes:
+        if not lane_triggered(row):
+            continue
+        lane = row["lane"]
+        if lane in LANE_FOLDER:
+            drip = drips.get(LANE_FOLDER[lane]) or empty
+            check_running(row, drip, now, findings)
+            check_blocks(row, drip, since, now, findings)
+            check_churn(row, turns, findings, drip.get("leads_rows"))
+            check_uncounted_requests(row, drip, since, now, findings)
+            check_idle(
+                row,
+                dashboard.get("hourly") or [],
+                blocks,
+                drip,
+                queue_lines,
+                since,
+                now,
+                findings,
+            )
+        check_lane_reporting(row, findings)
+    for row in lanes:
+        if row["lane"] == snap.LANE_RENDER:
+            check_render_starved(
+                row, dashboard.get("queues") or [], deferred_lines, findings
+            )
+    check_youtube_stuck(dashboard.get("queues") or [], findings)
+    check_queues(
+        dashboard.get("queues") or [],
+        {r["lane"]: r for r in lanes},
+        dashboard.get("history") or [],
+        big_queue,
+        findings,
+    )
+    check_meta(meta, real_now or now, findings)
+
+    # one finding per id (the same queue can be reached by two routes)
+    seen: set = set()
+    unique = []
+    for f in findings:
+        if f["id"] not in seen:
+            seen.add(f["id"])
+            unique.append(f)
+
+    summary = []
+    for row in lanes:
+        mine = [f for f in unique if f["lane"] == row["lane"]]
+        summary.append(
+            {
+                "lane": row["lane"],
+                "light": row.get("light"),
+                "light_reason": row.get("light_reason"),
+                "waiting": row.get("waiting"),
+                "checked": lane_triggered(row) or row["lane"] == snap.LANE_NONE,
+                "findings": len(mine),
+                "checks": [f["check"] for f in mine],
+                "kinds": dict(Counter(f["kind"] for f in mine)),
+            }
+        )
+    return {
+        "snapshot_at": meta.get("at"),
+        "window_start": since.isoformat(timespec="minutes"),
+        "diagnosed_at": (real_now or now).isoformat(timespec="minutes"),
+        "findings": unique,
+        "lanes": summary,
+    }
+
+
+def load_dashboard(folder: Path) -> dict:
+    out: dict = {}
+    for name in ("lanes", "queues", "hourly", "meta"):
+        p = folder / f"{name}.json"
+        out[name] = json.loads(p.read_text()) if p.exists() else None
+    out["history"] = []
+    hist = folder / "history.jsonl"
+    if hist.exists():
+        for ln in hist.read_text().splitlines():
+            try:
+                out["history"].append(json.loads(ln))
+            except ValueError:
+                pass
+    return out
+
+
+def markdown(result: dict) -> str:
+    f = result["findings"]
+    out = [
+        f"# Drip lanes diagnosis, snapshot {result['snapshot_at']}",
+        "",
+        "What was checked: the dashboard snapshot, and each drip's log and"
+        " state file for the same 24 hours. This tool only reads; it changed"
+        " nothing.",
+        "",
+    ]
+    if not f:
+        out.append("Result: no findings. Every lane is green, or gray with no work.")
+        return "\n".join(out) + "\n"
+    out += [
+        f"Result: {len(f)} findings.",
+        "",
+        "| Lane | Light | Findings |",
+        "|---|---|---|",
+    ]
+    for s in result["lanes"]:
+        if s["checked"]:
+            out.append(f"| {s['lane']} | {s['light']} | {s['findings']} |")
+    out += [
+        "",
+        "Findings, worst first. Kind: reporting = the dashboard is wrong;"
+        " one-off = one cleanup; long-term = a code change; decision = needs"
+        " Ryan.",
+        "",
+        "| Lane | Check | Kind | Suggested action |",
+        "|---|---|---|---|",
+    ]
+    order = {"red": 0, "yellow": 1}
+    for x in sorted(f, key=lambda x: order.get(x["severity"], 2)):
+        what = x["check"] + (f" ({x['queue']})" if x["queue"] else "")
+        act = x["suggested_action"].replace("|", "/")
+        out.append(f"| {x['lane']} | {what} | {x['kind']} | {act} |")
+    decisions = [x for x in f if x["kind"] == "decision"]
+    if decisions:
+        out += ["", f"Decisions for Ryan: {len(decisions)}."]
+        for x in decisions:
+            out.append(
+                f"- {x['lane']}: {x['check']}"
+                + (f", {x['queue']}" if x["queue"] else "")
+            )
+    fixable = [x for x in f if x["auto_fixable"]]
+    if fixable:
+        out += [
+            "",
+            f"Safe one-off fixes: {len(fixable)}. Not applied; each needs a"
+            " state.json backup first.",
+        ]
+    return "\n".join(out) + "\n"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--dashboard", type=Path, default=STATE_ROOT / "dashboard")
+    ap.add_argument("--state-root", type=Path, default=STATE_ROOT)
+    ap.add_argument("--out", type=Path, default=None)
+    ap.add_argument("--big-queue", type=int, default=BIG_QUEUE)
+    args = ap.parse_args()
+
+    dashboard = load_dashboard(args.dashboard)
+    if not dashboard.get("lanes") or not dashboard.get("meta"):
+        print(f"No snapshot in {args.dashboard}: run drip_dashboard_snapshot.py first.")
+        return 1
+    drips = {f: load_drip(f, args.state_root) for f in FOLDERS}
+    result = run_checks(
+        dashboard,
+        drips,
+        queue_lines=queue_lines_from_main(snap.MAIN_REPO),
+        deferred_lines=queue_lines_from_main(snap.MAIN_REPO, snap.DEFERRED_REL),
+        real_now=datetime.now(),
+        big_queue=args.big_queue,
+    )
+    out = (args.out or args.dashboard) / "diagnosis.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=1))
+    sys.stdout.write(markdown(result))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -267,6 +267,33 @@ reviews that file and writes pins — how, in
 `daily_status.csv` shows 200–400 captions or feed actions a day, a few
 blocks or none, and no day with zero actions while there was work.
 
+## Why is a lane yellow or red? (WO-2001)
+
+Run `scripts/drip_diagnose.py` after `scripts/drip_dashboard_snapshot.py`.
+It reads the snapshot in `~/.rtr/dashboard/`, each drip's `drip.log`,
+`state.json` and `leads_queue.csv`, and the tier-3 queue on the local
+`origin/main` ref. It makes no network request and changes no drip file.
+
+It checks each yellow or red lane, each gray lane with meetings waiting,
+each queue over 200 whose lane is not green, and the snapshot's own
+reconciliation. It looks for: a drip not running or gone quiet; blocks, and
+whether one item caused most of them; repeat tries on the same item; idle
+hours while work waited (host deferrals, the Render gate); and gaps in the
+dashboard itself.
+
+Each finding has a kind: `reporting` (the dashboard is wrong), `one-off`
+(one item or state cleanup), `long-term` (a code change), or `decision`
+(needs Ryan). It writes `diagnosis.json` next to the snapshot and prints a
+short report. A finding marked `auto_fixable` is safe to apply by hand
+(back up `state.json` first); the tool never applies it.
+
+The same WO changed the snapshot in two ways. The Render workers lane is
+graded in audio chunks against 1,788 a day (the best day measured,
+2026-12-11; a floor, not a limit), and shows gray "Starved" when its queue
+holds under a day of work. Pages on `/internal/transcript-wanted` (YouTube
+and Vimeo) are counted in the lane that reads that list, even while they
+rest after failed tries.
+
 ## One bad item never holds the drip (WO-1175)
 
 A lane that raises on the same item twice, or is blocked on it three times,
