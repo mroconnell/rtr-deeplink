@@ -11,6 +11,7 @@ leads verdict line). The slugs, hosts and file ids are made up; no real
 meeting is asserted to exist.
 """
 
+import json
 from datetime import datetime, timedelta
 
 from scripts import drip_dashboard_snapshot as snap
@@ -119,7 +120,7 @@ def test_single_item_causing_most_blocks_is_a_one_off():
     assert len(f) == 1
     assert f[0]["id"] == "Vimeo|single item blocking a lane|page:town-a-2026-08-27-hdc"
     assert f[0]["kind"] == "one-off" and f[0]["auto_fixable"] is True
-    assert f[0]["evidence"]["numbers"]["blocks_24h"] == 4
+    assert f[0]["evidence"]["numbers"]["blocks"] == 4
     assert f[0]["evidence"]["numbers"]["top_item_share"] == 0.75
 
 
@@ -233,28 +234,31 @@ def test_idle_with_work_from_a_host_deferral():
 
 
 def test_leads_on_two_channels_of_one_government_are_not_churn():
-    # a leads verdict line names the government, not the channel
-    lines = []
+    # WO-2004: a leads verdict line names the government, not the channel;
+    # leads_results.jsonl (checked_at = the verdict's second) says which
+    # channel each verdict was about, so the two are two items, not a repeat
+    lines, channels = [], {}
     for i in range(12):
         dt = SINCE + timedelta(hours=i)
         for k in range(2):
+            at = dt + timedelta(minutes=5 * k)
             lines.append(
-                f"{_ts(dt + timedelta(minutes=5 * k))} leads    off-mission"
+                f"{_ts(at)} leads    off-mission"
                 f"        Gov {i} School District -- 8 videos checked, none is a"
                 " real meeting (identity medium)"
             )
-    row = _lane(snap.LANE_YT, light="yellow", waiting=9, turns_24h=24, work_done_24h=12)
+            channels[(at.strftime(snap.TS_FMT), f"Gov {i} School District")] = (
+                f"https://youtube.com/@gov{i}-channel{k}"
+            )
+    row = _lane(snap.LANE_YT, light="yellow", waiting=9, turns_24h=24, work_done_24h=24)
     drip = _drip(lines)
-    drip["leads_rows"] = {f"Gov {i} School District": 2 for i in range(12)}
+    drip["lead_channels"] = channels
     res = dx.run_checks(
         _dashboard([row], hourly=_all_hours(snap.LANE_YT)), {"youtube_drip": drip}
     )
-    checks = {x["check"]: x for x in res["findings"]}
-    assert "repeat churn" not in checks
-    f = checks["repeats that were separate channels"]
-    assert f["kind"] == "reporting"
-    n = f["evidence"]["numbers"]
-    assert n["repeats_on_another_channel_of_the_same_government"] == 12
+    assert [x for x in res["findings"] if "churn" in x["check"]] == []
+    turns = dx.window_turns(lines, "youtube_drip", SINCE, NOW, channels)
+    assert len({t[4] for t in turns}) == 24
 
 
 def test_reconcile_mismatch_is_a_red_reporting_finding():
@@ -361,3 +365,134 @@ def test_scrub_masks_signed_url_parameters():
     line = "x https://cdn.example.org/a.mp4?Expires=1&Signature=abc123&Key-Pair-Id=K"
     out = dx.scrub(line)
     assert "abc123" not in out and "Signature=..." in out
+
+
+# ---- WO-2004: evidence after the last restart; flat finding rows -----------
+# Synthetic lines in the real shapes (a "drip start" line, Vimeo BLOCK lines,
+# WO-2000 direct RETRY LATER lines); made-up slugs and file ids.
+
+
+def _start(dt, lanes="vimeo,feed"):
+    return (
+        f"{_ts(dt)} drip start: lanes={lanes} spacing=180s audio/day=3"
+        " dry_run=False state=/x/.rtr/vimeo_drip"
+    )
+
+
+def test_blocks_all_before_the_restart_clear_themselves():
+    # the Vimeo case on 2026-12-14: blocked most of the day, restarted on new
+    # code at 10:17 (here 9:17, so the window holds it), no block since
+    slugs = ["a-1", "b-2", "c-3", "d-4"]
+    lines = [
+        _vimeo_block(SINCE + timedelta(hours=1 + 5 * i), s) for i, s in enumerate(slugs)
+    ]
+    restart = NOW - timedelta(minutes=43)
+    lines.append(_start(restart))
+    row = _lane(snap.LANE_VIMEO, light="red", waiting=113)
+    res = dx.run_checks(
+        _dashboard([row], hourly=_all_hours(snap.LANE_VIMEO)),
+        {"vimeo_drip": _drip(lines)},
+    )
+    checks = {x["check"]: x for x in res["findings"]}
+    assert "blocked" not in checks and "single item blocking a lane" not in checks
+    f = checks["blocked before restart"]
+    assert f["kind"] == "reporting" and f["auto_fixable"] is False
+    n = f["evidence"]["numbers"]
+    assert n["blocks_since_restart"] == 0 and n["blocks_24h"] == 4
+    assert n["drip_restarted_at"] == dx.hhmm(restart)
+    assert "clears itself" in f["suggested_action"]
+
+
+def test_blocks_after_the_restart_are_judged_on_their_own():
+    restart = SINCE + timedelta(hours=10)
+    lines = [_vimeo_block(SINCE + timedelta(hours=1), "old-1")]
+    lines.append(_start(restart))
+    lines += [
+        _vimeo_block(restart + timedelta(hours=1 + 3 * i), f"new-{i}", minutes=60)
+        for i in range(4)
+    ]
+    row = _lane(snap.LANE_VIMEO, light="red", waiting=113)
+    res = dx.run_checks(
+        _dashboard([row], hourly=_all_hours(snap.LANE_VIMEO)),
+        {"vimeo_drip": _drip(lines)},
+    )
+    f = [x for x in res["findings"] if x["check"] == "blocked"]
+    assert len(f) == 1
+    n = f[0]["evidence"]["numbers"]
+    assert n["evidence_window"] == "since restart " + dx.hhmm(restart)
+    assert n["blocks"] == 4 and n["items_that_hit_a_block"] == 4
+    assert "page:old-1" not in n["blocks_per_item"]
+
+
+def test_churn_after_the_restart_uses_only_post_restart_turns():
+    url = "https://drive.google.com/file/d/1EEEEEEEEEEEEEEEEEEEEEEEEE/view"
+    restart = SINCE + timedelta(hours=12)
+    lines = [_direct_retry(SINCE + timedelta(minutes=10 * i), url) for i in range(40)]
+    lines.append(_start(restart, "direct"))
+    # the new code still repeats one file after the restart
+    lines += [
+        _direct_retry(restart + timedelta(minutes=20 * i + 1), url) for i in range(20)
+    ]
+    row = _lane(
+        snap.LANE_DIRECT,
+        light="red",
+        waiting=20,
+        workable_now=20,
+        turns_24h=60,
+        work_done_24h=1,
+    )
+    res = dx.run_checks(
+        _dashboard([row], hourly=_all_hours(snap.LANE_DIRECT)),
+        {"direct_drip": _drip(lines)},
+    )
+    checks = {x["check"]: x for x in res["findings"]}
+    assert "repeat churn before restart" not in checks
+    n = checks["repeat churn"]["evidence"]["numbers"]
+    assert n["evidence_window"] == "since restart " + dx.hhmm(restart)
+    assert n["turns"] == 20 and n["repeat_turns"] == 19
+
+
+def test_finding_rows_are_flat_and_evidence_is_kept_by_id(tmp_path):
+    lines = [
+        _vimeo_block(SINCE + timedelta(hours=2), "town-a"),
+        _vimeo_block(SINCE + timedelta(hours=7), "town-a"),
+        _vimeo_block(SINCE + timedelta(hours=12), "town-a"),
+    ]
+    row = _lane(snap.LANE_VIMEO, light="red", waiting=36)
+    res = dx.run_checks(
+        _dashboard([row], hourly=_all_hours(snap.LANE_VIMEO)),
+        {"vimeo_drip": _drip(lines)},
+    )
+    paths = dx.write_outputs(res, tmp_path)
+    rows = json.loads(paths["rows"].read_text())
+    assert isinstance(rows, list) and rows
+    for r in rows:
+        assert list(r) == list(dx.ROW_FIELDS)
+        assert all(not isinstance(v, (dict, list)) for v in r.values())
+        assert r["evidence_summary"].endswith(".")
+    top = next(r for r in rows if r["check"] == "single item blocking a lane")
+    assert top["evidence_summary"].startswith("Evidence window 24 hours; blocks 3;")
+    evidence = json.loads(paths["evidence"].read_text())
+    assert evidence[top["id"]]["numbers"]["blocks_per_item"] == {"page:town-a": 3}
+    lanes = json.loads(paths["lanes"].read_text())
+    assert lanes["lanes"][0]["lane"] == snap.LANE_VIMEO and "findings" not in lanes
+
+
+def test_vimeo_audio_is_not_idle_before_its_work_arrived():
+    # the snapshot's work_waiting_since for the Vimeo audio lane (its first
+    # "vimeo GATED" line); the state's "vimeo|" deferrals belong to the
+    # Vimeo caption lane and are not counted for it
+    state = {
+        "deferred_until": {
+            f"vimeo|slug-{i}": (NOW + timedelta(hours=3)).timestamp() for i in range(7)
+        }
+    }
+    row = _lane(
+        snap.LANE_VIMEO_AUDIO,
+        light="gray",
+        waiting=2,
+        capacity_per_day=3.0,
+        work_waiting_since=(NOW - timedelta(minutes=20)).strftime(snap.TS_FMT),
+    )
+    res = dx.run_checks(_dashboard([row]), {"vimeo_drip": _drip([], state)})
+    assert [x for x in res["findings"] if x["check"].startswith("idle")] == []
