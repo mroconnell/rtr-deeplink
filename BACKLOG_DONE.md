@@ -72501,6 +72501,7 @@ robots.txt is still checked first, and the Whisper path keeps its own daily cap.
 **Checked.** On the real state and logs of 2026-12-15, the rule matches all 13 pages from `reports/wo2024_stuck_youtube_pages/stuck_pages_2026-12-15.csv` and none of the 6 that ran Whisper. It matches one more skipped page, `new-haven-in-2020-09-14-drone-footage-over-new-haven-indiana`, which is not in the stuck list; the Archive list decides whether it is still wanted. `tests/test_youtube_drip_wo2010.py` covers the log reader, the four conditions, once-only, a page already queued, and the start-up helper.
 
 **Caution.** Audio is capped at 6 downloads a day, and these pages go to the front, so they take about 2 days. Whisper may still fail on some (a gated video, no speech); a page that is skipped the same way again stays marked tried. Needs the YouTube drip restarted on this code.
+
 ## [Done 2026-12-15] WO-2023: the Direct files lane reports what is really waiting for it
 
 **What happened.** On 2026-12-15 at 10:08 the dashboard showed the Direct files lane gray: "Every waiting line, or its host, is deferred for now." Its queue rows read "Google Drive 58" and "other direct files 0". The direct drip's own log said "waiting  no lane has work -- no lane said why".
