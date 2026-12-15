@@ -146,7 +146,8 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (32)
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (33)
+  [HUMAN] [WAIT] Delete the covered stuck YouTube pages only if they…
   [HUMAN] Retry the Drive meetings the direct drip wrongly logged dead…
   [HUMAN] Archive page 12994 carries a job label as its source address;…
   [HUMAN] Two Granicus lead-sheet feeds need Ryan's call: Gretna LA's…
@@ -181,7 +182,8 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (32)
   `[IMPROVEMENT-ROUND]` Full Context entries on YouTube-backed meetings…
   [IMPROVEMENT-ROUND] Lifecycle-triggered transactional emails (Resend)…
 
-Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (83)
+Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (84)
+  [NEEDS-AUDIT] A test run wrote three pages to the production Archive…
   [NEEDS-AUDIT] A YouTube lookup that returns no caption list is…
   [NEEDS-AUDIT] The drip's leads lane queues addresses that are not…
   [NEEDS-AUDIT] The drip's `direct` lane counts waiting pages the wrong…
@@ -947,6 +949,12 @@ Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
 
+- **[HUMAN] [WAIT] Delete the covered stuck YouTube pages only if they still have nothing after the retry and the replacements (WO-2024, 2026-12-15).**
+  - **Issue**: of the 24 real stuck YouTube pages, 9 belong to a government that already has another page with a good transcript. Meeting pages have no reversible "hide"; the only removal is `/internal/admin/delete-pages`, which cannot be undone.
+  - **Impact**: no lane works these pages (each carries a permanent YouTube marker), so they cost nothing but a dashboard count and a page with no transcript for readers.
+  - **Next action**: Ryan, 2026-12-15: don't delete yet. 5 of the 9 (Middletown OH, Smyrna DE, Lenox Twp MI, Pittsfield NH, Clinton Twp MI) are in the WO-2010 Whisper retry (PR #2270, merged 2026-12-15; runs once the YouTube drip restarts on it, see `BACKLOG_DONE.md`). Sebring FL and Malibu CA have leads rows: Datafeed added the 9 rows from `reports/wo2024_stuck_youtube_pages/leads_rows_to_add.csv` to the top of `~/.rtr/youtube_drip/leads_queue.csv`. Albion MI and Umatilla OR ran Whisper and came back empty. When the retry and the leads rows have run, delete only the pages that still have nothing.
+  - **Constraint**: the leads lane does not skip a video already on the Archive, so it may pick the same video again. 7 more stuck pages have no real `gov_id`; they need a government assigned before they can be checked or replaced.
+
 - **[HUMAN] Retry the Drive meetings the direct drip wrongly logged dead or parked (WO-1993, 2026-12-11; WO-2000, 2026-12-14).**
   - **Issue**: the direct drip wrongly records Drive files it could not fetch. The 53 from WO-1993 were cleared from `fed` on 2026-12-11. Between 2026-12-11 and 12-14, WO-2000's bug recorded 7 more as `[SKIP] no video found on re-resolve` or `[SKIP] resolve raised` (`BACKLOG_DONE.md`, WO-2000). Separately, 8 Drive lines parked `[NO-OWNER]` on 2026-09-30 are in the queue again with a `gov_id`, and the lane still skips them by URL.
   - **Impact**: checked in `~/.rtr/direct_drip/state.json` on 2026-12-14. 7 queue lines are in `fed`, so the next `advance` drops them. 8 parked lines are never tried. 5 lines (failed 2026-09-30 to 10-02) were already dropped and are not in the queue.
@@ -1243,6 +1251,11 @@ of human step they need.
 
 ## Open bugs — real, root cause not settled `[NEEDS-AUDIT]`
 
+- **[NEEDS-AUDIT] A test run wrote three pages to the production Archive on 2026-10-08 (found 2026-12-15, WO-2024).**
+  - Issue: three pages from `tests/test_resolve_hints.py` (fake ids `hintTest001` to `hintTest003`) were created on production within one second. They were deleted 2026-12-15 (`BACKLOG_DONE.md`, WO-2024). How the test reached production is not known.
+  - Impact: any test that pushes to the Archive could write fake pages to the live site again.
+  - Next action: check the likely gap: `tests/conftest.py` defaults `ARCHIVE_INGEST_TOKEN` to a test value but does not blank `ARCHIVE_BASE_URL`, so a shell that exports both real values lets a test write to production. Not confirmed that this is what happened. If it is, have conftest blank `ARCHIVE_BASE_URL` for every test.
+  - History: BACKLOG_DONE.md, WO-2024.
 - **[NEEDS-AUDIT] A YouTube lookup that returns no caption list is recorded as "captions disabled" (found 2026-12-10, WO-1991).**
   - Issue: `youtube.py` treats empty `subtitles` and `automatic_captions` as a channel that turned captions off. yt-dlp 2026.12.6 with its default clients returned both empty for a captioned meeting (EDH4SCFRzqA).
   - Impact: if YouTube stops giving the `android` client a caption list, new pages are marked disabled and nobody asks for their captions again.

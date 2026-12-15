@@ -72480,6 +72480,16 @@ robots.txt is still checked first, and the Whisper path keeps its own daily cap.
 
 **Still true.** A restart *while* a job is running still loses that job, and the next start downloads the page again. The job runs in memory, so there is nothing to save until it ends.
 
+## [Done 2026-12-15] WO-2024: three test pages from `tests/test_resolve_hints.py` were live on the production Archive
+
+**What happened.** WO-2024 rebuilt the drip dashboard's 27 stuck YouTube pages. 3 of the 5 "video gone" pages were not real meetings. They were pages 12724, 12725 and 12726 (slugs `westminster-md-2026-03-19-march-19-2026-planning-and-zoning-commission-meeting`, `2026-03-19-planning-and-zoning-commission`, `the-video-s-own-real-title`). They held the fake YouTube ids `hintTest001` to `hintTest003` from that test file. All three were created 2026-10-08 12:50 UTC, within one second, with `gov_id` `rtr:unknown:www.youtube.com`.
+
+**Fix.** With Ryan's OK, deleted on 2026-12-15 with `POST /internal/admin/delete-pages`. A dry run found exactly these 3 and nothing else; then 3 were deleted. A second dry run afterwards returned all three slugs as `not_found`.
+
+**Still open.** How a test run reached production is not known. That question stays in `BACKLOG.md` ("A test run wrote three pages to the production Archive on 2026-10-08").
+
+**Records.** `reports/wo2024_stuck_youtube_pages/stuck_pages_2026-12-15.csv` lists all 27 stuck pages, the coverage of each government, and the last Whisper result.
+
 ## [Done 2026-12-15] WO-2010: 13 YouTube pages the audio lane skipped before WO-1992 get one more Whisper try
 
 **What was found.** WO-2024 read the last audio result of the 19 YouTube pages marked "Whisper already tried". 13 of them never reached Whisper. The lane skipped them between 2026-10-06 and 2026-12-10, at the re-resolve step, before any download: 7 `re-resolve failed` and 6 `no usable audio/video source on re-resolve`. Only 6 really ran Whisper and got no usable segments.
@@ -72491,6 +72501,7 @@ robots.txt is still checked first, and the Whisper path keeps its own daily cap.
 **Checked.** On the real state and logs of 2026-12-15, the rule matches all 13 pages from `reports/wo2024_stuck_youtube_pages/stuck_pages_2026-12-15.csv` and none of the 6 that ran Whisper. It matches one more skipped page, `new-haven-in-2020-09-14-drone-footage-over-new-haven-indiana`, which is not in the stuck list; the Archive list decides whether it is still wanted. `tests/test_youtube_drip_wo2010.py` covers the log reader, the four conditions, once-only, a page already queued, and the start-up helper.
 
 **Caution.** Audio is capped at 6 downloads a day, and these pages go to the front, so they take about 2 days. Whisper may still fail on some (a gated video, no speech); a page that is skipped the same way again stays marked tried. Needs the YouTube drip restarted on this code.
+
 ## [Done 2026-12-15] WO-2023: the Direct files lane reports what is really waiting for it
 
 **What happened.** On 2026-12-15 at 10:08 the dashboard showed the Direct files lane gray: "Every waiting line, or its host, is deferred for now." Its queue rows read "Google Drive 58" and "other direct files 0". The direct drip's own log said "waiting  no lane has work -- no lane said why".
