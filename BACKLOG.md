@@ -141,12 +141,15 @@ Standing decisions — do NOT re-raise  (25)
   `[LATER]` Prompt injection isn't a live product risk today, but the…
   `[LATER]` If a Content-Security-Policy is ever added, it must allow…
 
-Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
+Ship next — root cause known, fix settled `[JUST-DO-IT]`  (4)
   Coverage registry: per-state view and other dashboard additions…
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
+  13 YouTube pages the audio lane skipped before WO-1992 are never…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (32)
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (34)
+  [HUMAN] Three test pages from `tests/test_resolve_hints.py` are live…
+  [HUMAN] Ryan's calls on the 27 stuck YouTube pages (WO-2024,…
   [HUMAN] Retry the Drive meetings the direct drip wrongly logged dead…
   [HUMAN] Archive page 12994 carries a job label as its source address;…
   [HUMAN] Two Granicus lead-sheet feeds need Ryan's call: Gretna LA's…
@@ -941,11 +944,31 @@ sync. History: `BACKLOG_DONE.md` `[Done 2026-08-22]`.
 - **Constraint**: ids 1-6 are not enough (11 of 25 feeds only at 44-50; Alexandria at 29 and 57), so the script probes 1-60. `ViewPublisher.php` without a view_id is gated on purpose. A row proves the host serves the feed, not who owns the host: confirm an owner by hand before pinning or subscribing.
 - **History**: WO-1965 (stored map, loader, probe script); `meeting_finder/listing.py` WO-1030 comment; `~/Documents/rtr-findmeeting/data/granicus_norss_rss_check_2026-10-07/`; findmeeting PR 73.
 
+### 13 YouTube pages the audio lane skipped before WO-1992 are never retried `[JUST-DO-IT]`
+
+- **Issue**: the drip's `audio_done` marks a page as "Whisper already tried" and `requeue_stuck_for_audio()` never queues it again. WO-2024 (2026-12-15) read the last audio result for the 19 such pages in "YouTube pages stuck". 13 of 19 were skipped at the re-resolve step, before any audio was downloaded: 7 `re-resolve failed` (mostly `CalendarPageError` on an AgendaCenter source page) and 6 `no usable audio/video source on re-resolve`. All 13 skips are dated 2026-10-06 to 2026-12-10. WO-1992 (PR #2241, merged 2026-12-11) fixed that step: the lane now uses the page's own stored YouTube video. The drip worktree runs that code.
+- **Impact**: 13 pages that Whisper never heard stay without a transcript. Only 6 of the 19 really ran Whisper and got no usable segments.
+- **Next action**: give each pre-WO-1992 re-resolve skip one more audio try, the same way `reset_for_caption_retry()` gives other-language pages one captions retry: remove the slug from `audio_done`, remember it in a new state list so it is reset only once, and let `requeue_stuck_for_audio()` pick it up. The 13 slugs are in `reports/wo2024_stuck_youtube_pages/stuck_pages_2026-12-15.csv` (`whisper_result` column).
+- **Constraint**: drip-owned code and state; the Datafeed session lands it. Audio is 6 downloads a day, so 13 pages take about 2 days. Do not reset the 6 that really ran Whisper.
+- **History**: WO-2005 (requeue on start), WO-1992 (stored-video fallback in `app/platforms/reresolve.py`), WO-2020 (stuck reasons).
+
 ## Needs a human — dashboard, prod, or product call `[HUMAN]`
 
 Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
+
+- **[HUMAN] Three test pages from `tests/test_resolve_hints.py` are live on the production Archive (found 2026-12-15, WO-2024).**
+  - **Issue**: pages 12724, 12725 and 12726 (slugs `westminster-md-2026-03-19-march-19-2026-planning-and-zoning-commission-meeting`, `2026-03-19-planning-and-zoning-commission`, `the-video-s-own-real-title`) hold the fake YouTube ids `hintTest001` to `hintTest003` from that test file. All three were created 2026-10-08 12:50 UTC, within one second. Their `gov_id` is `rtr:unknown:www.youtube.com`.
+  - **Impact**: readers can open three fake meeting pages. They count as 3 of the 5 "video gone" pages in the drip dashboard's stuck row.
+  - **Next action**: with Ryan's OK, delete them with `POST /internal/admin/delete-pages?dry_run=false` (a dry run on 2026-12-15 found all three and nothing else). Then find how a test run reached production: `tests/conftest.py` defaults `ARCHIVE_INGEST_TOKEN` to a test value but does not blank `ARCHIVE_BASE_URL`, so a shell that exports both real values would let a test write to production. Not confirmed that this is what happened.
+  - **Constraint**: deletion cannot be undone; name the three slugs exactly.
+
+- **[HUMAN] Ryan's calls on the 27 stuck YouTube pages (WO-2024, 2026-12-15).**
+  - **Issue**: Ryan asked to drop the stuck pages whose government already has a good page, and to replace the rest from the same channel. Meeting pages have no reversible "hide". The only removal is `/internal/admin/delete-pages`, which cannot be undone. Every one of the 27 already carries a permanent YouTube marker (video unavailable, or captions disabled), so the captions lane and the Render workers already skip them; only the dashboard and readers still see them.
+  - **Impact**: 7 "Whisper already tried" pages are covered (their government has another page with a good transcript); 2 "video gone" pages (Sebring FL, Malibu CA) are covered too. 7 "Whisper already tried" pages have no real `gov_id`, so coverage cannot be counted and the leads lane cannot replace them.
+  - **Next action**: Ryan picks one: (a) leave covered pages as they are (no lane works them), (b) delete them, or (c) add a reversible hidden flag to meeting pages (migration and deploy). Separately, 9 leads rows (channel + `gov_id`, `source_wo` WO-2024, in `reports/wo2024_stuck_youtube_pages/leads_rows_to_add.csv`) are prepared for the Datafeed session to add to `~/.rtr/youtube_drip/leads_queue.csv`, near the top: the lane reads rows in file order and 3,212 rows are ahead.
+  - **Constraint**: the leads lane does not skip a video already on the Archive, so it may pick the same video again. 4 of the 5 uncovered "Whisper already tried" pages are pre-WO-1992 skips (see "13 YouTube pages the audio lane skipped before WO-1992"); retry Whisper on those before a replacement.
 
 - **[HUMAN] Retry the Drive meetings the direct drip wrongly logged dead or parked (WO-1993, 2026-12-11; WO-2000, 2026-12-14).**
   - **Issue**: the direct drip wrongly records Drive files it could not fetch. The 53 from WO-1993 were cleared from `fed` on 2026-12-11. Between 2026-12-11 and 12-14, WO-2000's bug recorded 7 more as `[SKIP] no video found on re-resolve` or `[SKIP] resolve raised` (`BACKLOG_DONE.md`, WO-2000). Separately, 8 Drive lines parked `[NO-OWNER]` on 2026-09-30 are in the queue again with a `gov_id`, and the lane still skips them by URL.
