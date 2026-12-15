@@ -699,6 +699,72 @@ def reset_for_caption_retry(data: dict, details: Dict[str, str]) -> List[str]:
     return reset
 
 
+_AUDIO_LOG_LINE = re.compile(r"audio\s+(?:INGESTED|SKIPPED|FAILED)\s+(\S+) -- (.*)$")
+
+
+def audio_details_from_logs(paths: List[Path]) -> Dict[str, str]:
+    """WO-2010: the last audio-lane detail per slug, read from drip logs
+    (oldest file first). The state file keeps only the status of an audio
+    job ("skipped"), so the log is the only record of why."""
+    out: Dict[str, str] = {}
+    for path in paths:
+        try:
+            with path.open(encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    m = _AUDIO_LOG_LINE.search(line.rstrip("\n"))
+                    if m:
+                        out[m.group(1)] = m.group(2).strip()
+        except OSError:
+            continue
+    return out
+
+
+def reset_for_audio_retry(
+    data: dict, pages: List[dict], details: Dict[str, str]
+) -> List[str]:
+    """WO-2010: give each YouTube page the audio lane skipped before any
+    download (re-resolve failed, no usable audio/video source) one more
+    Whisper try. Before WO-1992 (2026-12-11) that step failed for pages
+    whose own source has no media; the lane now uses the page's stored
+    YouTube video. audio_done marks such a page "tried", and nothing
+    queues a tried page again.
+
+    A page is reset only when it is in `pages` (the Archive still wants a
+    transcript for it, and only YouTube pages are listed), audio_done says
+    "skipped", its last audio detail starts with a NO_DOWNLOAD_SKIP_PREFIXES
+    text, and it is not already in audio_prefix_retried. The slug is
+    remembered there, so a page that fails the same way again is not reset
+    on every start. A page Whisper really heard and got no segments from
+    ("transcription produced no usable segments") is never reset. Returns
+    the slugs, queued at the front of audio_queue."""
+    done = data.get("audio_done") or {}
+    retried = data.setdefault("audio_prefix_retried", [])
+    seen = set(retried)
+    have = {p.get("slug") for p in data.get("audio_queue") or []}
+    by_slug = {p.get("slug"): p for p in pages if p.get("slug")}
+    reset: List[str] = []
+    front: List[dict] = []
+    for slug in sorted(done):
+        if done[slug] != "skipped" or slug in seen or slug not in by_slug:
+            continue
+        page = by_slug[slug]
+        if (page.get("video_format") or "youtube").lower() != "youtube":
+            continue
+        if not (details.get(slug) or "").startswith(NO_DOWNLOAD_SKIP_PREFIXES):
+            continue
+        del done[slug]
+        retried.append(slug)
+        seen.add(slug)
+        if slug not in have:
+            front.append(audio_item_from_page(page))
+            have.add(slug)
+        reset.append(slug)
+    # At the front: the queue holds dozens of pages, and these are
+    # the ones a mistake kept out of the lane.
+    data["audio_queue"] = front + list(data.get("audio_queue") or [])
+    return reset
+
+
 def pick_audio_page(
     requests: List[dict],
     queue: List[dict],
@@ -2467,6 +2533,16 @@ async def requeue_stuck_audio_on_start(
     logs = sorted(state_dir.glob("stdout_*.log")) + [state_dir / "drip.log"]
     details = caption_details_from_logs(logs)
     details.update(state.data.get("captions_detail") or {})
+    audio_reset = reset_for_audio_retry(
+        state.data, pages, audio_details_from_logs(logs)
+    )
+    if audio_reset:
+        logger.info(
+            "gave %d page(s) skipped before any download one more audio try "
+            "(WO-2010): %s",
+            len(audio_reset),
+            ", ".join(audio_reset),
+        )
     added = requeue_stuck_for_audio(state.data, pages, details)
     retry = reset_for_caption_retry(state.data, details)
     state.save()
