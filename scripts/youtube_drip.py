@@ -471,6 +471,96 @@ def vimeo_wait_note(wanted: List[dict], done: Dict[str, str], data: dict) -> str
     return note
 
 
+def direct_queue_summary(
+    lines: List[str],
+    *,
+    fed,
+    parked,
+    deferred_until: Dict[str, float],
+    now: float,
+) -> dict:
+    """WO-2023: what the direct lane sees in the tier-3 queue, by the same
+    rules lane_direct() uses to pick a line. Each non-comment line falls in
+    one bucket:
+      done        fed or parked by this drip (Datafeed's advance drops the
+                  fed ones later, so they still sit in the file)
+      feed_lane   a YouTube/Vimeo line (or a page that embeds one): the
+                  feed lane's work, never this lane's
+      host_held   {host: lines} whose whole host is set aside (WO-2000)
+      line_held   lines set aside one by one (their host is not)
+      workable    lines it could try now
+    host_until is {host: epoch} for each held host; line_back the first
+    time a line held one by one comes back (None if there is none)."""
+    from app.platforms.queue_probe import parse_queue_entry
+
+    out: dict = {
+        "lines": 0,
+        "done": 0,
+        "feed_lane": 0,
+        "host_held": {},
+        "host_until": {},
+        "line_held": 0,
+        "line_back": None,
+        "workable": 0,
+    }
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        out["lines"] += 1
+        url = parse_queue_entry(line).url
+        if url in fed or url in parked:
+            out["done"] += 1
+            continue
+        if _classify_queue_url(url)[0]:
+            out["feed_lane"] += 1
+            continue
+        host = direct_host_key(url)
+        host_until = float(deferred_until.get(f"direct-host|{host}", 0) or 0)
+        line_until = float(deferred_until.get(f"direct|{url}", 0) or 0)
+        if host_until > now:
+            out["host_held"][host] = out["host_held"].get(host, 0) + 1
+            out["host_until"][host] = host_until
+        elif line_until > now:
+            out["line_held"] += 1
+            back = out["line_back"]
+            out["line_back"] = line_until if back is None else min(back, line_until)
+        else:
+            out["workable"] += 1
+    return out
+
+
+def direct_wait_note(summary: dict, backoff_seconds: float) -> str:
+    """WO-2023: the direct lane's part of the drip's one "waiting" line
+    (WO-2021), from direct_queue_summary(). Before this the direct drip
+    logged "no lane said why" while every line it could take sat on
+    Google Drive, set aside for four hours."""
+    held = sum(summary["host_held"].values()) + summary["line_held"]
+    if not held and not summary["workable"]:
+        return (
+            f"nothing waiting: {summary['lines']} queue lines, "
+            f"{summary['done']} already fed or parked, "
+            f"{summary['feed_lane']} for the feed lane (YouTube or Vimeo)"
+        )
+    parts = [
+        f"{n} on {host} until {_clock(summary['host_until'][host])}"
+        for host, n in sorted(summary["host_held"].items())
+    ]
+    if summary["line_held"]:
+        parts.append(
+            f"{summary['line_held']} set aside one by one"
+            f" (first back at {_clock(summary['line_back'])})"
+        )
+    note = f"{held} waiting, all set aside: " + ", ".join(parts)
+    if summary["host_held"]:
+        note += (
+            f" (a host waits {backoff_seconds / 3600:.0f} h after it refuses a file)"
+        )
+    if summary["workable"]:
+        note += f"; {summary['workable']} it could try now"
+    return note
+
+
 def advance_queue_lines(lines: List[str], fed_urls: set) -> Tuple[List[str], int]:
     """Drop every queue line whose URL the drip has already fed. Returns
     (remaining lines, dropped count). Comments and blanks are preserved."""
@@ -1779,15 +1869,25 @@ class Drip:
         from scripts import feed_tier3_auto_transcription as feed
 
         if not QUEUE_FILE.exists():
+            self._wait_notes["direct"] = f"no queue file at {QUEUE_FILE.name}"
             return False, None
 
-        if await self._direct_backlog_count(session) >= self.direct_low_water:
+        render_count = await self._direct_backlog_count(session)
+        if render_count >= self.direct_low_water:
+            # WO-2023: say so in the drip's "waiting" line (WO-2021)
+            checked = self.state.data.get("direct_backlog_checked_at") or 0.0
+            self._wait_notes["direct"] = (
+                f"Render has {render_count} non-YouTube, non-Vimeo pages to do"
+                f" (this lane waits at {self.direct_low_water} or more;"
+                f" count read {_clock(checked)})"
+            )
             return False, None
 
         fed = self.state.data["fed"]
         parked = self.state.data["direct_parked"]
         todo = None
-        for raw in QUEUE_FILE.read_text().splitlines():
+        queue_lines = QUEUE_FILE.read_text().splitlines()
+        for raw in queue_lines:
             line = raw.strip()
             if not line or line.startswith("#"):
                 continue
@@ -1803,6 +1903,16 @@ class Drip:
             todo = (url, src, gov_id, entry, line)
             break
         if todo is None:
+            summary = direct_queue_summary(
+                queue_lines,
+                fed=fed,
+                parked=set(parked),
+                deferred_until=self.state.data.get("deferred_until") or {},
+                now=time.time(),
+            )
+            self._wait_notes["direct"] = direct_wait_note(
+                summary, DIRECT_HOST_BACKOFF_SECONDS
+            )
             return False, None
 
         url, src, gov_id, entry, raw_line = todo

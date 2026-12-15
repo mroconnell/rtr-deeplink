@@ -886,7 +886,13 @@ def classify_queue_line(url: str, classify_url, *, handed: set, parked: set) -> 
     if url in parked:
         return Q_T3_PARKED
     low = url.lower()
-    if "drive.google.com" in low or "docs.google.com" in low:
+    # WO-2023: drive.usercontent.google.com too (8 download links on
+    # 2026-12-15 were counted as "other direct files"); the drip backs off
+    # every Drive shape as one host (youtube_drip.direct_host_key)
+    if any(
+        h in low
+        for h in ("drive.google.com", "drive.usercontent.google.com", "docs.google.com")
+    ):
         return Q_T3_DRIVE
     return Q_T3_OTHER
 
@@ -906,6 +912,117 @@ def direct_line_deferred(url: str, state: dict, host_key, now_epoch: float) -> b
     except Exception:
         return False
     return float(until.get(f"direct-host|{host}", 0) or 0) > now_epoch
+
+
+HOST_NAMES = {"google-drive": "Google Drive"}
+
+
+def direct_waiting(urls: list[str], state: dict, host_key, now_epoch: float) -> dict:
+    """WO-2023: the direct lane's waiting lines, split by what holds them.
+
+    {"workable": lines it could try now,
+     "hosts": {host: {"lines": n, "until": epoch}} for each host set aside,
+     "lines_held": lines set aside one by one (their host is not),
+     "lines_back": the first time one of those comes back, or None}.
+    A line counts under its host when both are set aside, because the host
+    is what the drip waits on first."""
+    until = state.get("deferred_until") or {}
+    out: dict = {"workable": 0, "hosts": {}, "lines_held": 0, "lines_back": None}
+    for url in urls:
+        host = None
+        if host_key is not None:
+            try:
+                host = host_key(url)
+            except Exception:
+                host = None
+        h_until = float(until.get(f"direct-host|{host}", 0) or 0) if host else 0.0
+        l_until = float(until.get(f"direct|{url}", 0) or 0)
+        if h_until > now_epoch:
+            slot = out["hosts"].setdefault(host, {"lines": 0, "until": h_until})
+            slot["lines"] += 1
+        elif l_until > now_epoch:
+            out["lines_held"] += 1
+            back = out["lines_back"]
+            out["lines_back"] = l_until if back is None else min(back, l_until)
+        else:
+            out["workable"] += 1
+    return out
+
+
+def direct_wait_sentence(waiting: dict, backoff_seconds: float | None) -> str:
+    """WO-2023: one plain sentence for when every waiting direct line is set
+    aside: which host, how many lines, until when."""
+    parts = [
+        f"{v['lines']} on {HOST_NAMES.get(h, h)} until"
+        f" {datetime.fromtimestamp(v['until']):%H:%M}"
+        for h, v in sorted(waiting["hosts"].items())
+    ]
+    if waiting["lines_held"]:
+        parts.append(
+            f"{waiting['lines_held']} set aside one by one until"
+            f" {datetime.fromtimestamp(waiting['lines_back']):%H:%M} or later"
+        )
+    held = sum(v["lines"] for v in waiting["hosts"].values()) + waiting["lines_held"]
+    sentence = f"All {held} waiting lines are set aside now: " + "; ".join(parts) + "."
+    if waiting["hosts"] and backoff_seconds:
+        sentence += (
+            f" The drip waits {backoff_seconds / 3600:.0f} hours on a host"
+            " after it refuses a file."
+        )
+    return sentence
+
+
+def direct_light(
+    colour: str,
+    reason: str,
+    *,
+    used: dict,
+    waiting: int | None,
+    direct_now: dict,
+    backoff_seconds: float | None,
+) -> tuple[str, str]:
+    """WO-2023: the direct lane's light after pick_window().
+
+    The light is graded on the hours it could work (idle hours, with no turn
+    at all, are left out). When every waiting line is set aside right now,
+    the reason says so precisely (host, lines, until when) after the grade.
+    Only when there was under one hour it could work is the light gray:
+    then there is nothing to grade, and the deferral is the whole story.
+    Before WO-2023 any "nothing workable right now" made it gray for the
+    whole 24 hours, hiding a day of real work (212 files on 2026-12-15)."""
+    if used.get("idle"):
+        reason += (
+            f" {used['idle']} hour(s) with no turn are left out: Render had"
+            " enough work, or every host left was set aside."
+        )
+    all_held = (
+        waiting
+        and not direct_now["workable"]
+        and (direct_now["hosts"] or direct_now["lines_held"])
+    )
+    if not all_held:
+        return colour, reason
+    note = direct_wait_sentence(direct_now, backoff_seconds)
+    if used.get("eff") is None:
+        return "gray", f"{note} It had under one hour it could work, so no grade."
+    return colour, f"{reason} Now: {note}"
+
+
+def tier3_done_sets(
+    yt_state: dict, vimeo_state: dict, direct_state: dict
+) -> tuple[set, set]:
+    """WO-2023: (fed, parked) URLs for sorting tier-3 lines.
+
+    Fed by any drip is done: the YouTube drip's `advance` drops a line any
+    sibling fed (sibling_fed_urls). Parked counts only the direct drip's
+    own list: the YouTube drip's state still lists lines its old direct lane
+    parked before the direct drip had its own process, and the direct drip
+    never reads that list, so it will try those lines (9 Google Drive lines
+    on 2026-12-15, counted as parked before)."""
+    fed: set = set()
+    for st in (yt_state, vimeo_state, direct_state):
+        fed.update(st.get("fed") or [])
+    return fed, set(direct_state.get("direct_parked") or [])
 
 
 def host_classify(url: str) -> tuple[bool, str]:
@@ -1416,11 +1533,7 @@ def main() -> int:
     git_fetch_main()
     from app.platforms.queue_probe import parse_queue_entry
 
-    fed: set[str] = set()
-    parked: set[str] = set()
-    for st in (yt_state, vimeo_state, direct_state):
-        fed.update(st.get("fed") or [])
-        parked.update(st.get("direct_parked") or [])
+    fed, parked = tier3_done_sets(yt_state, vimeo_state, direct_state)
     handed: set[str] = set()
     needs_yt = STATE_ROOT / "youtube_drip" / "needs_youtube.txt"
     if needs_yt.exists():
@@ -1435,7 +1548,6 @@ def main() -> int:
         )
 
     host_key = getattr(drip_mod, "direct_host_key", None)
-    direct_workable = 0  # direct-lane lines neither the line nor its host deferred
     qtext = git_show_main(QUEUE_REL)
     if qtext is None:
         problems.append("tier-3 queue not read from origin/main")
@@ -1447,10 +1559,6 @@ def main() -> int:
             continue  # already processed; `advance` drops it on the next PR
         q = classify_queue_line(entry.url, classify_url, handed=handed, parked=parked)
         members.append((q, line_identity(entry.url, entry.source_url), entry.url))
-        if QUEUE_LANE[q] == LANE_DIRECT and not direct_line_deferred(
-            entry.url, direct_state, host_key, now.timestamp()
-        ):
-            direct_workable += 1
 
     dtext = git_show_main(DEFERRED_REL)
     if dtext is None:
@@ -1477,6 +1585,15 @@ def main() -> int:
                 members.append((Q_ROBOTS, line_identity(url, None), url))
 
     assigned = assign_once(members)
+    # WO-2023: from the lines the direct queue rows kept (each meeting once),
+    # so the light's numbers are the rows' numbers
+    direct_now = direct_waiting(
+        [u for q in (Q_T3_DRIVE, Q_T3_OTHER) for u in assigned["kept"].get(q, [])],
+        direct_state,
+        host_key,
+        now.timestamp(),
+    )
+    direct_workable = direct_now["workable"]
     unlisted = residual_unlisted(
         stats.get("backlog_no_transcript") if stats else None, named_pages
     )
@@ -1721,11 +1838,12 @@ def main() -> int:
                 capacity = float(vimeo_audio_cap)
             else:
                 capacity = turns_capacity(word)
-            work_waiting = (
-                # WO-2000: a line (or its whole host) the direct drip has
-                # deferred is not work it can do now
-                (direct_workable > 0) if lane == LANE_DIRECT else lane_had_work(lane)
-            )
+            # WO-2023: the direct lane too. Its hours with no turn at all
+            # (the Render gate, or every host left set aside) come out as
+            # idle hours below, so a deferral now no longer wipes out the
+            # hours it did work. Before this, "nothing workable right now"
+            # graded the whole 24 hours as 0 hours and hid 212 files fed.
+            work_waiting = lane_had_work(lane)
             waiting_for_light = (
                 row["waiting"]
                 if lane != LANE_YT
@@ -1803,18 +1921,29 @@ def main() -> int:
                 full=full, since_restart=since_r, restarted_at=restart
             )
             used = since_r if window == "since restart" else full
-            if lane == LANE_DIRECT and row["waiting"] and not direct_workable:
-                colour, reason = (
-                    "gray",
-                    "Every waiting line, or its host, is deferred for now.",
-                )
-            elif lane == LANE_DIRECT and used["idle"]:
-                reason += (
-                    f" {used['idle']} hour(s) with no turn: Render had enough"
-                    " work, or the hosts left were deferred."
-                )
             if lane == LANE_DIRECT:
+                colour, reason = direct_light(
+                    colour,
+                    reason,
+                    used=used,
+                    waiting=row["waiting"],
+                    direct_now=direct_now,
+                    backoff_seconds=getattr(
+                        drip_mod, "DIRECT_HOST_BACKOFF_SECONDS", None
+                    ),
+                )
                 row["workable_now"] = direct_workable
+                row["deferred_hosts_now"] = {
+                    h: {
+                        "lines": v["lines"],
+                        "until": datetime.fromtimestamp(v["until"]).strftime(
+                            "%Y-%m-%d %H:%M"
+                        ),
+                    }
+                    for h, v in sorted(direct_now["hosts"].items())
+                }
+                row["lines_set_aside_now"] = direct_now["lines_held"]
+                row["parked_in_queue"] = queues_now.get(Q_T3_PARKED)
             if work_from is not None:
                 # WO-2004: when its work first waited (vimeo_audio_work_from)
                 row["work_waiting_since"] = work_from.strftime(TS_FMT)
