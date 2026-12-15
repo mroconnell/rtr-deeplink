@@ -72479,3 +72479,13 @@ robots.txt is still checked first, and the Whisper path keeps its own daily cap.
 **Checked.** `test_finished_audio_job_is_on_disk_before_the_lanes_run` reads the state file from inside the first lane, which is what a restart at that moment would read.
 
 **Still true.** A restart *while* a job is running still loses that job, and the next start downloads the page again. The job runs in memory, so there is nothing to save until it ends.
+
+## [Done 2026-12-15] WO-2024: three test pages from `tests/test_resolve_hints.py` were live on the production Archive
+
+**What happened.** WO-2024 rebuilt the drip dashboard's 27 stuck YouTube pages. 3 of the 5 "video gone" pages were not real meetings. They were pages 12724, 12725 and 12726 (slugs `westminster-md-2026-03-19-march-19-2026-planning-and-zoning-commission-meeting`, `2026-03-19-planning-and-zoning-commission`, `the-video-s-own-real-title`). They held the fake YouTube ids `hintTest001` to `hintTest003` from that test file. All three were created 2026-10-08 12:50 UTC, within one second, with `gov_id` `rtr:unknown:www.youtube.com`.
+
+**Fix.** With Ryan's OK, deleted on 2026-12-15 with `POST /internal/admin/delete-pages`. A dry run found exactly these 3 and nothing else; then 3 were deleted. A second dry run afterwards returned all three slugs as `not_found`.
+
+**Still open.** How a test run reached production is not known. That question stays in `BACKLOG.md` ("A test run wrote three pages to the production Archive on 2026-10-08").
+
+**Records.** `reports/wo2024_stuck_youtube_pages/stuck_pages_2026-12-15.csv` lists all 27 stuck pages, the coverage of each government, and the last Whisper result.
