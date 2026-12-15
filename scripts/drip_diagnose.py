@@ -394,9 +394,12 @@ def check_running(row, drip, now, findings):
     )
 
 
-def _clears_at(times: list[datetime]) -> str:
-    """When the last of these leaves the 24-hour window."""
-    return hhmm(max(times) + timedelta(hours=24)) if times else ""
+def _clears_at(times: list[datetime], latest: datetime) -> str:
+    """When the last of these leaves the 24-hour window. WO-2020: never
+    blank. Everything counted happened before the restart, so `latest`
+    (the restart) is the fallback: it is gone from the window 24 hours
+    after that at the latest."""
+    return hhmm(max(times or [latest]) + timedelta(hours=24))
 
 
 def _blocks_qualify(events, start: datetime, now: datetime) -> tuple[bool, float]:
@@ -424,7 +427,9 @@ def check_blocks(row, drip, since, now, findings, restart: datetime | None = Non
         post_ok, post_h = _blocks_qualify(post, restart, now)
         if not post_ok:
             if full_ok:
-                pre = [e for e in events if e[0] < restart and e[0] >= since]
+                # WO-2020: a block that began before the window but ran
+                # into it still counts in the 24-hour hours; keep it.
+                pre = [e for e in events if e[0] < restart]
                 findings.append(
                     finding(
                         lane,
@@ -443,7 +448,7 @@ def check_blocks(row, drip, since, now, findings, restart: datetime | None = Non
                         action=f"Every block came before the drip restarted at"
                         f" {hhmm(restart)}; it has not been blocked since. The"
                         " 24-hour figures count them until they leave the"
-                        f" window (about {_clears_at([e[0] for e in pre])}),"
+                        f" window (about {_clears_at([e[1] for e in pre], restart)}),"
                         " so this clears itself. Nothing to fix.",
                     )
                 )
@@ -567,7 +572,7 @@ def check_churn(row, turns, findings, restart: datetime | None = None):
                         f" at {hhmm(restart)}; since then it has made {len(post)}"
                         f" turns and {post_repeats} repeats. The 24-hour light"
                         " counts the old repeats until they leave the window"
-                        f" (about {_clears_at([t[0] for t in pre])}), so this"
+                        f" (about {_clears_at([t[0] for t in pre], restart)}), so this"
                         " clears itself.",
                     )
                 )
@@ -805,11 +810,39 @@ def check_lane_reporting(row, findings):
         )
 
 
+# WO-2020: lines that go to a drip-Mac lane, not to the Render workers
+# (WO-2006's rule leaves them parked).
+DRIP_MAC_HOSTS = ("youtu", "vimeo", "civicweb")
+
+
+def split_deferred(deferred_lines: list[str]) -> dict:
+    """WO-2020: the long meetings file split by Ryan's WO-2006 rule
+    (2026-12-14, BACKLOG.md Standing decisions): a parked line may go back
+    to the tier-3 queue while the Render workers are idle when it carries a
+    gov_id and reaches Render. Lines with no gov_id stay parked, and so do
+    YouTube, Vimeo and CivicWeb lines (drip-Mac lanes)."""
+    from app.platforms.queue_probe import parse_queue_entry
+
+    out = {"requeue_now": 0, "no_gov_id": 0, "drip_mac_lane": 0}
+    for ln in deferred_lines:
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        e = parse_queue_entry(ln.strip())
+        if any(h in e.url.lower() for h in DRIP_MAC_HOSTS):
+            out["drip_mac_lane"] += 1
+        elif not e.gov_id:
+            out["no_gov_id"] += 1
+        else:
+            out["requeue_now"] += 1
+    return out
+
+
 def check_render_starved(row, queues, deferred_lines, findings):
     """The Render workers had less than a day of work while meetings sit
-    in no lane. Only meetings that are not YouTube are counted for the long
-    meetings file: the Render workers never take a YouTube page
-    (maybe_generate_batch_auto_jobs() skips video_format == "youtube")."""
+    in no lane. For the long meetings file, only lines WO-2006 lets back
+    count as work it could take: a gov_id and a host Render reaches (the
+    Render workers never take a YouTube page:
+    maybe_generate_batch_auto_jobs() skips video_format == "youtube")."""
     if not row.get("starved"):
         return
     by_name = {q["queue"]: q.get("waiting_now") or 0 for q in queues}
@@ -820,21 +853,44 @@ def check_render_starved(row, queues, deferred_lines, findings):
         "chunks_waiting_estimate": row.get("chunks_waiting_estimate"),
     }
     other = {}
+    parts = None
     if deferred_lines is not None:
-        urls = [
-            ln.split("\t", 1)[0].strip()
-            for ln in deferred_lines
-            if ln.strip() and not ln.startswith("#")
-        ]
-        other[snap.Q_DEFERRED] = sum(1 for u in urls if "youtu" not in u.lower())
-        numbers["long_meetings_youtube_left_out"] = len(urls) - other[snap.Q_DEFERRED]
+        parts = split_deferred(deferred_lines)
+        other[snap.Q_DEFERRED] = parts["requeue_now"]
+        numbers["long_meetings_requeue_now"] = parts["requeue_now"]
+        numbers["long_meetings_no_gov_id"] = parts["no_gov_id"]
+        numbers["long_meetings_drip_mac_lane"] = parts["drip_mac_lane"]
     for q in (snap.Q_RESTING, snap.Q_UNLISTED):
         if by_name.get(q):
             other[q] = by_name[q]
     other = {k: v for k, v in other.items() if v}
-    if not other:
+    no_gov = parts["no_gov_id"] if parts else 0
+    if not other and not no_gov:
         return
     numbers["meetings_in_no_lane_it_could_take"] = other
+    said = ["The Render workers sat mostly idle while meetings wait in no lane."]
+    if other.get(snap.Q_DEFERRED):
+        said.append(
+            f"{other[snap.Q_DEFERRED]} long meetings carry a gov_id and reach"
+            " Render: Ryan's WO-2006 rule lets them go back to the tier-3"
+            " queue now, with append_queue_line(), while Render is idle."
+        )
+    if no_gov:
+        said.append(
+            f"{no_gov} long meetings stay parked because they have no gov_id."
+            " WO-2006 re-queues only lines that carry one, so each needs its"
+            " government found first."
+        )
+    if other.get(snap.Q_RESTING):
+        said.append(
+            f"{other[snap.Q_RESTING]} resting pages wait out the Archive's"
+            " cooldown after failed tries."
+        )
+    if other.get(snap.Q_UNLISTED):
+        said.append(
+            f"{other[snap.Q_UNLISTED]} pages are in no list the snapshot reads."
+        )
+    said.append("Decide which of these to route to Render.")
     findings.append(
         finding(
             row["lane"],
@@ -844,23 +900,76 @@ def check_render_starved(row, queues, deferred_lines, findings):
             kind="decision",
             numbers=numbers,
             examples=[row.get("light_reason", "")],
-            action="The Render workers sat mostly idle while meetings wait in"
-            " no lane. Decide whether to route some of them to Render: the"
-            " long meetings file is held back by Ryan's WO-299 rule (re-queue"
-            " only when the tier-3 queue is empty), and resting pages wait out"
-            " the Archive's cooldown after failed tries.",
+            action=" ".join(said),
         )
     )
 
 
+# WO-2020: why a YouTube page is still stuck after WO-2005 widened the
+# audio lane's intake. Keys are the snapshot's (snap.stuck_reasons()).
+STUCK_WHY = {
+    "whisper_fixable_not_queued": "have a reason Whisper can fix but are not"
+    " in the audio queue yet",
+    "whisper_already_tried": "were already tried by Whisper (audio_done; a"
+    " page is never queued twice)",
+    "video_gone": "are gone videos",
+    "video_unplayable": "are live events not started yet",
+    "other_language_captions": "have captions only in another language"
+    " (sent back to the captions lane once)",
+    "other": "failed for a reason not about the video (a timeout or an Archive error)",
+    "no_reason_recorded": "have no reason recorded in state.json or drip.log",
+}
+
+
 def check_youtube_stuck(queues, findings):
-    """YouTube pages whose captions were tried and failed or were skipped
-    for a reason other than "captions are disabled": the audio lane only
-    queues a page on that one reason (youtube_drip.lane_captions), so no
-    lane ever sends these to Whisper."""
-    n = next((q["waiting_now"] for q in queues if q["queue"] == snap.Q_YT_STUCK), 0)
+    """YouTube pages whose captions were tried, did not ingest, and are in
+    no queue. WO-2005 (PR #2261) sends every reason Whisper can fix to the
+    audio lane, so what is left is mostly not Whisper's. WO-2020: the
+    snapshot counts the reasons (the queue row's "reasons"); this finding
+    reports them and asks for work only where there is some."""
+    row = next((q for q in queues if q["queue"] == snap.Q_YT_STUCK), None) or {}
+    n = row.get("waiting_now") or 0
     if not n:
         return
+    reasons = {k: v for k, v in (row.get("reasons") or {}).items() if v}
+    numbers = {"waiting_now": n, **{f"reason_{k}": v for k, v in reasons.items()}}
+    if not reasons:
+        kind = "reporting"
+        action = (
+            "The snapshot did not count why these pages are stuck. Rerun it"
+            " on code with WO-2020 to see the reasons."
+        )
+    else:
+        listed = "; ".join(
+            f"{v} {STUCK_WHY.get(k, k)}"
+            for k, v in sorted(reasons.items(), key=lambda kv: -kv[1])
+        )
+        fixable = reasons.get("whisper_fixable_not_queued", 0)
+        tried = reasons.get("whisper_already_tried", 0)
+        if fixable:
+            kind = "one-off"
+            action = (
+                f"Why they are stuck: {listed}. The {fixable} Whisper can fix"
+                " should already be in the audio queue: the drip queues them"
+                " on each captions result and on start"
+                " (requeue_stuck_for_audio). Restart the YouTube drip once;"
+                " if they are still here, that code has a gap."
+            )
+        elif tried:
+            kind = "decision"
+            action = (
+                f"Why they are stuck: {listed}. The audio lane already takes"
+                " every reason Whisper can fix (WO-2005), so no code change is"
+                f" due. Decide whether the {tried} pages Whisper already tried"
+                " need a person."
+            )
+        else:
+            kind = "reporting"
+            action = (
+                f"Why they are stuck: {listed}. None of these is Whisper's to"
+                " fix, and the audio lane already takes every reason that is"
+                " (WO-2005). Nothing to fix."
+            )
     findings.append(
         finding(
             snap.LANE_NONE,
@@ -868,12 +977,9 @@ def check_youtube_stuck(queues, findings):
             snap.Q_YT_STUCK,
             queue=snap.Q_YT_STUCK,
             severity="yellow",
-            kind="long-term",
-            numbers={"waiting_now": n},
-            action="The audio lane only takes a page whose captions are"
-            " disabled, so a page whose captions failed or were skipped for"
-            " another reason is never sent to Whisper. Widen the audio lane's"
-            " intake in youtube_drip.py, within its 3-downloads-a-day cap.",
+            kind=kind,
+            numbers=numbers,
+            action=action,
         )
     )
 

@@ -751,17 +751,47 @@ def attribute_wanted(
     return out
 
 
+COUNTER_KEY = "render_chunks_completed_all_time"
+COUNTER_MIN_HOURS, COUNTER_MAX_HOURS = 18, 30
+
+
+def counters_baseline(history: list[dict], now: datetime) -> tuple[dict, float | None]:
+    """WO-2020: (counters, hours old) of the snapshot to measure the Render
+    workers' chunks against. The snapshot runs at uneven times, so one
+    exactly 24 hours old rarely exists: take the oldest snapshot between 18
+    and 30 hours old that carries the chunk counter, and the caller scales
+    the change to 24 hours. ({}, None) when none exists."""
+    best = None
+    for h in history:
+        if (h.get("counters") or {}).get(COUNTER_KEY) is None:
+            continue
+        try:
+            at = datetime.fromisoformat(h["at"])
+        except (KeyError, ValueError):
+            continue
+        if (at.tzinfo is None) != (now.tzinfo is None):
+            at = at.replace(tzinfo=now.tzinfo)
+        age = (now - at).total_seconds() / 3600
+        if COUNTER_MIN_HOURS <= age <= COUNTER_MAX_HOURS and (
+            best is None or age > best[1]
+        ):
+            best = (h["counters"], age)
+    return best if best else ({}, None)
+
+
 def render_lane(
     *,
     stats: dict | None,
     prev_counters: dict,
     waiting: int | None,
     had_work: bool,
+    prev_hours: float | None = 24.0,
 ) -> dict:
     """WO-2001: the Render workers' lane row fields, graded in audio chunks.
 
     work done = the change in cumulative_chunks_completed_all_time between
-    this snapshot and the one 24 hours ago (history.jsonl's "counters").
+    this snapshot and the one counters_baseline() picks (18 to 30 hours
+    old), scaled to 24 hours (prev_hours is how old that snapshot is).
     hours with work = 24 when its queue held pages now or 24 hours ago,
     else 0 (snapshots are too sparse to say more).
     Starved = the work waiting is under one day of capacity: the waiting
@@ -769,8 +799,18 @@ def render_lane(
     in active jobs. Its light is then gray: the workers cannot be graded
     on work they were not given."""
     cur = (stats or {}).get("cumulative_chunks_completed_all_time")
-    prev = prev_counters.get("render_chunks_completed_all_time")
-    done = (cur - prev) if (cur is not None and prev is not None) else None
+    prev = prev_counters.get(COUNTER_KEY)
+    done = None
+    scaled_note = ""
+    if cur is not None and prev is not None and prev_hours:
+        done = cur - prev
+        if abs(prev_hours - 24) >= 0.1:
+            raw = done
+            done = round(raw * 24 / prev_hours)
+            scaled_note = (
+                f" (scaled to 24 hours from {raw} chunks in the"
+                f" {prev_hours:.1f} hours since the oldest usable snapshot)"
+            )
     capacity = float(RENDER_CHUNKS_PER_DAY)
     hours = 24.0 if had_work else 0.0
     expected, eff = efficiency(capacity, done, hours)
@@ -794,12 +834,12 @@ def render_lane(
         colour = "gray"
         reason = (
             f"Starved: only {waiting or 0} pages it can take; it finished"
-            f" {done_txt} chunks in the last 24 hours."
+            f" {done_txt} chunks in the last 24 hours{scaled_note}."
         )
     elif done is None:
         colour, reason = (
             "gray",
-            "Chunks finished shows once a snapshot from 24 hours ago carries"
+            "Chunks finished shows once a snapshot 18 to 30 hours old carries"
             " the chunk counter.",
         )
     else:
@@ -810,6 +850,8 @@ def render_lane(
             blocked_hours=0,
             eff=eff,
         )
+        if scaled_note:
+            reason = reason.rstrip(".") + scaled_note + "."
     return {
         "unit": "audio chunks",
         "capacity_per_day": capacity,
@@ -891,12 +933,14 @@ def assign_once(members: list[tuple[str, str | None, str]]) -> dict:
     owner: dict[str, str] = {}
     counts: Counter = Counter()
     dup_ids: dict[str, list[str]] = {}
-    for queue, ident, _label in ordered:
+    kept: dict[str, list[str]] = {}
+    for queue, ident, label in ordered:
         if ident in owner:
             dup_ids.setdefault(ident, [owner[ident]]).append(queue)
             continue
         owner[ident] = queue
         counts[queue] += 1
+        kept.setdefault(queue, []).append(label)
     examples = [
         f"{ident}: kept in '{qs[0]}', also in '" + "', '".join(qs[1:]) + "'"
         for ident, qs in list(dup_ids.items())[:5]
@@ -907,7 +951,53 @@ def assign_once(members: list[tuple[str, str | None, str]]) -> dict:
         "examples": examples,
         "not_attributed": sum(1 for m in members if m[1] is None),
         "distinct": set(owner),
+        # WO-2020: the labels (slugs, URLs) each queue kept, in order
+        "kept": kept,
     }
+
+
+def caption_log_details(drip_mod) -> dict[str, str]:
+    """The captions lane's last detail per slug from the YouTube drip's
+    logs, read the way the drip reads them on start (stdout_*.log oldest
+    first, then drip.log). {} when youtube_drip is not importable."""
+    read = getattr(drip_mod, "caption_details_from_logs", None)
+    if read is None:
+        return {}
+    folder = STATE_ROOT / "youtube_drip"
+    return read(sorted(folder.glob("stdout_*.log")) + [folder / "drip.log"])
+
+
+def stuck_reasons(
+    slugs: list[str],
+    yt_state: dict,
+    log_details: dict[str, str],
+    classify,
+) -> dict[str, int]:
+    """WO-2020: why each page in "YouTube pages stuck" is still stuck after
+    WO-2005 (PR #2261) widened the audio lane's intake. `classify` is
+    youtube_drip.classify_caption_detail; the detail is state.json's
+    captions_detail, else the last captions line in drip.log (the drip
+    reads both the same way on start).
+
+    Keys: whisper_already_tried (in audio_done, never queued twice),
+    whisper_fixable_not_queued (a reason Whisper can fix, yet not queued:
+    a gap), the classifier's own reason for the rest (video_gone,
+    video_unplayable, other_language_captions, other), and
+    no_reason_recorded."""
+    out: Counter = Counter()
+    audio_done = yt_state.get("audio_done") or {}
+    details = yt_state.get("captions_detail") or {}
+    for slug in slugs:
+        if slug in audio_done:
+            out["whisper_already_tried"] += 1
+            continue
+        detail = details.get(slug) or log_details.get(slug)
+        if not detail or classify is None:
+            out["no_reason_recorded"] += 1
+            continue
+        reason, to_audio = classify(detail)
+        out["whisper_fixable_not_queued" if to_audio else reason] += 1
+    return dict(out)
 
 
 def residual_unlisted(no_transcript_total: int | None, named_pages: set) -> int | None:
@@ -1432,7 +1522,7 @@ def main() -> int:
     target = (now - timedelta(hours=24)).isoformat(timespec="minutes")
     old = [h for h in history if h["at"] <= target]
     then = old[-1]["queues"] if old else {}
-    then_counters = (old[-1].get("counters") or {}) if old else {}
+    then_counters, counters_hours = counters_baseline(history, now)
     then_source = f"snapshot {old[-1]['at']}" if old else ""
     queues = []
     for q, lane, unit in QUEUES:
@@ -1447,6 +1537,13 @@ def main() -> int:
         }
         if q == Q_UNLISTED:
             row["note"] = unlisted_note(bool(resting_rules))
+        if q == Q_YT_STUCK and n:
+            row["reasons"] = stuck_reasons(
+                assigned["kept"].get(Q_YT_STUCK, []),
+                yt_state,
+                caption_log_details(drip_mod),
+                getattr(drip_mod, "classify_caption_detail", None),
+            )
         queues.append(row)
 
     counters = {
@@ -1768,6 +1865,7 @@ def main() -> int:
                 **render_lane(
                     stats=stats,
                     prev_counters=then_counters,
+                    prev_hours=counters_hours,
                     waiting=row["waiting"],
                     had_work=lane_had_work(lane),
                 ),
