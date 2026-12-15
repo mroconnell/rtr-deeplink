@@ -6,10 +6,12 @@ field names the real /internal/transcription-backlog answer and
 ~/.rtr/youtube_drip/state.json carry (slug, platform, video_format,
 video_url, source_url_normalized; audio_queue[].slug, captions_done,
 vimeo_done) and the real drip.log line shapes seen on 2026-12-14. No real
-meeting is asserted to exist.
+meeting is asserted to exist. The WO-2020 tests near the end are the
+exception: they use real history.jsonl counters and real drip-log lines.
 """
 
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from scripts import drip_dashboard_snapshot as snap
 
@@ -340,6 +342,99 @@ def test_render_lane_with_a_full_queue_gets_a_real_light():
     assert row["starved"] is False
     assert row["efficiency"] == round(1600 / 1788, 2)
     assert row["light"] == "green"
+
+
+# WO-2020: the real history.jsonl counters of 2026-12-14/15 (queues left
+# out). No snapshot was exactly 24 hours before the 2026-12-15 08:07 run,
+# and the one just over 24 hours old (07:37) predates the chunk counter, so
+# the lane read "an unknown number of chunks".
+REAL_HISTORY = [
+    {"at": "2026-12-13T07:37", "queues": {}},
+    {"at": "2026-12-14T07:37", "queues": {}},
+    {
+        "at": "2026-12-14T10:06",
+        "counters": {
+            "render_jobs_completed_all_time": 5852,
+            "render_chunks_completed_all_time": 72956,
+        },
+    },
+    {
+        "at": "2026-12-14T10:52",
+        "counters": {
+            "render_jobs_completed_all_time": 5861,
+            "render_chunks_completed_all_time": 72990,
+        },
+    },
+]
+
+
+def test_counters_baseline_takes_the_oldest_snapshot_18_to_30_hours_old():
+    now = datetime(2026, 12, 15, 8, 7)
+    counters, hours = snap.counters_baseline(REAL_HISTORY, now)
+    assert counters["render_chunks_completed_all_time"] == 72956
+    assert round(hours, 2) == 22.02
+    # none in range -> nothing, and the lane stays gray
+    assert snap.counters_baseline(REAL_HISTORY, datetime(2026, 12, 14, 12, 0)) == (
+        {},
+        None,
+    )
+
+
+def test_render_lane_scales_a_22_hour_change_to_24_hours_and_says_so():
+    now = datetime(2026, 12, 15, 8, 7)
+    prev, hours = snap.counters_baseline(REAL_HISTORY, now)
+    stats = {
+        "remaining_chunks_in_active_jobs": 0,
+        "cumulative_chunks_completed_all_time": 73691,
+        "cumulative_jobs_completed_all_time": 5954,
+    }
+    row = snap.render_lane(
+        stats=stats, prev_counters=prev, prev_hours=hours, waiting=0, had_work=False
+    )
+    assert row["work_done_24h"] == round(735 * 24 / hours) == 801
+    assert row["light"] == "gray" and "unknown" not in row["light_reason"]
+    assert (
+        "scaled to 24 hours from 735 chunks in the 22.0 hours" in (row["light_reason"])
+    )
+    # no usable snapshot: still gray, still says it does not know
+    row = snap.render_lane(
+        stats=stats, prev_counters={}, prev_hours=None, waiting=0, had_work=False
+    )
+    assert row["work_done_24h"] is None
+    assert "an unknown number of chunks" in row["light_reason"]
+
+
+def test_stuck_reasons_from_real_captions_lines():
+    # WO-2020: the real drip-log details WO-2005's tests use
+    # (tests/fixtures/youtube_drip/wo2005_drip_log_excerpt.log), classified
+    # by the drip's own rules.
+    from scripts import youtube_drip as yd
+
+    log = (
+        Path(__file__).parent
+        / "fixtures"
+        / "youtube_drip"
+        / "wo2005_drip_log_excerpt.log"
+    )
+    details = yd.caption_details_from_logs([log])
+    slugs = sorted(details) + ["tried-by-whisper", "no-record"]
+    state = {"audio_done": {"tried-by-whisper": "skipped"}}
+    got = snap.stuck_reasons(slugs, state, details, yd.classify_caption_detail)
+    assert got == {
+        "video_unplayable": 1,
+        "other_language_captions": 2,
+        # captions disabled (Middletown, Albion): a gap if left in "stuck"
+        "whisper_fixable_not_queued": 2,
+        "video_gone": 1,
+        "other": 1,
+        "whisper_already_tried": 1,
+        "no_reason_recorded": 1,
+    }
+    # state.json's captions_detail wins over the log
+    state["captions_detail"] = {"no-record": "VideoUnavailable: gone"}
+    assert snap.stuck_reasons(["no-record"], state, {}, yd.classify_caption_detail) == {
+        "video_gone": 1
+    }
 
 
 def test_unlisted_note_says_why_resting_is_not_known_yet():

@@ -8,7 +8,8 @@ hourly.json, meta.json) and the ones ~/.rtr/*_drip/state.json carries
 lines copy the shapes seen in ~/.rtr/{youtube,vimeo,direct}_drip/drip.log on
 2026-12-13/14 (a Vimeo BLOCK line, a WO-2000 direct RETRY LATER line, a
 leads verdict line). The slugs, hosts and file ids are made up; no real
-meeting is asserted to exist.
+meeting is asserted to exist. The WO-2020 tests at the end are the
+exception: their log and queue lines are copied verbatim from real files.
 """
 
 import json
@@ -351,14 +352,16 @@ def test_starved_render_lane_with_meetings_in_no_lane_needs_work_routed():
         snap.Q_DEFERRED: 2,
         snap.Q_UNLISTED: 150,
     }
-    assert n["long_meetings_youtube_left_out"] == 1
+    # WO-2020: the YouTube line goes to a drip-Mac lane (WO-2006 leaves it)
+    assert n["long_meetings_drip_mac_lane"] == 1
 
 
-def test_stuck_youtube_pages_are_a_long_term_finding():
+def test_stuck_youtube_pages_with_no_reason_count_are_a_reporting_finding():
+    # WO-2020: a snapshot from before WO-2020 carries no reasons
     queues = [_q(snap.Q_YT_STUCK, snap.LANE_NONE, 29)]
     res = dx.run_checks(_dashboard([_lane(snap.LANE_YT)], queues=queues), {})
     f = [x for x in res["findings"] if x["check"] == "YouTube pages no lane takes"]
-    assert len(f) == 1 and f[0]["kind"] == "long-term"
+    assert len(f) == 1 and f[0]["kind"] == "reporting"
 
 
 def test_scrub_masks_signed_url_parameters():
@@ -496,3 +499,151 @@ def test_vimeo_audio_is_not_idle_before_its_work_arrived():
     )
     res = dx.run_checks(_dashboard([row]), {"vimeo_drip": _drip([], state)})
     assert [x for x in res["findings"] if x["check"].startswith("idle")] == []
+
+
+# ---- WO-2020: stale text and gaps, on real lines --------------------------
+# These lines are copied verbatim from ~/.rtr/vimeo_drip/drip.log and
+# scripts/tier3_long_meetings_deferred.txt (origin/main, 2026-12-15), and
+# the times are the 2026-12-15 08:08 dashboard run's.
+
+REAL_NOW = datetime(2026, 12, 15, 8, 8, 23)
+REAL_SINCE = datetime(2026, 12, 14, 8, 7)
+REAL_VIMEO_LINES = [
+    "[2026-12-14 03:50:13] BLOCK (vimeo_blocked_until): sleeping 240 min --"
+    " city-of-rancho-cucamonga-ca-2021-04-22-2021-04-21-ccm-reg-mp4: vimeo"
+    " captions fallback: plain-fetch route: player page returned a challenge"
+    " (HTTP 401) (video 540243027)",
+    "[2026-12-14 07:50:21] BLOCK (vimeo_blocked_until): sleeping 240 min --"
+    " town-of-amherst-2026-08-27-hdc-august-27-2026: vimeo captions fallback:"
+    " plain-fetch route: player page returned a challenge (HTTP 401) (video"
+    " 1222112039)",
+    "[2026-12-14 10:17:41] drip start: lanes=vimeo,feed spacing=180s"
+    " audio/day=3 dry_run=False state=/Users/oldmcclaude/.rtr/vimeo_drip",
+]
+
+
+def test_block_that_began_before_the_window_still_gives_a_clear_time():
+    # The 07:50 block began before the 08:07 window start and ran until the
+    # 10:17 restart: 2.2 of the 24 hours. The finding used to drop it and
+    # print "(about )".
+    meta = {
+        "at": REAL_NOW.isoformat(timespec="seconds"),
+        "window_start": REAL_SINCE.isoformat(timespec="minutes"),
+    }
+    row = _lane(
+        snap.LANE_VIMEO,
+        light="red",
+        waiting=22,
+        last_log_line=(REAL_NOW - timedelta(minutes=2)).strftime(snap.TS_FMT),
+    )
+    hours = [
+        {
+            "hour": (REAL_SINCE + timedelta(hours=i)).strftime("%Y-%m-%d %H:00"),
+            "lane": snap.LANE_VIMEO,
+            "step": "x",
+            "outcome": "done",
+            "count": 1,
+        }
+        for i in range(25)
+    ]
+    res = dx.run_checks(
+        _dashboard([row], meta=meta, hourly=hours),
+        {"vimeo_drip": _drip(REAL_VIMEO_LINES)},
+    )
+    f = {x["check"]: x for x in res["findings"]}["blocked before restart"]
+    n = f["evidence"]["numbers"]
+    assert n["blocks_24h"] == 1 and n["hours_blocked_of_24"] == 2.2
+    assert "(about )" not in f["suggested_action"]
+    # the block ended at the restart, so it leaves the window 24 hours later
+    assert "(about 2026-12-15 10:17)" in f["suggested_action"]
+
+
+REAL_DEFERRED = [
+    "# WO-2006 (Ryan, 2026-12-14): parked lines may be re-queued when the"
+    " Render workers are idle, not only when the queue is empty.",
+    "https://comptoncity.granicus.com/MediaPlayer.php?view_id=2&clip_id=2264"
+    "\t\t\t\t5:00:03\t",
+    "https://www.youtube.com/watch?v=AumDIgXZnBc\t\trtr:ca:ns:municipality-of"
+    "-the-county-of-pictou\tMunicipality of the County of Pictou, NS\t1:48:25"
+    "\tCouncil meeting 2025-11-18",
+    "https://hartford.civicweb.net/Portal/MeetingInformation.aspx?Id=3385\t\t"
+    "us:place:0937000\tHartford, CT\t\t",
+    # one of the 50 lines WO-2006 moved back (git show 606f7f4e)
+    "https://sanramonca.iqm2.com/Citizens/Detail_LegiFile.aspx?Frame=&MeetingID"
+    "=5139&MediaPosition=409.779&ID=4653&CssClass=\t\tus:place:0668378\t"
+    "San Ramon, CA\t2:48:53\tCity Council Regular Meeting",
+]
+
+
+def test_long_meetings_are_split_by_the_wo2006_rule():
+    assert dx.split_deferred(REAL_DEFERRED) == {
+        "requeue_now": 1,
+        "no_gov_id": 1,
+        "drip_mac_lane": 2,
+    }
+
+
+def test_render_finding_cites_wo2006_not_wo299():
+    row = _lane(
+        snap.LANE_RENDER,
+        light="gray",
+        waiting=0,
+        starved=True,
+        capacity_per_day=1788.0,
+        chunks_waiting_estimate=0,
+    )
+    res = dx.run_checks(
+        _dashboard([row], queues=[_q(snap.Q_DEFERRED, snap.LANE_NONE, 5)]),
+        {},
+        deferred_lines=REAL_DEFERRED,
+    )
+    f = [x for x in res["findings"] if x["check"] == "needs work routed to it"]
+    assert len(f) == 1
+    act = f[0]["suggested_action"]
+    assert "WO-299" not in act and "tier-3 queue is empty" not in act
+    assert "1 long meetings carry a gov_id" in act and "WO-2006" in act
+    assert "1 long meetings stay parked because they have no gov_id" in act
+    n = f[0]["evidence"]["numbers"]
+    assert n["meetings_in_no_lane_it_could_take"] == {snap.Q_DEFERRED: 1}
+
+
+def test_render_finding_with_only_unidentified_long_meetings_still_reports():
+    row = _lane(snap.LANE_RENDER, waiting=0, starved=True, chunks_waiting_estimate=0)
+    res = dx.run_checks(_dashboard([row]), {}, deferred_lines=REAL_DEFERRED[:3])
+    f = [x for x in res["findings"] if x["check"] == "needs work routed to it"]
+    assert len(f) == 1
+    assert "carry a gov_id and reach" not in f[0]["suggested_action"]
+
+
+def _stuck(n, reasons):
+    q = _q(snap.Q_YT_STUCK, snap.LANE_NONE, n)
+    q["reasons"] = reasons
+    return [q]
+
+
+def test_stuck_youtube_finding_reports_reasons_and_asks_no_wo2005_work():
+    queues = _stuck(27, {"whisper_already_tried": 20, "video_gone": 4, "other": 3})
+    res = dx.run_checks(_dashboard([_lane(snap.LANE_YT)], queues=queues), {})
+    f = [x for x in res["findings"] if x["check"] == "YouTube pages no lane takes"]
+    assert len(f) == 1 and f[0]["kind"] == "decision"
+    act = f[0]["suggested_action"]
+    assert "Widen" not in act and "3-downloads" not in act
+    assert act.startswith("Why they are stuck: 20 were already tried by Whisper")
+    assert "no code change is due" in act
+    assert f[0]["evidence"]["numbers"]["reason_video_gone"] == 4
+
+
+def test_stuck_youtube_pages_whisper_could_fix_are_a_one_off():
+    queues = _stuck(5, {"whisper_fixable_not_queued": 2, "video_gone": 3})
+    res = dx.run_checks(_dashboard([_lane(snap.LANE_YT)], queues=queues), {})
+    f = [x for x in res["findings"] if x["check"] == "YouTube pages no lane takes"]
+    assert f[0]["kind"] == "one-off"
+    assert "requeue_stuck_for_audio" in f[0]["suggested_action"]
+
+
+def test_stuck_youtube_pages_that_are_not_whisper_s_need_nothing():
+    queues = _stuck(3, {"video_gone": 3})
+    res = dx.run_checks(_dashboard([_lane(snap.LANE_YT)], queues=queues), {})
+    f = [x for x in res["findings"] if x["check"] == "YouTube pages no lane takes"]
+    assert f[0]["kind"] == "reporting"
+    assert f[0]["suggested_action"].endswith("Nothing to fix.")
