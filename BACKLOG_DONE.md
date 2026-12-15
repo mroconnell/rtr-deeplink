@@ -72440,3 +72440,42 @@ The `TranscriptsDisabled` pages were missed because that path's detail never say
 **Checked.** 20 tests in `tests/test_youtube_drip_wo2005.py` on real detail lines copied from `drip.log` (`tests/fixtures/youtube_drip/wo2005_drip_log_excerpt.log`); 3 `pick_transcript()` tests in `tests/test_fetch_youtube_transcripts.py`, against a stand-in that copies the library's `TranscriptList` behaviour (synthetic; CI does not install the library). An offline run on a copy of the live state and the Archive's lists queued exactly the 6 for Whisper and gave 52 back to the captions lane: the 51, plus one page (sabine-county-tx-kinetic-fiber-internet) that has the same result but is no longer on either Archive list, so the lane will not pick it.
 
 **Caution.** Not yet checked against a real non-English video: that needs a YouTube request, which only the drip Mac makes. The first one after restart (for example saint-fr-d-ric-qc, `em932qgjLI8`) is the live check. A French auto-generated track may read worse than Whisper would; compare one page before trusting all 51. Needs a restart of the YouTube drip to take effect. The 51 cost one caption request each in the shared gate (about 3 hours at the normal spacing).
+
+## [Done 2026-12-15] WO-2021: a Vimeo video with the human check on both routes goes to Whisper once, instead of being asked for again every few hours
+
+**What happened.** After the 2026-12-14 10:17 restart, the Vimeo lane ran at 34% of its pace. Its log since then:
+
+| Result | Count |
+|---|---|
+| "vimeo captions" fallback lines | 280 |
+| FAILED | 59 |
+| INGESTED | 49 |
+| GATED (sent to Whisper) | 22 |
+
+Every one of the 59 FAILED lines read "human check on both the plain fetch and the headless browser (retried later)". They were 21 different videos, each asked for again 4 and then 8 hours later (Durham OR at 15:51, 19:57 and 04:06), and challenged every time. Overnight the lane took one turn about an hour apart (06:08, 06:57, 08:01) with no line in between.
+
+**Why.** `fetch_vimeo_transcripts.process_one()` returned `retry_later` when both routes got the check. Its comment said the Whisper path "would need the same render". So the lane deferred the video (`_vimeo_try_later`: 4 h, doubling) and asked Vimeo for it again. Ryan's WO-1997 decision (Standing decisions) says a gated video with no captions goes to the Vimeo Whisper path (step 4). When every wanted page was done or deferred, `tick()` slept 15 minutes and wrote nothing. The next turn came only when a deferral ended.
+
+**Fix.**
+- `process_one()` now returns `needs_audio` with `gated_routes: "both"` for that case. The lane queues the video for Whisper with `whisper_only: true`.
+- Whisper gets each video once. If the Whisper try fails, the video stays done and is not asked for again. A plain-route-only video that fails Whisper still goes back to the caption lane, but it is not sent to Whisper a second time (`vimeo_audio_done` is checked).
+- `_vimeo_try_later` now defers for at least a day (`VIMEO_RETRY_MIN_SECONDS`).
+- When no lane has work, the drip writes one `waiting` line saying what each lane waits on, for example "vimeo: 21 not done, 21 set aside after a try (first back at …); vimeo-audio: daily cap of 3 used". It writes it again only when the reasons change.
+
+robots.txt is still checked first, and the Whisper path keeps its own daily cap. Nothing solves, clicks or waits out a challenge.
+
+**Checked.** Tests in `tests/test_youtube_drip.py` and `tests/test_fetch_vimeo_transcripts.py`, on the real 2026-12-15 08:01:51 New Brunswick NJ line (video 661254226) and the real `ffprobe couldn't read the media` Whisper failure.
+
+**Caution.** The Whisper path renders the same player page in the headless browser. For a video that challenged the headless browser, that render will often be challenged too. The job then fails once and the video is left alone. Of the 6 Vimeo Whisper jobs so far (all plain-route-only), 2 ingested and 4 failed. The 21 videos already deferred come back one at a time when their deferrals end; each then goes to Whisper. Needs the Vimeo drip restarted on this code.
+
+## [Done 2026-12-15] WO-2022: the YouTube drip downloaded the same page twice across a restart
+
+**What happened.** On 2026-12-14 the YouTube audio lane ingested `2026-09-09-franklin-county-board-of-supervisors-meeting-9-9-2026` at 10:33:39. The drip restarted at 10:34:02 and ingested the same page again at 10:42:00. That used one of the day's audio download slots for nothing.
+
+**Why.** `tick()` recorded the finished job (`_reap_audio()` adds it to `audio_done`) in memory only. The state file was written at the end of the tick, after the lanes ran. The restart came 23 seconds later, before that write. The new process read a state file with the page still in `audio_queue` and downloaded it again.
+
+**Fix.** `tick()` saves the state as soon as it records a finished job (YouTube or Vimeo), before any lane runs.
+
+**Checked.** `test_finished_audio_job_is_on_disk_before_the_lanes_run` reads the state file from inside the first lane, which is what a restart at that moment would read.
+
+**Still true.** A restart *while* a job is running still loses that job, and the next start downloads the page again. The job runs in memory, so there is nothing to save until it ends.

@@ -366,7 +366,9 @@ async def test_rate_limit_429_still_blocks_the_lane(monkeypatch):
     assert "429" in result["detail"]
 
 
-async def test_human_check_on_both_routes_is_skip_and_retry(monkeypatch):
+async def test_human_check_on_both_routes_goes_to_whisper_once(monkeypatch):
+    # WO-2021: was "retry_later" (59 FAILED turns on 2026-12-14/15, each
+    # one the same challenge again); now the Vimeo Whisper path, once.
     _fake_resolve(
         monkeypatch, _resolved(), _REAL_CHALLENGE_MESSAGE, _HEADLESS_CHALLENGE_MESSAGE
     )
@@ -376,8 +378,10 @@ async def test_human_check_on_both_routes_is_skip_and_retry(monkeypatch):
     async with aiohttp.ClientSession() as session:
         with _mock_post({}):
             result = await process_one(session, _page(), dry_run=False)
-    assert result["status"] == "retry_later"
-    assert "retried later" in result["detail"]
+    assert result["status"] == "needs_audio"
+    assert result["gated_routes"] == "both"
+    assert "human check on both" in result["detail"]
+    assert "retried later" not in result["detail"]
 
 
 async def test_robots_disallowed_fetches_nothing(monkeypatch):

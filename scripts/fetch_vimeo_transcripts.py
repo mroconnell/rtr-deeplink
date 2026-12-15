@@ -52,7 +52,8 @@ normally), so it is handled per item -- see `process_one()`:
    change a 401 on the plain fetch threw away captions the headless
    browser had just read.
 3. A gated video with no captions comes back `needs_audio`; the lane
-   hands it to its own Vimeo Whisper budget.
+   hands it to its own Vimeo Whisper budget. Since WO-2021 that holds
+   when the headless browser got the check too (`gated_routes: "both"`).
 4. Only HTTP 429 (Vimeo rate-limiting this address) is still `blocked`,
    which pauses the lane.
 
@@ -237,11 +238,12 @@ async def process_one(
 ) -> dict:
     """Returns {"slug", "status", "detail"}. `status` is one of
     "ingested" | "skipped" (no-captions marker recorded) | "failed" |
-    "retry_later" (no polite route today; the lane defers it and tries
-    again) | "blocked" (HTTP 429: pause the lane) |
+    "retry_later" (robots.txt allows only a page nothing reads yet; the
+    lane defers it) | "blocked" (HTTP 429: pause the lane) |
     "robots_disallowed" (every path to the video is disallowed; nothing
     fetched) | "needs_audio" (the human check on this video and no
-    captions read: hand it to the Vimeo Whisper path). See the module
+    captions read: hand it to the Vimeo Whisper path; with
+    "gated_routes": "both" when the headless browser got it too). See the module
     docstring (WO-1997) for why a human check is per item, not lane-wide.
     Nothing is marked on the page itself for a challenge."""
     slug = page.get("slug", "?")
@@ -354,13 +356,20 @@ async def process_one(
         # Lane-wide: Vimeo is rate-limiting this address, not gating a video.
         return {"slug": slug, "status": "blocked", "detail": first_challenge}
     if headless_gated:
-        # Both routes got the check: no polite route is left today, and the
-        # Whisper path would need the same render. Try again later.
+        # Both routes got the check and no captions were read. WO-2021
+        # (Ryan's WO-1997 decision, step 4): hand it to the Vimeo Whisper
+        # path once, like a plain-route check. Before WO-2021 this was
+        # "retry_later", and the caption lane asked Vimeo for the same
+        # video every 4-8 hours (2026-12-14/15: 59 FAILED turns on
+        # 21 videos, every one challenged again). The Whisper path makes
+        # one ordinary headless render; if Vimeo challenges that too, the
+        # job fails and the drip does not try the video again.
         return {
             "slug": slug,
-            "status": "retry_later",
+            "status": "needs_audio",
+            "gated_routes": "both",
             "detail": "human check on both the plain fetch and the headless "
-            f"browser (retried later): {first_challenge}",
+            f"browser, no captions read: {first_challenge}",
         }
     if gated:
         return {
