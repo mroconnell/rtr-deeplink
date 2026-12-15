@@ -72489,6 +72489,7 @@ robots.txt is still checked first, and the Whisper path keeps its own daily cap.
 **Still open.** How a test run reached production is not known. That question stays in `BACKLOG.md` ("A test run wrote three pages to the production Archive on 2026-10-08").
 
 **Records.** `reports/wo2024_stuck_youtube_pages/stuck_pages_2026-12-15.csv` lists all 27 stuck pages, the coverage of each government, and the last Whisper result.
+
 ## [Done 2026-12-15] WO-2023: the Direct files lane reports what is really waiting for it
 
 **What happened.** On 2026-12-15 at 10:08 the dashboard showed the Direct files lane gray: "Every waiting line, or its host, is deferred for now." Its queue rows read "Google Drive 58" and "other direct files 0". The direct drip's own log said "waiting  no lane has work -- no lane said why".
