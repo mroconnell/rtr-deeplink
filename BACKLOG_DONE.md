@@ -72479,3 +72479,31 @@ robots.txt is still checked first, and the Whisper path keeps its own daily cap.
 **Checked.** `test_finished_audio_job_is_on_disk_before_the_lanes_run` reads the state file from inside the first lane, which is what a restart at that moment would read.
 
 **Still true.** A restart *while* a job is running still loses that job, and the next start downloads the page again. The job runs in memory, so there is nothing to save until it ends.
+
+## [Done 2026-12-15] WO-2023: the Direct files lane reports what is really waiting for it
+
+**What happened.** On 2026-12-15 at 10:08 the dashboard showed the Direct files lane gray: "Every waiting line, or its host, is deferred for now." Its queue rows read "Google Drive 58" and "other direct files 0". The direct drip's own log said "waiting  no lane has work -- no lane said why".
+
+The tier-3 queue on `origin/main` held 312 lines. Sorted by the rules the direct lane uses to pick a line:
+
+| What the line is | Lines |
+|---|---|
+| Already fed or parked (Datafeed's advance drops fed lines later) | 209 |
+| Vimeo lines, all already fed by the Vimeo drip's feed lane | 36 |
+| Google Drive lines, the host set aside until 10:45 | 67 |
+| Lines the direct lane could try now | 0 |
+
+**Why the numbers were wrong.**
+- 8 Drive links on `drive.usercontent.google.com` were sorted as "other direct files" (the row only matched `drive.google.com`).
+- 9 Drive lines were counted as parked. The YouTube drip's state lists them: its old direct lane parked them before the direct drip had its own process. The direct drip never reads that list, and will try them.
+- The light: "nothing workable right now" set every hour of the 24 to "no work waiting". That gave 0 hours to grade and hid 211 files fed in the hours it could work.
+- `lane_direct()` set no reason for the WO-2021 "waiting" line.
+
+**Fix.**
+- Snapshot: all Drive shapes count as Google Drive. Parked means parked by the direct drip itself. Fed by any drip is still done. The light is graded on the hours the lane could work (hours with no turn, from the Render gate or a deferred host, are left out, as before). When every waiting line is set aside, the reason says which host, how many lines, and until when. It is gray only when there was under one hour to grade. The lane row carries `deferred_hosts_now`, `lines_set_aside_now` and `parked_in_queue`.
+- Drip: `lane_direct()` now says why it waits. For example "4 waiting, all set aside: 4 on google-drive until 2026-12-15 10:45 (a host waits 4 h after it refuses a file)", or the Render count and gate, or "nothing waiting" with the counts.
+- Diagnosis: "stale log" for the direct lane reads the deferral and the last "waiting" line instead of assuming the Render gate. "idle with work: host deferral" uses the dashboard's numbers (67 waiting, 1 parked in the queue, not the 118 URLs it ever parked).
+
+**Checked.** `tests/test_wo2023_direct_reporting.py`, on verbatim queue lines, the real `deferred_until` times from `~/.rtr/direct_drip/state.json` and the real 08:49:57 waiting line. A snapshot run on the real files at 10:08: Google Drive 67, other direct files 0, parked 1, reconcile still equal (740 = 740). Light yellow, 72% of pace in 17 hours it could work, then "Now: All 67 waiting lines are set aside now: 67 on Google Drive until 10:45."
+
+**Still true.** The drip's own note needs the direct drip restarted on this code. The dashboard and diagnosis change as soon as they next run.
