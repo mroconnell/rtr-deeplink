@@ -330,6 +330,34 @@ def host_key(url: str) -> str:
 # ---- the checks --------------------------------------------------------------
 
 
+def direct_held_text(row: dict) -> str:
+    """WO-2023: "all 67 waiting lines are on Google Drive, set aside until
+    10:45" from the snapshot's direct lane row, or "" when the row says the
+    lane has a line it could try (or carries no deferral numbers)."""
+    hosts = row.get("deferred_hosts_now") or {}
+    one_by_one = row.get("lines_set_aside_now") or 0
+    if row.get("workable_now") != 0 or not (hosts or one_by_one):
+        return ""
+    parts = [
+        f"{v['lines']} on {snap.HOST_NAMES.get(h, h)} until {v['until'][-5:]}"
+        for h, v in sorted(hosts.items())
+    ]
+    if one_by_one:
+        parts.append(f"{one_by_one} set aside one by one")
+    return f"all {row.get('waiting')} waiting lines are set aside ({', '.join(parts)})"
+
+
+def last_wait_line(lines: list[str]) -> str:
+    """WO-2021/WO-2023: the drip's last "waiting  no lane has work" line,
+    scrubbed, or ""."""
+    for line in reversed(lines):
+        if "waiting  no lane has work" in line:
+            return scrub(line)
+        if "drip start: " in line:
+            return ""  # a restart since: that line is from the old process
+    return ""
+
+
 def lane_severity(row: dict) -> str:
     return "red" if row.get("light") == "red" else "yellow"
 
@@ -371,16 +399,40 @@ def check_running(row, drip, now, findings):
     )
     if lane == snap.LANE_DIRECT:
         st = drip["state"]
-        numbers["render_pages_last_read"] = st.get("direct_backlog_count")
+        render = st.get("direct_backlog_count")
+        numbers["render_pages_last_read"] = render
         checked = st.get("direct_backlog_checked_at")
         numbers["render_count_read_at"] = (
             hhmm(datetime.fromtimestamp(checked)) if checked else None
         )
-        action = (
-            "The direct drip writes no line while it waits for Render. If the"
-            f" last Render count is {DIRECT_LOW_WATER} or more, this quiet is the"
-            " gate working; otherwise check the process."
-        )
+        numbers["waiting_now"] = row.get("waiting")
+        numbers["workable_now"] = row.get("workable_now")
+        wait_line = last_wait_line(drip["lines"])
+        held = direct_held_text(row)
+        # WO-2023: the drip writes one "waiting" line (WO-2021) and then
+        # nothing while the reason holds, so the quiet is read from that
+        # line and the snapshot's numbers, not assumed to be the Render gate
+        if (render or 0) >= DIRECT_LOW_WATER:
+            action = (
+                f"Render had {render} pages (the gate waits at"
+                f" {DIRECT_LOW_WATER} or more), so this quiet is the gate"
+                " working. Nothing to fix."
+            )
+        elif held:
+            action = (
+                f"The direct drip is waiting on purpose: {held}. It logs one"
+                " line when it starts waiting and nothing more until then."
+                " Nothing to fix."
+            )
+        else:
+            action = (
+                "Nothing in state.json explains this quiet: Render had"
+                f" {render} pages (under {DIRECT_LOW_WATER}) and no host is set"
+                " aside. Check the process is alive: read the end of its"
+                " stdout log."
+            )
+        if wait_line:
+            action += f' Its last "waiting" line: {wait_line}'
     findings.append(
         finding(
             lane,
@@ -673,8 +725,19 @@ def check_idle(row, hourly, blocks, drip, queue_lines, since, now, findings):
     if lane == snap.LANE_DIRECT:
         numbers["workable_now"] = row.get("workable_now")
         numbers["render_pages_last_read"] = st.get("direct_backlog_count")
+        if "parked_in_queue" in row:
+            # WO-2023: lines still in the queue that this drip parked (the
+            # snapshot's parked row), not every URL it ever parked (118 on
+            # 2026-12-15, most long gone from the queue)
+            numbers["lines_parked"] = row["parked_in_queue"]
     # how many waiting queue lines sit on each deferred host
-    if host_defers and queue_lines is not None:
+    if lane == snap.LANE_DIRECT and "deferred_hosts_now" in row:
+        # WO-2023: the snapshot's counts, each meeting once, so this
+        # finding and the dashboard rows say the same number
+        numbers["queue_lines_on_deferred_hosts"] = {
+            h: v["lines"] for h, v in row["deferred_hosts_now"].items()
+        }
+    elif host_defers and queue_lines is not None:
         fed = set(st.get("fed") or [])
         on_host: Counter = Counter()
         for ln in queue_lines:
@@ -706,7 +769,11 @@ def check_idle(row, hourly, blocks, drip, queue_lines, since, now, findings):
                 " host refused it. Nothing to clean up: clearing the deferral"
                 " only sends it back to a host that refused."
                 + (
-                    " Every waiting line is on a deferred host, so decide"
+                    # WO-2023: say how many, with the dashboard's numbers
+                    f" Now {direct_held_text(row)}, so decide whether these"
+                    " lines need another route."
+                    if all_deferred and direct_held_text(row)
+                    else " Every waiting line is on a deferred host, so decide"
                     " whether these lines need another route."
                     if all_deferred
                     else ""
