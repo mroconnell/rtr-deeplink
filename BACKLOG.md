@@ -269,8 +269,9 @@ Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (83)
   16 pins in `tenant_overrides.csv` name a minted id with no registry…
   Four TelVue pages for special bodies would be re-keyed to a town or…
 
-Reliability, ops & cost  (8)
+Reliability, ops & cost  (9)
   `[EASY]` The drip's captions lane never retries a page whose captions…
+  A drip restart during an audio job downloads that page again on the…
   `[BIG]` Make BACKLOG.md a generated doc: one file per entry
   `[WAIT]` Run the local Whisper recovery on the ~159 Granicus/Swagit…  (1)
     [NEEDS-AUDIT] `rtr-deeplink-archive`'s "HTTP health check failed"…
@@ -344,7 +345,7 @@ Dormant — needs a real example first `[LATER]`  (23)
   [NEEDS-AUDIT] No adapter for a meeting recording pointing at a…
   [NEEDS-AUDIT] Garbled source transcripts still produce garbled…
   `[LATER]` ~25 smaller consolidated city-county governments still need…
-  [NEEDS-AUDIT] Vimeo Whisper audio: works from the drip Mac (WO-1997),…
+  [NEEDS-AUDIT] Vimeo Whisper audio: runs on the drip Mac (WO-1997), 4…
   [JUST-DO-IT] City-YouTube-channel fallback: duplicate-posted meetings…
   [LATER] `[EXAMPLE]` Town Hall Streams: transcript endpoint…
   [LATER] `[EXAMPLE]` SuiteOne Media: dead CDX leads and unconfirmed…
@@ -617,7 +618,9 @@ video-only rather than going near it.
   on; (3) keep captions the headless browser reads; (4) with no
   captions, send it to the Vimeo Whisper path, on its own daily budget,
   never YouTube's 3 slots; (5) only if all of that fails, skip it and
-  try later.
+  try later. Since WO-2021 (2026-12-15), step 4 also covers a video
+  whose headless render got the check too: it goes to Whisper once,
+  and a video is never asked for again the same day.
 - **Still never**: solving, clicking or waiting out a challenge, stealth
   or anti-detection plugins, rotating addresses, faking identity. An
   ordinary headless browser that the host chooses to serve is fine.
@@ -2081,6 +2084,14 @@ actionability sections above.
 - **Constraint**: each retry is a YouTube request in the shared gate.
 - **History**: `BACKLOG_DONE.md`, WO-2005.
 
+### A drip restart during an audio job downloads that page again on the next start
+
+- **Issue**: the audio lanes (YouTube and Vimeo) run Whisper as a background task in memory. A restart while a job runs loses it; the page is still in `audio_queue` (or `vimeo_audio_queue`), so the next start downloads it again. WO-2022 fixed the other half (a job that had finished but was not yet saved).
+- **Impact**: each restart mid-job costs one more download of that page; a YouTube download is from the scarcest budget. Not yet seen: the one double download found (2026-12-14, Franklin County) was the finished-but-unsaved case.
+- **Next action**: restart the drips between jobs (the log's `audio INGESTED`/`FAILED` line marks the end of one). Only if restarts mid-job keep happening, record a started job in state.json and count it against the day's cap on the next start.
+- **Constraint**: a page must still be retried after a real crash, so do not mark it done when it starts.
+- **History**: `BACKLOG_DONE.md`, WO-2022.
+
 ### `[BIG]` Make BACKLOG.md a generated doc: one file per entry
 
 - **Issue**: BACKLOG.md conflicts on most parallel PRs because entries are edited and moved in place. A union merge is unsafe for it (it would bring back moved or edited entries), and the line-set merge driver does not fit multi-line entries.
@@ -2848,24 +2859,25 @@ actionability sections above.
   already done.
 - **History**: `BACKLOG_DONE.md`, 2026-08-20/21.
 
-### [NEEDS-AUDIT] Vimeo Whisper audio: works from the drip Mac (WO-1997), not yet run end to end there or tried from Render
+### [NEEDS-AUDIT] Vimeo Whisper audio: runs on the drip Mac (WO-1997), 4 of its first 6 jobs failed, not tried from Render
 
-- **Issue**: WO-1997 (2026-12-14) answered the media half from an office
-  Mac: a headless render of the player page carries the signed HLS
-  manifest in `window.playerConfig.request.files` (Salisbury NC
-  1219600094, Covington 1216910052), and a 5-minute slice of it
-  transcribed cleanly in local Whisper (57 segments). The drip's new
-  `lane_vimeo_audio` uses it. Not yet seen: one full meeting through
-  that lane, and whether Render's headless browser is served the player
-  at all (Render gets the 401 plus no `<track>`, CLAUDE.md's Vimeo
-  tier-2 note).
-- **Impact**: until the lane runs on the drip Mac, captionless Vimeo
-  meetings stay video-only; the cloud worker still cannot do Vimeo.
-- **Next action**: after the WO-1997 deploy to the drip worktree, read
-  the first `vimeo-audio` lines in `~/.rtr/vimeo_drip/drip.log`.
+- **Issue**: `lane_vimeo_audio` (WO-1997) has run full meetings on the
+  drip Mac. Its first 6 jobs (`~/.rtr/vimeo_drip/drip.log`,
+  2026-12-14/15): 2 ingested (Hardeeville SC, 474 segments; Evangeline
+  Parish LA, 7 segments in French), 2 "transcription produced no usable
+  segments" (Hamburg MI), 2 "ffprobe couldn't read the media" (Hamburg
+  MI, Charlotte MI). Why the 4 failed is not known. Not tried from
+  Render (Render gets the 401 plus no `<track>`, CLAUDE.md's Vimeo
+  tier-2 note). Since WO-2021, videos challenged on both routes also go
+  to this lane once, so its failure rate matters more.
+- **Impact**: captionless Vimeo meetings whose Whisper job fails stay
+  video-only; the cloud worker still cannot do Vimeo.
+- **Next action**: for one "ffprobe couldn't read" and one "no usable
+  segments" page, check whether the headless render captured a media
+  URL at all (a challenge page gives none) before changing any code.
 - **Constraint**: never attempt to auto-solve a Cloudflare challenge
   (see Standing decisions, including the WO-1997 entry).
-- **History**: `BACKLOG_DONE.md` (residual of WO-29; WO-1997 entry);
+- **History**: `BACKLOG_DONE.md` (residual of WO-29; WO-1997 and WO-2021 entries);
   captions half closed by PR #643 (2026-08-31).
 
 ### [JUST-DO-IT] City-YouTube-channel fallback: duplicate-posted meetings decline instead of resolving

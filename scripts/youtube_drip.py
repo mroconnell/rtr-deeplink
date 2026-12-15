@@ -138,7 +138,7 @@ import random
 import re
 import sys
 import time
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -234,6 +234,10 @@ LOCAL_ROBOTS_DISALLOWED_BUFFER = (
 # WO-1997: Whisper jobs a day for Vimeo videos behind the human check. Its
 # own counter (`vimeo_audio_downloads`), never YouTube's `audio_downloads`.
 VIMEO_AUDIO_DOWNLOADS_PER_DAY = 3
+# WO-2021: a Vimeo video the lane sets aside is not asked for again the same
+# day: on 2026-12-14/15 the lane asked for the same challenged videos every
+# 4-8 hours, and every ask was challenged again.
+VIMEO_RETRY_MIN_SECONDS = 24 * 3600.0
 
 SPACING_SECONDS = 180.0
 SPACING_JITTER_SECONDS = 60.0
@@ -445,6 +449,26 @@ def pick_caption_page(
             if p["slug"] == slug:
                 return p
     return pending[0]
+
+
+def _clock(ts: float) -> str:
+    return datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M")
+
+
+def vimeo_wait_note(wanted: List[dict], done: Dict[str, str], data: dict) -> str:
+    """WO-2021: why the Vimeo caption lane has nothing to do, for the
+    drip's one "waiting" line: how many wanted pages are not done yet, how
+    many of those are set aside, and when the first one comes back."""
+    pending = [p["slug"] for p in wanted if p.get("slug") and p["slug"] not in done]
+    if not pending:
+        return f"{len(wanted)} wanted, all done"
+    now = time.time()
+    until = data.get("deferred_until") or {}
+    ends = [until[f"vimeo|{s}"] for s in pending if until.get(f"vimeo|{s}", 0.0) > now]
+    note = f"{len(pending)} not done, {len(ends)} set aside after a try"
+    if ends:
+        note += f" (first back at {_clock(min(ends))})"
+    return note
 
 
 def advance_queue_lines(lines: List[str], fed_urls: set) -> Tuple[List[str], int]:
@@ -1076,6 +1100,10 @@ class Drip:
         self._engine = None
         self.alerts_path: Optional[Path] = None
         self.current_item: Optional[str] = None
+        # WO-2021: lanes with no work say why here; tick() logs one
+        # "waiting" line when the reasons change.
+        self._wait_notes: Dict[str, str] = {}
+        self._last_wait_line: Optional[str] = None
         self.audio_job_timeout = AUDIO_JOB_TIMEOUT_SECONDS
         self.audio_request_slots = AUDIO_REQUEST_SLOTS_PER_DAY
         self._audio_requests_cache: Optional[Tuple[float, List[dict]]] = None
@@ -1259,15 +1287,17 @@ class Drip:
         bookkeeping cost."""
         from scripts import fetch_vimeo_transcripts as vimeo_fetch
 
+        wanted = await vimeo_fetch._get_wanted(session)
         pages = [
-            p
-            for p in await vimeo_fetch._get_wanted(session)
-            if not self.state.is_deferred(f"vimeo|{p.get('slug')}")
+            p for p in wanted if not self.state.is_deferred(f"vimeo|{p.get('slug')}")
         ]
         page = pick_caption_page(
             pages, self.state.data["vimeo_done"], self.state.data["prefer"]
         )
         if page is None:
+            self._wait_notes["vimeo"] = vimeo_wait_note(
+                wanted, self.state.data["vimeo_done"], self.state.data
+            )
             return False, None
         slug = page["slug"]
         self.current_item = f"vimeo|{slug}"
@@ -1297,14 +1327,31 @@ class Drip:
             label = "ROBOTS"
         elif status == "needs_audio":
             queue = self.state.data.setdefault("vimeo_audio_queue", [])
-            if not any(p.get("slug") == slug for p in queue):
-                queue.append(vimeo_audio_item(page))
+            whisper_done = self.state.data.setdefault("vimeo_audio_done", {})
             self.state.bump("vimeo_gated")
             label = "GATED"
-            detail = f"sent to the Vimeo Whisper path -- {detail}"
+            if slug in whisper_done:
+                # WO-2021: Whisper gets each gated video once. A second
+                # check after a failed Whisper try ends the video here.
+                detail = (
+                    "already tried on the Vimeo Whisper path"
+                    f" ({whisper_done[slug]}); not tried again -- {detail}"
+                )
+            else:
+                if not any(p.get("slug") == slug for p in queue):
+                    item = vimeo_audio_item(page)
+                    if result.get("gated_routes") == "both" or (
+                        "human check on both" in detail
+                    ):
+                        # WO-2021: no caption route is left, so a failed
+                        # Whisper try is final (see _reap_vimeo_audio).
+                        item["whisper_only"] = True
+                    queue.append(item)
+                detail = f"sent to the Vimeo Whisper path -- {detail}"
         elif status == "retry_later":
-            # WO-1997: no polite route today (e.g. the headless browser got
-            # the check too). Not "done": deferred, then tried again.
+            # WO-1997: no polite route today (since WO-2021 only robots.txt
+            # allowing a page nothing reads yet). Not "done": deferred at
+            # least a day (_vimeo_try_later), then tried again.
             self.state.bump("vimeo_failed")
             self._vimeo_try_later(slug)
             logger.info("vimeo    %-8s %s -- %s", "FAILED", slug, detail[:140])
@@ -1325,9 +1372,16 @@ class Drip:
 
     def _vimeo_try_later(self, slug: str) -> None:
         """WO-1997's "skip this item, try later": defer `vimeo|slug` (4 h,
-        doubling per repeat, capped at 48 h). current_item is cleared so
-        tick() does not wipe the deferral it just set."""
-        self.state.add_strike(f"vimeo|{slug}", 1)
+        doubling per repeat, capped at 48 h), and since WO-2021 never less
+        than VIMEO_RETRY_MIN_SECONDS (a day): on 2026-12-14/15 the 4 h
+        and 8 h retries asked Vimeo for the same challenged video three
+        times in 13 hours. current_item is cleared so tick() does not wipe
+        the deferral it just set."""
+        key = f"vimeo|{slug}"
+        _n, retry_at = self.state.add_strike(key, 1)
+        floor = time.time() + VIMEO_RETRY_MIN_SECONDS
+        if retry_at is None or retry_at < floor:
+            self.state.data.setdefault("deferred_until", {})[key] = floor
         if self.current_item == f"vimeo|{slug}":
             self.current_item = None
 
@@ -1359,11 +1413,18 @@ class Drip:
         --vimeo-audio-per-day), never YouTube's 3-a-day slots. Whisper runs
         in the background as for YouTube; one job at a time."""
         d = self.state.data
+        queue = d.setdefault("vimeo_audio_queue", [])
         if self._audio_task is not None:
+            self._wait_notes["vimeo-audio"] = (
+                f"{len(queue)} queued, a Whisper job is running"
+            )
             return False, None
         if d["today"].get("vimeo_audio_downloads", 0) >= self.vimeo_audio_per_day:
+            self._wait_notes["vimeo-audio"] = (
+                f"{len(queue)} queued, daily cap of {self.vimeo_audio_per_day}"
+                " used (resets at midnight)"
+            )
             return False, None
-        queue = d.setdefault("vimeo_audio_queue", [])
         page = next(
             (
                 p
@@ -1373,6 +1434,9 @@ class Drip:
             None,
         )
         if page is None:
+            self._wait_notes["vimeo-audio"] = (
+                f"{len(queue)} queued, all set aside" if queue else "queue empty"
+            )
             return False, None
         from app.platforms.vimeo import capture_media_url
         from scripts import transcribe_backlog_locally as tbl
@@ -1427,9 +1491,19 @@ class Drip:
         d.setdefault("vimeo_audio_done", {})[slug] = status
         if status == "ingested":
             self.state.bump("vimeo_audio_ingested")
+        elif page.get("whisper_only"):
+            # WO-2021: both caption routes had the human check, and this
+            # was the one Whisper try. Nothing polite is left: the page
+            # stays done (vimeo_done "needs_audio") and is not retried.
+            self.state.bump("vimeo_audio_failed")
+            detail = (
+                f"{detail} (not tried again: both caption routes had the human check)"
+            )
         else:
             self.state.bump("vimeo_audio_failed")
             # Try later: hand the page back to the caption lane, deferred.
+            # If its captions are gated again, lane_vimeo sees it in
+            # vimeo_audio_done and does not send it to Whisper twice.
             d["vimeo_done"].pop(slug, None)
             self._vimeo_try_later(slug)
         logger.info(
@@ -2098,9 +2172,15 @@ class Drip:
         """One scheduling step. Returns how long to sleep before the next."""
         self.state.rollover(status_csv)
         self._ensure_log_handlers()
+        reaping = self._audio_task is not None and self._audio_task.done()
         override = self._reap_audio()
-        if override is not None:
+        if reaping:
+            # WO-2022: write the finished job down now. Before, the result
+            # waited in memory for this tick's lanes to finish, and a
+            # restart 23 s after a 2026-12-14 10:33 ingest lost it, so the
+            # next start downloaded the same page again.
             self.state.save()
+        if override is not None:
             return override
         now = time.time()
         if self.state.data["blocked_until"] > now:
@@ -2131,6 +2211,7 @@ class Drip:
         if "leads" in self.lanes:
             order.append(self.lane_leads)
         lane_error: Optional[Exception] = None
+        self._wait_notes = {}
         try:
             for lane in order:
                 self.current_item = None
@@ -2171,13 +2252,36 @@ class Drip:
                 if touched:
                     if self.current_item:
                         self.state.clear_strikes(self.current_item)
+                    self._last_wait_line = None
                     return self._gate_wait_seconds()
             if lane_error is not None:
                 # Nothing else had work: treat it as an outage and pause.
                 raise lane_error
         finally:
             self.state.save()
+        self._log_wait(IDLE_SLEEP_SECONDS)
         return IDLE_SLEEP_SECONDS
+
+    def _log_wait(self, sleep_for: float) -> None:
+        """WO-2021: one line when the drip starts waiting with no lane to
+        run, saying what each lane waits on. Repeated idle ticks with the
+        same reasons write nothing more, so a quiet hour in the log now
+        has an explanation above it. Before WO-2021 the drip slept 15
+        minutes at a time with no line at all (Vimeo, 2026-12-15 overnight:
+        turns at 06:08, 06:57 and 08:01, nothing in between)."""
+        reasons = "; ".join(
+            f"{lane}: {note}" for lane, note in sorted(self._wait_notes.items())
+        )
+        line = f"waiting  no lane has work -- {reasons or 'no lane said why'}"
+        if line == self._last_wait_line:
+            return
+        self._last_wait_line = line
+        logger.info(
+            "%s; checking again every %.0f min (next %s)",
+            line,
+            sleep_for / 60,
+            _clock(time.time() + sleep_for),
+        )
 
     async def safe_tick(
         self, session: aiohttp.ClientSession, status_csv: Path, reraise: bool = False

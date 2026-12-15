@@ -1636,7 +1636,10 @@ def test_lane_vimeo_retry_later_is_deferred_not_done_and_survives_tick(
         monkeypatch,
         tmp_path,
         "retry_later",
-        "human check on both the plain fetch and the headless browser",
+        # since WO-2021 the only retry_later process_one returns
+        "robots.txt disallows https://player.vimeo.com/video/1219600094;"
+        " https://vimeo.com/1219600094 is allowed but nothing reads that page"
+        " yet (retried later)",
     )
 
     async def no_audio(session):
@@ -1649,3 +1652,132 @@ def test_lane_vimeo_retry_later_is_deferred_not_done_and_survives_tick(
     assert d["vimeo_blocked_until"] == 0
     assert "salisbury-gated" not in d["vimeo_done"]
     assert drip.state.is_deferred("vimeo|salisbury-gated")
+    # WO-2021: not asked for again the same day
+    left = d["deferred_until"]["vimeo|salisbury-gated"] - time.time()
+    assert left > yd.VIMEO_RETRY_MIN_SECONDS - 60
+
+
+# ---- WO-2021: a video gated on both routes goes to Whisper once -----------
+# The detail is the real 2026-12-15 08:01:51 line in ~/.rtr/vimeo_drip/
+# drip.log (New Brunswick NJ, video 661254226). That line said "(retried
+# later)"; the words before the colon are what process_one() writes now.
+
+REAL_BOTH_GATED = (
+    "human check on both the plain fetch and the headless browser, no"
+    " captions read: vimeo captions fallback: plain-fetch route: player page"
+    " returned a challenge (HTTP 401) (video 661254226)"
+)
+
+
+def test_lane_vimeo_both_routes_gated_queues_whisper_once(tmp_path, monkeypatch):
+    drip = _vimeo_lane_returning(monkeypatch, tmp_path, "needs_audio", REAL_BOTH_GATED)
+    touched, sleep_for = asyncio.run(drip.lane_vimeo(None))
+    d = drip.state.data
+    assert touched is True and sleep_for is None
+    assert d["vimeo_done"]["salisbury-gated"] == "needs_audio"
+    assert len(d["vimeo_audio_queue"]) == 1
+    item = d["vimeo_audio_queue"][0]
+    assert item["whisper_only"] is True and item["gov_id"] == "us:place:3758860"
+    assert not drip.state.is_deferred("vimeo|salisbury-gated")
+
+
+def test_lane_vimeo_does_not_send_a_video_to_whisper_twice(tmp_path, monkeypatch):
+    drip = _vimeo_lane_returning(monkeypatch, tmp_path, "needs_audio", REAL_BOTH_GATED)
+    d = drip.state.data
+    d["vimeo_audio_done"] = {"salisbury-gated": "failed"}
+    asyncio.run(drip.lane_vimeo(None))
+    assert d["vimeo_audio_queue"] == []
+    assert d["vimeo_done"]["salisbury-gated"] == "needs_audio"
+
+
+def test_whisper_only_failure_is_final_not_handed_back(tmp_path, monkeypatch):
+    drip = _drip(tmp_path, lanes=("vimeo",))
+    d = drip.state.data
+    item = yd.vimeo_audio_item(_GATED_PAGE)
+    item["whisper_only"] = True
+    d["vimeo_audio_queue"] = [item]
+    d["vimeo_done"]["salisbury-gated"] = "needs_audio"
+    _run_vimeo_audio(
+        drip,
+        monkeypatch,
+        {
+            "slug": "salisbury-gated",
+            "status": "failed",
+            # the real vimeo-audio failure text (drip.log, 2026-12-15 00:38)
+            "detail": "ffprobe couldn't read the media (unreachable, or not real"
+            " media)",
+        },
+    )
+    assert d["vimeo_audio_queue"] == []
+    assert d["vimeo_done"]["salisbury-gated"] == "needs_audio"  # not retried
+    assert d["vimeo_audio_done"] == {"salisbury-gated": "failed"}
+    assert not drip.state.is_deferred("vimeo|salisbury-gated")
+
+
+def test_idle_drip_logs_one_waiting_line_until_reasons_change(
+    tmp_path, monkeypatch, caplog
+):
+    import logging
+
+    import scripts.fetch_vimeo_transcripts as vimeo_fetch
+
+    drip = _drip(tmp_path, lanes=("vimeo",))
+    d = drip.state.data
+    soon = time.time() + 3600
+    d["deferred_until"] = {"vimeo|salisbury-gated": soon}
+    d["day"] = time.strftime("%Y-%m-%d")  # so rollover() keeps today's count
+    d["today"]["vimeo_audio_downloads"] = 3
+
+    async def fake_get_wanted(session):
+        return [dict(_GATED_PAGE), dict(_GATED_PAGE, slug="done-one")]
+
+    monkeypatch.setattr(vimeo_fetch, "_get_wanted", fake_get_wanted)
+    d["vimeo_done"]["done-one"] = "ingested"
+    with caplog.at_level(logging.INFO, logger=yd.logger.name):
+        for _ in range(3):
+            assert asyncio.run(drip.tick(None, tmp_path / "s.csv")) == (
+                yd.IDLE_SLEEP_SECONDS
+            )
+    waits = [r.getMessage() for r in caplog.records if "waiting" in r.getMessage()]
+    assert len(waits) == 1
+    w = waits[0]
+    assert "vimeo: 1 not done, 1 set aside after a try (first back at" in w
+    assert "vimeo-audio: queue empty" not in w  # the cap comes first
+    assert "daily cap of 3 used" in w
+    assert "checking again every 15 min" in w
+    # a change in reasons writes a new line
+    d["deferred_until"] = {}
+    d["vimeo_done"]["salisbury-gated"] = "skipped"
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger=yd.logger.name):
+        asyncio.run(drip.tick(None, tmp_path / "s.csv"))
+    assert any("vimeo: 2 wanted, all done" in r.getMessage() for r in caplog.records)
+
+
+# ---- WO-2022: a finished audio job is saved before the next lanes run ------
+
+
+def test_finished_audio_job_is_on_disk_before_the_lanes_run(tmp_path, monkeypatch):
+    drip = _drip(tmp_path, lanes=("captions",))
+    page = {"slug": "2026-09-09-franklin-county-board-of-supervisors-meeting-9-9-2026"}
+
+    async def job():
+        return {"slug": page["slug"], "status": "ingested", "detail": "79 segments"}
+
+    seen = {}
+
+    async def captions(session):
+        # what a restart at this moment would find on disk
+        seen["audio_done"] = yd.State(tmp_path / "state.json").data.get("audio_done")
+        return False, None
+
+    monkeypatch.setattr(drip, "lane_captions", captions)
+
+    async def go():
+        drip._audio_task = asyncio.create_task(job())
+        drip._audio_job = (page, "backlog")
+        await asyncio.wait({drip._audio_task})
+        return await drip.tick(None, tmp_path / "s.csv")
+
+    asyncio.run(go())
+    assert seen["audio_done"] == {page["slug"]: "ingested"}
