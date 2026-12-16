@@ -72529,3 +72529,29 @@ The tier-3 queue on `origin/main` held 312 lines. Sorted by the rules the direct
 **Checked.** `tests/test_wo2023_direct_reporting.py`, on verbatim queue lines, the real `deferred_until` times from `~/.rtr/direct_drip/state.json` and the real 08:49:57 waiting line. A snapshot run on the real files at 10:08: Google Drive 67, other direct files 0, parked 1, reconcile still equal (740 = 740). Light yellow, 72% of pace in 17 hours it could work, then "Now: All 67 waiting lines are set aside now: 67 on Google Drive until 10:45."
 
 **Still true.** The drip's own note needs the direct drip restarted on this code. The dashboard and diagnosis change as soon as they next run.
+
+## [Done 2026-12-16] WO-2026: an audio job that raised lost its strike when the lane picked the page again, so one page could use every daily slot
+
+**What happened.** On 2026-12-16 the YouTube audio lane downloaded the Somerset page (`2026-05-26-somerset-planning-board-may-26-2026`) three times. Two jobs finished Whisper and then raised on the ingest push (400, `unknown gov_id`). Each logged `item failure 1/2`. The third download ended in a 403 skip.
+
+| Time | What the log says |
+|---|---|
+| 01:13:41 | job raised, `item failure 1/2` |
+| 01:52:10 | job raised, `item failure 1/2` |
+| 01:52:44 | `SKIPPED`, yt-dlp 403 on the download |
+
+That is 3 of the day's 6 YouTube audio slots on one page.
+
+**Cause.** A "strike" is the drip's count of failures for one item. `tick()` clears the strikes of any item a lane touched in that turn. `lane_audio()` leaves `current_item` set to the page it picked. So each new pick of the page wiped the strike the last job earned, and the count never passed 1. `AUDIO_MAX_STRIKES` (3) was never reached. A job that raised at the download (reaped inside `lane_audio()` itself) lost its strike the same way. The WO-2005 test called `lane_audio()` directly, not through `tick()`, so it never saw this. It is the same shape as WO-2000's direct-lane bug.
+
+**Fix** (`scripts/youtube_drip.py`).
+- `lane_audio()` clears `current_item` once the job is under way, so `tick()` no longer clears its strike. A block still keeps it, so `tick()` strikes the page as before.
+- `_reap_audio()` clears a page's strikes only when its job ends with a result.
+- A page picked today is not picked again today (`audio_picked_today` in state.json, emptied at rollover). One daily slot can never go to the same page twice.
+- Vimeo audio lane: checked. A Vimeo page already leaves its queue when its job ends, and `vimeo_audio_done` stops a second Whisper try, so it could not loop. It now also skips a slug already in `vimeo_audio_done` or picked today, and clears `current_item` after starting the job, the same as the YouTube lane.
+
+So a page that keeps raising now costs one slot a day: strike 1 on day 1, strike 2 (deferred 4 h) on day 2, strike 3 on day 3, then recorded as `failed` and never picked again. A page that raised for a passing reason still gets its retries.
+
+**Checked.** `tests/test_youtube_drip_wo2026.py`, on the five real log lines (`tests/fixtures/youtube_drip/wo2026_somerset_audio_excerpt.log`), run through `tick()`. On the old code the test reproduces the real log exactly (`item failure 1/2` every time, three picks in one day). On the new code: one pick a day, strikes 1, 2, 3, then failed. All 216 drip tests pass.
+
+**Still true.** Needs the YouTube drip restarted on this code. The Somerset page itself fails for a separate reason: its `gov_id` (`rtr:unknown:www.townofsomerset.org`) is not in the registry, so the ingest refuses it. Two good transcripts are saved in the drip worktree's `local_transcription_backups/` (20261216_011027 and 20261216_014919) and can be re-pushed once the page has a real `gov_id`.
