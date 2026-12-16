@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import aiohttp
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
@@ -20,8 +21,22 @@ from fetch_youtube_transcripts import (  # noqa: E402
     _is_rate_limit_signal,
     _restrict_to_slugs,
     process_one,
+)
+from fetch_youtube_transcripts import (  # noqa: E402
+    page_gov_id as _real_page_gov_id,
     snippets_to_segments,
 )
+
+
+@pytest.fixture(autouse=True)
+def _no_gov_id_lookup(monkeypatch):
+    # WO-2029: process_one() reads the page's gov_id from the Archive's
+    # transcription-backlog when the page row has none. These tests mock
+    # only POSTs, so answer that read here.
+    async def none(session, page):
+        return page.get("gov_id")
+
+    monkeypatch.setattr("fetch_youtube_transcripts.page_gov_id", none)
 
 
 def _snippet(text, start, duration=2.0):
@@ -262,7 +277,7 @@ async def test_process_one_promotes_after_a_successful_push(monkeypatch):
     )
     monkeypatch.setattr(
         "fetch_youtube_transcripts.fetch_transcript",
-        lambda video_id: ([{"start": 0.0, "end": 1.0, "text": "hello"}], "en"),
+        lambda video_id, *_: ([{"start": 0.0, "end": 1.0, "text": "hello"}], "en"),
     )
     page = {
         "slug": "promote-test-meeting",
@@ -322,7 +337,7 @@ async def test_process_one_skips_promote_when_ingest_had_no_segments(monkeypatch
     )
     monkeypatch.setattr(
         "fetch_youtube_transcripts.fetch_transcript",
-        lambda video_id: ([{"start": 0.0, "end": 1.0, "text": "hello"}], "en"),
+        lambda video_id, *_: ([{"start": 0.0, "end": 1.0, "text": "hello"}], "en"),
     )
     page = {
         "slug": "no-version-id-meeting",
@@ -366,7 +381,7 @@ async def test_process_one_skips_via_precheck_without_calling_fetch_transcript(
         lambda video_id: (YOUTUBE_CAPTIONS_DISABLED_MARKER, None),
     )
 
-    def _unexpected_fetch(video_id):
+    def _unexpected_fetch(video_id, *_):
         raise AssertionError(
             "fetch_transcript() must not be called after a precheck hit"
         )
@@ -421,7 +436,7 @@ async def test_process_one_records_permanent_failure_from_real_fetch_exception(
         lambda video_id: (None, None),
     )
 
-    def _raise(video_id):
+    def _raise(video_id, *_):
         raise VideoUnavailable("gone")
 
     monkeypatch.setattr("fetch_youtube_transcripts.fetch_transcript", _raise)
@@ -474,7 +489,7 @@ async def test_process_one_records_embed_disabled_but_still_fetches_transcript(
     )
     monkeypatch.setattr(
         "fetch_youtube_transcripts.fetch_transcript",
-        lambda video_id: ([{"start": 0.0, "end": 1.0, "text": "hello"}], "en"),
+        lambda video_id, *_: ([{"start": 0.0, "end": 1.0, "text": "hello"}], "en"),
     )
     page = {
         "slug": "embed-disabled-meeting",
@@ -532,8 +547,8 @@ def test_restrict_to_slugs_filters_to_requested_slugs(tmp_path, capsys):
     assert "not in transcript-wanted queue (1): c" in out
 
 
-# WO-2005: pick_transcript() takes English first, else any language,
-# human-made before generated. Synthetic: CI does not install
+# WO-2005/WO-2029: pick_transcript() takes English first, else a language
+# expected for the government, human-made before generated. Synthetic: CI does not install
 # youtube-transcript-api (it is lazy-imported), so _FakeList copies the
 # two behaviours pick_transcript() relies on from youtube_transcript_api
 # 1.2.4's TranscriptList (_transcripts.py): find_transcript() checks
@@ -564,11 +579,16 @@ class _FakeList:
         return iter([*self.manual.values(), *self.generated.values()])
 
 
-def _pick(manual=(), generated=()):
-    from fetch_youtube_transcripts import pick_transcript
+def _pick(manual=(), generated=(), gov_id=None):
+    from fetch_youtube_transcripts import expected_caption_languages, pick_transcript
 
-    chosen = pick_transcript(_FakeList(manual, generated))
+    chosen = pick_transcript(
+        _FakeList(manual, generated), expected_caption_languages(gov_id)
+    )
     return chosen.language_code, chosen.is_generated
+
+
+MONTREAL = "ca:csd:2466023"  # real StatCan id (ca_csd.csv)
 
 
 def test_pick_transcript_keeps_english_first():
@@ -576,13 +596,154 @@ def test_pick_transcript_keeps_english_first():
     assert _pick(manual=["en"], generated=["en"]) == ("en", False)
 
 
-def test_pick_transcript_takes_another_language_human_made_first():
-    assert _pick(generated=["fr"]) == ("fr", True)
-    assert _pick(manual=["es"], generated=["fr"]) == ("es", False)
+def test_pick_transcript_takes_english_variants_anywhere():
+    # WO-2029: "en-US"/"en-CA" are English, for every government.
+    assert _pick(generated=["en-US"], gov_id="us:place:2722814") == ("en-US", True)
+    assert _pick(manual=["fr", "en-CA"], gov_id=MONTREAL) == ("en-CA", False)
+    assert _pick(generated=["en-GB"]) == ("en-GB", True)
+
+
+def test_pick_transcript_takes_an_expected_language_human_made_first():
+    assert _pick(generated=["fr"], gov_id=MONTREAL) == ("fr", True)
+    assert _pick(manual=["fr-CA"], generated=["fr"], gov_id=MONTREAL) == (
+        "fr-CA",
+        False,
+    )
+    # A Quebec page with a Spanish track and a French one: French only.
+    assert _pick(manual=["es"], generated=["fr"], gov_id=MONTREAL) == ("fr", True)
+
+
+# WO-2029: the 7 real pages the captions lane saved on 2026-12-14 from
+# YouTube auto-captions that misheard English speech. Slug, the page's
+# real gov_id in the Archive, and the language YouTube labelled the track.
+MISHEARD = [
+    ("fridley-mn", "us:place:2722814", "nl"),
+    ("reminderville-oh", "us:place:3966152", "es"),
+    ("north-augusta-sc", "us:place:4550695", "es"),
+    ("lennox-sd", "us:place:4636380", "es"),
+    ("meeting-09f1d6", "us:place:1315984", "es"),  # Chickamauga, GA
+    ("meeting-e9e55b", "us:place:3819620", "th"),  # Dickinson, ND
+    ("schenectady-county-ny", "us:county:36093", "th"),
+]
+
+
+@pytest.mark.parametrize("slug,gov_id,lang", MISHEARD)
+def test_pick_transcript_refuses_a_misheard_language(slug, gov_id, lang):
+    # The track list is synthetic (one generated track, as on those
+    # videos); the gov_id and language are each page's real values.
+    from fetch_youtube_transcripts import UnexpectedCaptionLanguage
+
+    with pytest.raises(UnexpectedCaptionLanguage) as e:
+        _pick(generated=[lang], gov_id=gov_id)
+    assert e.value.languages == [lang]
+
+
+def test_pick_transcript_refuses_other_languages_with_no_gov_id():
+    from fetch_youtube_transcripts import UnexpectedCaptionLanguage
+
+    with pytest.raises(UnexpectedCaptionLanguage):
+        _pick(generated=["fr"])
+    with pytest.raises(UnexpectedCaptionLanguage):
+        _pick(generated=["fr"], gov_id="rtr:unknown:www.youtube.com")
 
 
 def test_pick_transcript_reraises_when_there_is_no_track():
-    import pytest
-
     with pytest.raises(NoTranscriptFound):
         _pick()
+    with pytest.raises(NoTranscriptFound):
+        _pick(gov_id=MONTREAL)
+
+
+@pytest.mark.parametrize(
+    "gov_id,expected",
+    [
+        # Real: Montreal, its census division, and Quebec itself.
+        (MONTREAL, {"fr"}),
+        ("ca:cd:2466", {"fr"}),
+        ("ca:pr:24", {"fr"}),
+        ("rtr:ca:qc:some-regie", {"fr"}),  # minted id shape; name synthetic
+        # Real: Moncton, NB (officially bilingual province).
+        ("ca:csd:1307022", {"fr"}),
+        # Real: Alfred and Plantagenet, ON -- two Archive pages with real
+        # French YouTube captions on 2026-12-16 -- and Hearst, ON.
+        ("ca:csd:3502023", {"fr"}),
+        ("ca:csd:3556076", {"fr"}),
+        # Real: Toronto and Port Hope, ON (English-majority).
+        ("ca:csd:3520005", set()),
+        ("ca:csd:3514020", set()),
+        # Real FIPS: San Juan Municipio, PR. Synthetic as a case: no Puerto
+        # Rico page is in the Archive yet.
+        ("us:county:72127", {"es"}),
+        ("rtr:us:pr:some-board", {"es"}),
+        # The 7 misheard pages' governments expect no other language.
+        *[(g, set()) for _s, g, _l in MISHEARD],
+        (None, set()),
+        ("", set()),
+        ("rtr:unknown:clinton-county.org", set()),
+    ],
+)
+def test_expected_caption_languages(gov_id, expected):
+    from fetch_youtube_transcripts import expected_caption_languages
+
+    assert expected_caption_languages(gov_id) == frozenset(expected)
+
+
+async def test_process_one_skips_a_misheard_track_without_writing(monkeypatch):
+    # WO-2029: fetch_transcript() raises after the list request; process_one
+    # returns "skipped" with the detail the drip sends to Whisper, and
+    # writes nothing to the Archive. Real slug and gov_id (Fridley, MN).
+    from fetch_youtube_transcripts import UnexpectedCaptionLanguage
+
+    monkeypatch.setattr(
+        "fetch_youtube_transcripts.YouTubeAssetFinder.check_permanent_failure",
+        lambda video_id: (None, None),
+    )
+    seen = {}
+
+    def _fetch(video_id, expected_languages=frozenset()):
+        seen["expected"] = expected_languages
+        raise UnexpectedCaptionLanguage(["nl"])
+
+    monkeypatch.setattr("fetch_youtube_transcripts.fetch_transcript", _fetch)
+    page = {
+        "slug": "fridley-mn",
+        "platform": "youtube",
+        "gov_id": "us:place:2722814",
+        "video_url": "https://www.youtube.com/embed/AAAAAAAAAAA",
+    }
+    async with aiohttp.ClientSession() as session:
+        with _mock_post({}) as calls:
+            result = await process_one(session, page, dry_run=False)
+    assert calls == []
+    assert seen["expected"] == frozenset()
+    assert result["status"] == "skipped"
+    assert "captions only in nl" in result["detail"]
+    assert "NoTranscriptFound" not in result["detail"]
+
+
+async def test_page_gov_id_reads_the_backlog_once_and_uses_the_page_first(
+    monkeypatch,
+):
+    # Synthetic rows; the shape is transcription-backlog's (slug, gov_id).
+    import fetch_youtube_transcripts as f
+
+    reads = []
+
+    async def fake_fetch(session):
+        reads.append(1)
+        return {"q1": "ca:csd:2466023", "us1": "us:place:2722814"}
+
+    monkeypatch.setattr(f, "_fetch_gov_ids", fake_fetch)
+    monkeypatch.setattr(f, "_gov_id_cache", {"at": 0.0, "by_slug": {}})
+    lookup = _real_page_gov_id  # the autouse fixture stubs f.page_gov_id
+    assert await lookup(None, {"slug": "q1"}) == "ca:csd:2466023"
+    assert await lookup(None, {"slug": "us1"}) == "us:place:2722814"
+    # a page that carries the key is never looked up
+    assert await lookup(None, {"slug": "x", "gov_id": None}) is None
+    assert len(reads) == 1
+    # an unknown slug re-reads only after GOV_ID_MISS_REFRESH_SECONDS
+    assert await lookup(None, {"slug": "new"}) is None
+    assert len(reads) == 1
+    f._gov_id_cache["at"] -= f.GOV_ID_MISS_REFRESH_SECONDS + 1
+    assert await lookup(None, {"slug": "new"}) is None
+    assert len(reads) == 2

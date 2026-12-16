@@ -24,8 +24,9 @@ the daily launchd burst was blocked within 9-38 pages every morning):
   audio     pages whose captions the lane could not use but whose video
             plays (WO-2005: captions disabled or an empty track; see
             CAPTION_REASON_RULES; already-tried ones are queued on start.
-            A video with only non-English captions goes back to the
-            captions lane instead, which now takes any language) -> audio download + local Whisper via
+            WO-2029: also a video whose only captions are in a language the
+            government does not meet in, and a page whose captions were
+            saved in such a language and later marked garbled) -> audio download + local Whisper via
             scripts/transcribe_backlog_locally.process_one(), capped per day
             because YouTube blocked this office's address after three
             downloads in a row on 2026-09-09. WO-1969: readers' "Request
@@ -682,6 +683,15 @@ CAPTION_REASON_RULES: Tuple[Tuple[str, str, bool], ...] = (
     # lane once (reset_for_caption_retry()).
     ("NoTranscriptFound", "other_language_captions", False),
     ("transcript fetch returned no usable segments", "empty_captions", True),
+    # WO-2029: the only tracks are in a language this government's
+    # meetings are not held in (YouTube misheard English as Dutch, Spanish
+    # or Thai). Same text as fetch_youtube_transcripts.
+    # UNEXPECTED_LANGUAGE_DETAIL; a test pins the two together.
+    (
+        "not a language expected for this government",
+        "unexpected_language_captions",
+        True,
+    ),
 )
 
 
@@ -762,6 +772,57 @@ def requeue_stuck_for_audio(
         data.setdefault("audio_queue", []).append(audio_item_from_page(page))
         have.add(slug)
         added.append((slug, reason))
+    return added
+
+
+_INGESTED_LANGUAGE = re.compile(r"\(language=([^)\s]+)\)")
+
+
+def requeue_misheard_for_audio(
+    data: dict, pages: List[dict], details: Dict[str, str]
+) -> List[Tuple[str, str]]:
+    """WO-2029: queue for Whisper each page the captions lane saved in a
+    language this government does not meet in, now that the Archive wants
+    a transcript for it again (its saved version was marked garbled by
+    hand). Before WO-2029 the lane took a track in any language, and on
+    2026-12-14 it saved 7 English meetings as Dutch, Spanish or Thai.
+
+    No YouTube request, and no second captions fetch: such a page stays
+    "ingested" in captions_done, so the captions lane never picks it again.
+
+    A page is taken only when it is in `pages` with a gov_id key (the
+    transcription-backlog rows carry one), captions_done says "ingested",
+    its detail names a language ("218 segments (language=nl) -> ..."),
+    that language is neither English nor expected for the gov_id, and the
+    page is in neither audio_queue nor audio_done. Queued at the front, as
+    WO-2010's retries are: these pages show junk text to readers today."""
+    from scripts import fetch_youtube_transcripts as fetch
+
+    done = data.get("captions_done") or {}
+    have = {p.get("slug") for p in data.get("audio_queue") or []}
+    have |= set(data.get("audio_done") or {})
+    added: List[Tuple[str, str]] = []
+    front: List[dict] = []
+    for page in pages:
+        slug = page.get("slug")
+        if not slug or slug in have or "gov_id" not in page:
+            continue
+        if done.get(slug) != "ingested":
+            continue
+        if (page.get("video_format") or "youtube").lower() != "youtube":
+            continue
+        m = _INGESTED_LANGUAGE.search(details.get(slug) or "")
+        if not m:
+            continue
+        lang = fetch.base_language(m.group(1))
+        if lang == fetch.TARGET_LANGUAGE or lang in fetch.expected_caption_languages(
+            page.get("gov_id")
+        ):
+            continue
+        front.append(audio_item_from_page(page))
+        have.add(slug)
+        added.append((slug, "unexpected_language_captions"))
+    data["audio_queue"] = front + list(data.get("audio_queue") or [])
     return added
 
 
@@ -2625,8 +2686,10 @@ async def requeue_stuck_audio_on_start(
     """WO-2005: on start, move pages the captions lane already tried, and
     Whisper can fix, into the audio queue (requeue_stuck_for_audio()), and
     give pages with only non-English captions back to the captions lane
-    once (reset_for_caption_retry()). Returns (added, reset).
-    Reads the Archive's two YouTube lists and this drip's own logs; makes
+    once (reset_for_caption_retry()). WO-2029: also queue pages saved
+    with captions in a language the government does not meet in, once the
+    Archive wants them again (requeue_misheard_for_audio()). Returns
+    (added, reset). Reads the Archive's two YouTube lists and this drip's own logs; makes
     no YouTube request. Safe to run on every start: a page already queued
     or tried by Whisper is left alone."""
     from scripts import fetch_youtube_transcripts as fetch
@@ -2654,6 +2717,7 @@ async def requeue_stuck_audio_on_start(
             ", ".join(audio_reset),
         )
     added = requeue_stuck_for_audio(state.data, pages, details)
+    added += requeue_misheard_for_audio(state.data, pages, details)
     retry = reset_for_caption_retry(state.data, details)
     state.save()
     return added, retry

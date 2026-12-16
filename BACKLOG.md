@@ -146,7 +146,8 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (33)
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (34)
+  [HUMAN] Three more YouTube pages may carry misheard captions; mark…
   [HUMAN] [WAIT] Delete the covered stuck YouTube pages only if they…
   [HUMAN] Retry the Drive meetings the direct drip wrongly logged dead…
   [HUMAN] Archive page 12994 carries a job label as its source address;…
@@ -949,6 +950,12 @@ sync. History: `BACKLOG_DONE.md` `[Done 2026-08-22]`.
 Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
+
+- **[HUMAN] Three more YouTube pages may carry misheard captions; mark them garbled only if Ryan agrees (WO-2029, 2026-12-16).**
+  - **Issue**: WO-2005's any-language rule saved these on 2026-12-14 or 12-15, and none is a government that meets in that language: meeting-c9c769 (Clinton County, `rtr:unknown:clinton-county.org`, Russian, 1,057 segments), rochelle-park-township-nj (`us:cousub:3400363990`, Russian, 1,074), astoria-school-district-1-or (`us:sd:4101620`, Spanish, 66). WO-2029 marked only the 7 Ryan approved.
+  - **Impact**: each page counts as having a good transcript, so no lane will redo it.
+  - **Next action**: open each page and read a few lines. If the text is junk, add the garbled marker with `POST /internal/transcript-version/correct-warnings` (version pinned, the existing warnings kept), as WO-2029 did. The YouTube drip then queues it for Whisper on its next start (`requeue_misheard_for_audio()`).
+  - **Constraint**: a real non-English meeting must not be marked. Read the page first.
 
 - **[HUMAN] [WAIT] Delete the covered stuck YouTube pages only if they still have nothing after the retry and the replacements (WO-2024, 2026-12-15).**
   - **Issue**: of the 24 real stuck YouTube pages, 9 belong to a government that already has another page with a good transcript. Meeting pages have no reversible "hide"; the only removal is `/internal/admin/delete-pages`, which cannot be undone.
