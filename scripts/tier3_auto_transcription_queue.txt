@@ -32,18 +32,6 @@ https://vimeo.com/821090477	https://vimeo.com/821090477	us:sd:1700119	Organizati
 https://vimeo.com/1012214426/a2a3825261	https://vimeo.com/1012214426/a2a3825261	us:sd:0405070	Work Session	2024-09-23	Governing Board
 https://player.vimeo.com/video/944183126	https://www.cityofcombes.com/	us:place:4816204	City Council
 https://vimeo.com/321604076		rtr:us:ca:solano-transportation-authority	STA Board
-https://drive.google.com/file/d/1qiBTXzfZx9jVZO87q-mEDUCPfnhsarR8/view?usp=sharing	https://www.threeriversschools.org/departments/board-of-education-2/video-stream-archives-74/	us:sd:3904739
-https://drive.google.com/file/d/1r08w2LOR9CuhUDFBsicArW-S7d_joD_G/view	https://bridgehampton.k12.ny.us/71291_3	us:sd:3605370
-https://drive.google.com/file/d/1tKIIgysI0lh5eENOQ15zrOm_ciYGTupj/view?usp=sharing	https://www.gastonk12.org/district/school-board/agendas-and-minutes	us:sd:4105430
-https://drive.google.com/file/d/1vWXko92M3MLgnwLlMNxbQUmrjEM20ctt/view?usp=sharing	https://wyomissingboro.org/188/Borough-Council	us:place:4286880
-https://drive.google.com/file/d/1wTmxlcMak0A3kh5H8Ri06yI3nGtly3HY/view?usp=sharing	https://www.rushcity.k12.mn.us/apps/pages/index.jsp?uREC_ID=4433742&type=d&pREC_ID=2674229	us:sd:2732550	Board Meeting: Work Session	2026-08-05
-https://drive.google.com/file/d/1wYclgIBiyB0dQvejnRL5XAHffDaVjEwg/view?usp=sharing	https://www.verdenschools.org/vnews/display.v/SEC/Administration%7CBoard%20of%20Education	us:sd:4031080	Administration - Board of Education
-https://drive.google.com/file/d/1wvWIi8kOctSiwmnP7apzHRihVKr8VKG5/view?usp=sharing	https://www.richfieldcsd.org/boe-transcriptions-and-recordings	us:sd:3624570
-https://drive.google.com/file/d/1yAPtthEiWLIQ8GlzKFtHKPlmycD1OIg8/view?usp=drive_link	https://islelamotte.us/selectboard/	us:cousub:5001335875
-https://drive.google.com/file/d/1yrxEhvjnBBNdI8dzewIz6T3Z3El9uzYY/view?usp=sharing	https://www.maplelake.k12.mn.us/about-us/school-board/maple-lake-school-board	us:sd:2718810	School Board
-https://drive.google.com/file/d/1zOsR93keJglYXoh5ZVevik-R43musOgv/view?usp=sharing	https://keithcountyne.gov/residents/2026_board_meeting_minutes-agendas-claims-audio.php	us:county:31101
-https://drive.usercontent.google.com/download?id=116ru3koIoZQylHqODVdVoQmBj16tj1vi&export=download&confirm=t	https://drive.google.com/file/d/116ru3koIoZQylHqODVdVoQmBj16tj1vi/view?usp=sharing	us:cousub:0911006260
-https://drive.usercontent.google.com/download?id=1CVeRVpK9I06fHc_x2z0qLfyBa9dtRw0C&export=download&confirm=t	https://drive.google.com/file/d/1CVeRVpK9I06fHc_x2z0qLfyBa9dtRw0C/view?usp=sharing	us:sd:2703870
 https://drive.usercontent.google.com/download?id=1GL08zj-FwbIKva77y0rHzs7q8xN1SUTY&export=download&confirm=t	https://drive.google.com/file/d/1GL08zj-FwbIKva77y0rHzs7q8xN1SUTY/view	us:sd:0900720
 https://drive.usercontent.google.com/download?id=1J1KHJzNL_KLV5WHShkwamzYJb_dM1Avu&export=download&confirm=t	https://drive.google.com/file/d/1J1KHJzNL_KLV5WHShkwamzYJb_dM1Avu/view?usp=sharing	us:place:5182320
 https://drive.usercontent.google.com/download?id=1OWAWdBszw_7vGzmSDnNjcslk2i6icJAg&export=download&confirm=t	https://drive.google.com/file/d/1OWAWdBszw_7vGzmSDnNjcslk2i6icJAg/view?usp=sharing	us:sd:3406270
@@ -310,3 +298,13 @@ https://drive.google.com/file/d/1o8i8J_FYw3QJv60tTMtvrsRAfcMhjht4/view?usp=shari
 https://drive.google.com/file/d/1pDUCRs8GhYLbqBuNRRE05R96UsTZT_X2/view?usp=sharing	https://www.mifflinburg.org/our-district/school-board-information/recorded-board-meetings	us:sd:4226010	Recorded Board Meetings
 https://drive.google.com/file/d/1py4gz95heUCKSzaufDFYwB_nVgbW1kex/view?usp=sharing	https://www.mcswain.k12.ca.us/apps/pages/index.jsp?uREC_ID=1061728&type=d&pREC_ID=2723112	us:sd:0624360
 https://drive.google.com/file/d/1qd5Vw-Jiw2iWXgNXtj6YeXN7sSVHGJOk/view?usp=sharing	https://www.marlborough.k12.ct.us/district1/board-of-education/minutes	us:sd:0902370
+https://drive.google.com/file/d/1qiBTXzfZx9jVZO87q-mEDUCPfnhsarR8/view?usp=sharing	https://www.threeriversschools.org/departments/board-of-education-2/video-stream-archives-74/	us:sd:3904739
+https://drive.google.com/file/d/1r08w2LOR9CuhUDFBsicArW-S7d_joD_G/view	https://bridgehampton.k12.ny.us/71291_3	us:sd:3605370
+https://drive.google.com/file/d/1tKIIgysI0lh5eENOQ15zrOm_ciYGTupj/view?usp=sharing	https://www.gastonk12.org/district/school-board/agendas-and-minutes	us:sd:4105430
+https://drive.google.com/file/d/1vWXko92M3MLgnwLlMNxbQUmrjEM20ctt/view?usp=sharing	https://wyomissingboro.org/188/Borough-Council	us:place:4286880
+https://drive.google.com/file/d/1wTmxlcMak0A3kh5H8Ri06yI3nGtly3HY/view?usp=sharing	https://www.rushcity.k12.mn.us/apps/pages/index.jsp?uREC_ID=4433742&type=d&pREC_ID=2674229	us:sd:2732550	Board Meeting: Work Session	2026-08-05
+https://drive.google.com/file/d/1wYclgIBiyB0dQvejnRL5XAHffDaVjEwg/view?usp=sharing	https://www.verdenschools.org/vnews/display.v/SEC/Administration%7CBoard%20of%20Education	us:sd:4031080	Administration - Board of Education
+https://drive.google.com/file/d/1wvWIi8kOctSiwmnP7apzHRihVKr8VKG5/view?usp=sharing	https://www.richfieldcsd.org/boe-transcriptions-and-recordings	us:sd:3624570
+https://drive.google.com/file/d/1yAPtthEiWLIQ8GlzKFtHKPlmycD1OIg8/view?usp=drive_link	https://islelamotte.us/selectboard/	us:cousub:5001335875
+https://drive.google.com/file/d/1yrxEhvjnBBNdI8dzewIz6T3Z3El9uzYY/view?usp=sharing	https://www.maplelake.k12.mn.us/about-us/school-board/maple-lake-school-board	us:sd:2718810	School Board
+https://drive.google.com/file/d/1zOsR93keJglYXoh5ZVevik-R43musOgv/view?usp=sharing	https://keithcountyne.gov/residents/2026_board_meeting_minutes-agendas-claims-audio.php	us:county:31101
