@@ -11444,6 +11444,125 @@ async def find_auto_transcription_candidate() -> Optional[dict]:
     return None
 
 
+# WO-2028 (2026-12-16): one extra try for pages resting after failed tries.
+# Ryan approved sending the resting pages that have video to the idle
+# Render workers. A page qualifies only if EVERY job on it was made before
+# this moment, so the first job the extra try makes (or the failure it
+# records) closes the door: a page that fails again goes back to the
+# ordinary cooldown above and never gets a second extra try. Pages that
+# start resting after this moment are not covered -- this is a one-time
+# catch-up, not a new rule.
+SECOND_CHANCE_CUTOFF = datetime(2026, 12, 17, tzinfo=timezone.utc)
+
+# Kept out of the extra try: only the drip Mac fetches YouTube (CLAUDE.md),
+# Vimeo challenges Render's IP (the Mac's Vimeo lane owns it), Viebit's
+# robots.txt forbids us, and a PDF is not a recording. Checked against
+# video_format, platform and the stored video_url's host, because a page
+# can carry the embed under any one of the three.
+_SECOND_CHANCE_SKIP_KINDS = frozenset({"youtube", "vimeo", "viebit", "pdf"})
+_SECOND_CHANCE_SKIP_HOSTS = ("youtube.com", "youtu.be", "vimeo.com", "viebit.com")
+
+
+def _second_chance_media_ok(platform, video_format, video_url) -> bool:
+    """True when the stored video is one the Render workers may fetch."""
+    if not video_url:
+        return False
+    if (video_format or "").lower() in _SECOND_CHANCE_SKIP_KINDS:
+        return False
+    if (platform or "").lower() in _SECOND_CHANCE_SKIP_KINDS:
+        return False
+    host = (urlparse(video_url).hostname or "").lower()
+    return not any(
+        host == h or host.endswith("." + h) for h in _SECOND_CHANCE_SKIP_HOSTS
+    )
+
+
+def _second_chance_due(jobs_newest_first: list[tuple], now: datetime) -> bool:
+    """`jobs_newest_first` is [(status, updated_at, created_at), ...]. Due
+    when the page rests under the job-history rule, its newest job FAILED
+    (not completed: a finished try that found no speech is an answer), and
+    no job was made on or after SECOND_CHANCE_CUTOFF (that job would be the
+    extra try itself)."""
+    if not jobs_newest_first or jobs_newest_first[0][0] != "failed":
+        return False
+    if any(_aware(j[2]) >= SECOND_CHANCE_CUTOFF for j in jobs_newest_first):
+        return False
+    return _cooldown_active([(j[0], j[1]) for j in jobs_newest_first], now)
+
+
+async def list_second_chance_candidates(limit: int = 8) -> list[dict]:
+    """Resting pages owed their one extra try (WO-2028), oldest page first.
+
+    Same candidate shape as find_auto_transcription_candidate(), so
+    worker/main.py runs them through the same _generate_one_candidate()
+    gate. Same light queries too (no `segments`, no `partial_segments`).
+    Skips a page waiting on a locally made transcript, and every page
+    _second_chance_media_ok() or _second_chance_due() turns down."""
+    async with async_session() as session:
+        pages = (
+            await session.execute(
+                select(
+                    MeetingPage.id,
+                    MeetingPage.slug,
+                    MeetingPage.source_url_normalized,
+                    MeetingPage.platform,
+                    MeetingPage.gov_id,
+                    MeetingPage.video_url,
+                    MeetingPage.video_format,
+                )
+                .where(
+                    MeetingPage.video_url.is_not(None),
+                    ~_good_default_transcript_exists(),
+                    ~_youtube_permanent_transcript_failure_exists(),
+                )
+                .order_by(MeetingPage.created_at.asc())
+            )
+        ).all()
+        pages = [p for p in pages if _second_chance_media_ok(p[3], p[6], p[5])]
+        if not pages:
+            return []
+        ids = [p[0] for p in pages]
+        job_rows = (
+            await session.execute(
+                select(
+                    TranscriptionJob.meeting_page_id,
+                    TranscriptionJob.status,
+                    TranscriptionJob.updated_at,
+                    TranscriptionJob.created_at,
+                )
+                .where(TranscriptionJob.meeting_page_id.in_(ids))
+                .order_by(TranscriptionJob.created_at.desc())
+            )
+        ).all()
+        local_made_at = dict(
+            (await session.execute(_jobless_own_transcripts_newest_query(ids))).all()
+        )
+    jobs_by_page: dict[int, list[tuple]] = {}
+    for page_id, status, updated_at, created_at in job_rows:
+        jobs_by_page.setdefault(page_id, []).append((status, updated_at, created_at))
+
+    now = datetime.now(timezone.utc)
+    out = []
+    for page_id, slug, source_url, platform, gov_id, video_url, _vf in pages:
+        if not _second_chance_due(jobs_by_page.get(page_id, []), now):
+            continue
+        if _jobless_own_transcript_waiting(local_made_at.get(page_id), now):
+            continue
+        out.append(
+            {
+                "meeting_page_id": page_id,
+                "slug": slug,
+                "source_url": source_url,
+                "platform": platform,
+                "gov_id": gov_id,
+                "video_url": video_url,
+            }
+        )
+        if len(out) >= limit:
+            break
+    return out
+
+
 async def create_failed_auto_transcription_job(
     *, meeting_page_id: int, requester_email: str, error_message: str
 ) -> dict:
