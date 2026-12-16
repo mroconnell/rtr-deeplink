@@ -3,95 +3,25 @@
 # Ryan's re-queue policy (WO-299, 2026-09-12): parked lines are re-queued only when the tier-3 queue is completely depleted; a parked line is not rejected, it waits. This applies to every line here, not just the long-meeting ones this file started with -- WO-299 also parked lines here whose government already had a live page with a real transcript, and single-tenant-host lines set aside for breadth (one meeting per government in the queue).
 # Standing rule (Ryan, 2026-09-13, WO-356): a line belongs here ONLY when a SHORTER meeting from the same government was queued in its place (this file's original purpose), or for WO-266-style parking of a government that already has a transcript elsewhere -- never for length alone. A tier-3 video over 90 minutes with no shorter on-mission alternative on the same tenant is queued directly, not parked here (CLAUDE.md's "long-only videos" rule). WO-356 moved two lines that had been parked for length alone back to the queue: Cudahy city, CA and Port Orchard city, WA.
 # WO-2006 (Ryan, 2026-12-14): parked lines may be re-queued when the Render workers are idle, not only when the queue is empty. WO-2006 moved every line here with a gov_id that does not go to the YouTube/Vimeo lane back to the queue. Left here: lines with no gov_id (ingest must carry one) and YouTube/CivicWeb lines (the drip Mac's lane, not Render).
+# WO-2031 (2026-12-16): the identity ladder gave 74 of the 100 blank lines a pinned gov_id (69 Utah PMN notices, 5 city hosts). 71 moved to the queue; the 3 CivicWeb lines got their gov_id here and stay parked. The 26 left blank got no pinned or registry match.
 https://comptoncity.granicus.com/MediaPlayer.php?view_id=2&clip_id=2264				5:00:03	
 https://anaheim.granicus.com/MediaPlayer.php?view_id=2&clip_id=3665				8:26:52	
-https://albemarle.granicus.com/player/clip/1452				5:04:40	
 https://stjosephmo.portal.civicclerk.com/event/1310/media			City of St. Joseph	1:31:57	One Time Event
-https://minnesotapuc.granicus.com/MediaPlayer.php?clip_id=27			Minnesota Public Utilities Commission	5:49:34	PUC Agenda Meeting on 2013-06-06 9:30 AM
 https://crd.ca.granicus.com/MediaPlayer.php?view_id=1&clip_id=3676			Capital Regional District	2:48:38	Capital Regional District Board on 2026-09-09 12:10 PM COPY
 # WO-213 (2026-09-11, Ryan): the extra meetings of four governments our own bulk tools queued in volume (#443, #794), trimmed to one governing-body meeting each; any length. Re-queue for depth later.
 # WO-213 part 2 (2026-09-11, Ryan): six more governments our bulk tools queued in volume (#443, #794, #798), trimmed to one governing-body meeting each; any length. Re-queue for depth later.
 # 2026-09-11 WO-211b: owner-body videos over 90 min, parked until a shorter meeting from the same channel is found
 https://www.youtube.com/watch?v=AumDIgXZnBc		rtr:ca:ns:municipality-of-the-county-of-pictou	Municipality of the County of Pictou, NS	1:48:25	Council meeting 2025-11-18
-https://www.utah.gov/pmn/sitemap/notice/1103283.html			Department of Agriculture and Food, Utah	2:24:19	Utah Horse Racing Commission Meeting
-https://www.utah.gov/pmn/sitemap/notice/1092969.html			Department of Commerce, Utah	1:51:15	Committee of Consumer Services Meeting
-https://www.utah.gov/pmn/sitemap/notice/1013043.html			Department of Cultural and Community Engagement, Utah	1:30:12	UServeUtah Commission Meeting
-https://www.utah.gov/pmn/sitemap/notice/1102999.html			Department of Public Safety, Utah	1:44:32	Professional Development Subcommittee Meeting
-https://www.utah.gov/pmn/sitemap/notice/1101513.html			Governor's Office > Office of Economic Development (GOED), Utah	1:54:44	Utah Board of Tourism Development Meeting
-https://www.utah.gov/pmn/sitemap/notice/1098651.html			Lieutenant Governor, Utah	1:30:12	UServeUtah Commission Meeting
-https://www.utah.gov/pmn/sitemap/notice/1100659.html			School and Institutional Trust Lands Administration, Utah	2:48:32	Trust Lands Administration Board of Trustees Meeting
-https://www.utah.gov/pmn/sitemap/notice/1101167.html			Department of Criminal Justice, Utah	1:37:14	Commission on Criminal and Juvenile Justice
-https://www.utah.gov/pmn/sitemap/notice/1102325.html			Department of Commerce > Division of Professional Licensing (DOPL), Utah	1:33:52	Alarm Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1100997.html			Department of Cultural and Community Engagement > Division of Arts and Museums, Utah	1:43:10	Utah Arts & Museums Advisory Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1101033.html			State Board of Education > State Charter School Board, Utah	5:58:07	State Charter School Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1100559.html			Kearns, Utah	1:31:05	Kearns City Council Meeting
-https://www.utah.gov/pmn/sitemap/notice/1105715.html			White City, Utah	3:12:29	White City Council Meeting
-https://www.utah.gov/pmn/sitemap/notice/1102671.html			Copperton, Utah	1:34:14	Copperton Town Council Meeting
-https://www.utah.gov/pmn/sitemap/notice/1101449.html			Solid Waste Special Service District #1, Utah	1:52:27	08.19.2026 Public Hearing and Regular Meeting
-https://www.utah.gov/pmn/sitemap/notice/1103709.html			Grand County Recreation Special Service District No. 1, Utah	1:46:45	7.15.26 Meeting Minutes
-https://www.utah.gov/pmn/sitemap/notice/1102023.html			Grand Water and Sewer Service Agency, Utah	1:58:12	GWSSA FULL BOARD AND DISTRICT MEETINGS
-https://www.utah.gov/pmn/sitemap/notice/1102021.html			Grand County Water Conservancy District, Utah	1:58:12	GWSSA FULL BOARD AND DISTRICT MEETINGS
-https://www.utah.gov/pmn/sitemap/notice/1100292.html			Kane County Water Conservancy District, Utah	1:53:43	Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1102779.html			Lehi Metropolitan Water District, Utah	1:54:15	Lehi Metropolitan Water District Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1027939.html			Beaver County > Milford Area Health Care Service District #3, Utah	2:01:44	Milford Area Health Care SD #3 Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1100543.html			South Davis Recreation District, Utah	1:36:44	August 10, 2026 Regular Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1102025.html			Spanish Valley Water and Sewer Improvement District, Utah	1:58:12	GWSSA FULL BOARD AND DISTRICT MEETINGS
-https://www.utah.gov/pmn/sitemap/notice/1102211.html			Stansbury Park Improvement District, Utah	1:43:05	STANSBURY PARK IMPROVEMENT DISTRICT BOARD MEETING AGENDA -8-18-26
-https://www.utah.gov/pmn/sitemap/notice/1100216.html			Utah Transit Authority, Utah	2:04:47	Regular Meeting of the Utah Transit Authority Transit Commission
-https://www.utah.gov/pmn/sitemap/notice/1099581.html			Southwest Utah Public Health Department, Utah	1:49:49	Southwest Utah Board of Health Meeting Revised
-https://www.utah.gov/pmn/sitemap/notice/1102017.html			Grand County Special Service Water District, Utah	1:58:12	GWSSA FULL BOARD AND DISTRICT MEETINGS
-https://www.utah.gov/pmn/sitemap/notice/1099817.html			Cache Metropolitan Planning Organization, Utah	1:50:08	Cache Technical Advisory Committee Meeting
-https://www.utah.gov/pmn/sitemap/notice/1097963.html			Jordan River Commission, Utah	1:34:03	Technical Advisory Committee Meeting
-https://www.utah.gov/pmn/sitemap/notice/1100348.html			Central Wasatch Commission, Utah	4:31:29	CWC Board Retreat
-https://www.utah.gov/pmn/sitemap/notice/1102647.html			Five County Association of Governments, Utah	2:26:24	Five County Association of Governments Steering Committee Meeting
-https://www.utah.gov/pmn/sitemap/notice/1104653.html			R6 Regional Council, Utah	2:10:18	R6 Regional Council Executive Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1101193.html			Flaming Gorge Fire and EMS District, Utah	1:58:01	Flaming Gorge Fire and EMS District Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1102893.html			Davinci Academy, Utah	1:35:36	Board Meeting August 20, 2026
-https://www.utah.gov/pmn/sitemap/notice/1102847.html			Gateway Preparatory Academy, Utah	1:45:31	Academy Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1103117.html			Navigator Pointe Academy, Utah	1:57:43	NPA Governing Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1102879.html			Providence Hall, Utah	3:04:39	Board Meeting - August
-https://www.utah.gov/pmn/sitemap/notice/1103767.html			Excelsior Academy, Utah	1:36:31	Excelsior Academy Board Of Trustees Public Meeting August 27,2026
-https://www.utah.gov/pmn/sitemap/notice/1102855.html			Promontory School of Expeditionary Learning, Utah	2:35:58	Governing Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1103189.html			Valley Academy Charter School, Utah	1:56:57	VAC August 2026 School Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1102255.html			Mountain West Montessori Academy, Utah	1:42:37	MWMA Board of Directors Meeting
-https://www.utah.gov/pmn/sitemap/notice/1102229.html			Mountain Sunrise Academy, Utah	1:41:34	Board Meeting 9/18/2026
-https://www.utah.gov/pmn/sitemap/notice/1102959.html			Summit Academy, Utah	1:53:00	Summit Academy Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1091787.html			Grand County School District, Utah	2:39:18	Regular Board Meeting & Public Hearing (Budget Hearing)
-https://www.utah.gov/pmn/sitemap/notice/1100019.html			Provo City School District, Utah	2:51:41	Provo City Board of Education, Study Session and Business Meeting
-https://www.utah.gov/pmn/sitemap/notice/1099083.html			Tooele County School District, Utah	2:44:02	Board of Education Meeting
-https://www.utah.gov/pmn/sitemap/notice/1093955.html			Uintah County School District, Utah	1:43:12	Work Session
-https://www.utah.gov/pmn/sitemap/notice/1103035.html			Weber County School District Foundation, Utah	1:49:33	Weber School Foundation General Board Meeting
 https://www.utah.gov/pmn/sitemap/notice/1101425.html			Lake Mountain School District, Utah	1:56:37	Lake Mountain School District Board Meeting
 https://www.utah.gov/pmn/sitemap/notice/1100919.html			Timpanogos School District, Utah	1:44:21	Timpanogos School District Study Session
 https://www.utah.gov/pmn/sitemap/notice/1101279.html			Aspen Peaks School District, Utah	1:33:59	Aspen Peaks School District Study Session
-https://www.utah.gov/pmn/sitemap/notice/1104077.html			Utah Housing Corporation, Utah	2:01:42	Notice of Monthly Meeting
-https://www.utah.gov/pmn/sitemap/notice/1102425.html			Military Installation Development Authority, Utah	1:51:34	MIDA Board meeting
-https://www.utah.gov/pmn/sitemap/notice/1095231.html			Department of Financial Institutions, Utah	1:49:31	MEETING OF THE BOARD OF FINANCIAL INSTITUTIONS
-https://www.utah.gov/pmn/sitemap/notice/1065055.html			State Board of Education, Utah	3:58:14	Utah State Board of Education Meeting
-https://www.utah.gov/pmn/sitemap/notice/1067421.html			Department of Natural Resources (DNR) > Colorado River Authority of Utah, Utah	1:36:08	Colorado River Authority of Utah Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1065915.html			Spring Lake, Utah	2:09:10	Notice of Planning Commission Meeting
-https://www.utah.gov/pmn/sitemap/notice/1068627.html			Gunlock Special Service District, Utah	1:46:03	April Public meeting
-https://www.utah.gov/pmn/sitemap/notice/1074091.html			Intermountain Power Agency, Utah	1:42:57	Intermountain Power Agency Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1064987.html			Lone Peak Public Safety District, Utah	1:51:36	Lone Peak Public Safety District Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1065923.html			North Tooele Fire Protection Service District, Utah	3:23:54	Board Workshop
-https://www.utah.gov/pmn/sitemap/notice/1065953.html			San Juan County Transportation District, Utah	1:36:30	San Juan County Transportation District Meeting
-https://www.utah.gov/pmn/sitemap/notice/1068391.html			Southeast Utah Health Department, Utah	1:39:08	Southeast Utah Board of Health Meeting
-https://www.utah.gov/pmn/sitemap/notice/1053403.html			TriCounty Health, Utah	2:16:31	Board of Health Meeting
-https://www.utah.gov/pmn/sitemap/notice/1074791.html			North View Fire Agency, Utah	2:17:00	Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1087761.html			Shambip Soil Conservation District, Utah	1:53:20	Shambip Soil Conservation Meeting
-https://www.utah.gov/pmn/sitemap/notice/1088515.html			Willard Precinct Cemetery Maintenance District, Utah	2:27:43	Cemetery Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1073251.html			Timpanogos Academy, Utah	1:38:23	School Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1066719.html			Early Light Academy at Daybreak, Utah	1:52:27	ELA Board of Directors Meeting
-https://www.utah.gov/pmn/sitemap/notice/1068535.html			Scholar Academy, Utah	1:52:15	Scholar Academy Board of Directors Meeting
-https://www.utah.gov/pmn/sitemap/notice/1064549.html			Beaver County School District, Utah	4:19:28	Board Meeting March 10, 2026
-https://www.utah.gov/pmn/sitemap/notice/1066677.html			Dairy Commission, Utah	1:45:11	Joint Meeting Notice Regular Meeting of the Idaho Dairy Products Commission, Oregon Dairy Products Commission, Utah Dairy Commission, Washington Dairy Products Commission, and the Dairy West Board of Directors
 # WO-266 (2026-09-12, Ryan): queue lines for governments whose tenant site already has a live page with a real transcript, parked for depth later (breadth rule: one meeting per government first). gov_id/jurisdiction are the live page's. The four shared hosts (vimeo.com, cloud.castus.tv, videoplayer.telvue.com, play.champds.com) were left in the queue.
-https://cialbionmius.civicweb.net/Portal/MeetingInformation.aspx?Id=375			City of Albion	0:38:53	
-https://cityofspringtown.civicweb.net/Portal/MeetingInformation.aspx?Id=2268			Spring Town	1:59:34	
+https://cialbionmius.civicweb.net/Portal/MeetingInformation.aspx?Id=375		us:place:2600980	City of Albion	0:38:53	
+https://cityofspringtown.civicweb.net/Portal/MeetingInformation.aspx?Id=2268		us:place:4869800	Spring Town	1:59:34	
 https://samtrans.granicus.com/MediaPlayer.php?view_id=1&clip_id=1532			San Mateo County Transit District	1:57:51	
 https://salem.cablecast.tv/internetchannel/show/19115			Salem	0:12:37	
 https://hartford.civicweb.net/Portal/MeetingInformation.aspx?Id=3385		us:place:0937000	Hartford, CT		
-https://watertown.civicweb.net/Portal/MeetingInformation.aspx?Id=117			Watertown		
+https://watertown.civicweb.net/Portal/MeetingInformation.aspx?Id=117		us:place:4669300	Watertown		
 https://pub-twpec.escribemeetings.com/Meeting.aspx?Agenda=Agenda&Id=82262d5f-c7dc-4dc0-ad6a-aec952969cf9&lang=English	https://calendar.twpec.ca/meetings		Twpec	0:55:00	
 https://lmctvny.new.swagit.com/videos/169569	https://larchmontny.gov		TV, NY	0:04:50	
 https://reflect-brunswick-me.cablecast.tv/internetchannel/show/6559?site=1			Town of Brunswick	3:57:51	

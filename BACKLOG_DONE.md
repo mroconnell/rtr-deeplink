@@ -72530,6 +72530,39 @@ The tier-3 queue on `origin/main` held 312 lines. Sorted by the rules the direct
 
 **Still true.** The drip's own note needs the direct drip restarted on this code. The dashboard and diagnosis change as soon as they next run.
 
+## [Done 2026-12-16] WO-2030: 7 ChampDS pages re-saved with a hand-passed length verdict
+
+**What happened.** WO-2008 re-saved ChampDS pages so their player appears. The WO-156 length check refused 7 of them: "reject-dead: no probe recipe for this media shape". Their `video_url` is a ChampDS player link, which the check cannot read, and they have no captions. Each already had a Whisper transcript of the same video.
+
+**What was done.** Ryan approved re-saving them through the same path (`bulk_ingest._ingest()`), passing an explicit "accept" verdict (`length_probe`) and each page's existing `gov_id`. One page first (Campbell County WY), then the other 6, 5 s apart.
+
+| Result | Count of 7 |
+|---|---|
+| Re-saved, player now on the page | 7 |
+| Transcript changed | 0 |
+| `gov_id` changed | 0 |
+
+**Checked.** An export before and after: same transcript version id and content hash on every page, `video_format` now `champds`. Each live page shows the ChampDS player frame.
+
+**Still open.** Teaching the length check to read a ChampDS player link: `BACKLOG.md`, Open bugs.
+
+## [Done 2026-12-16] WO-2031: 74 parked lines with no `gov_id` get one from the identity ladder
+
+**What happened.** 100 lines in `scripts/tier3_long_meetings_deferred.txt` had no `gov_id`, so WO-2006 could not re-queue them (ingest must carry one). The identity ladder (`resolve_government()`, with `tenant_overrides.csv` and the registry) was run on each line read-only, using its URL and its jurisdiction name.
+
+Only a pinned or registry answer was accepted. A minted, unresolved or blank answer was left blank.
+
+| Result | Count of 100 |
+|---|---|
+| Pinned: per-notice Utah PMN pin (WO-220, Ryan's call) | 69 |
+| Pinned: host pin (Albemarle County VA, Minnesota PUC, Albion MI, Springtown TX, Watertown SD) | 5 |
+| Not accepted: minted, wrong state (Lake Mountain and Aspen Peaks School Districts, Utah) | 2 |
+| Not accepted: unresolved, a name with no state | 9 |
+| Not accepted: blank, no usable name and no matching pin | 15 |
+
+**Moved.** 71 of the 74 went to the tier-3 queue with `append_queue_line()` (url, source, `gov_id`, title). The 3 CivicWeb lines got their `gov_id` in place and stay parked (drip Mac lane). Every new queue line parses with `parse_queue_entry()` and passes `has_owner()` with the same id.
+
+**Still parked.** 26 lines with no `gov_id`. Of the 15 blank ones, 12 are single-tenant hosts with no name on the line (Anaheim, Compton, Hobbs NM, and so on) and 3 are shared hosts with no matching pin (2 townhallstreams.com, 1 lmctvny Swagit). Each needs a pin. Pinning them is a separate, reviewed step.
 ## [Done 2026-12-16] WO-2026: an audio job that raised lost its strike when the lane picked the page again, so one page could use every daily slot
 
 **What happened.** On 2026-12-16 the YouTube audio lane downloaded the Somerset page (`2026-05-26-somerset-planning-board-may-26-2026`) three times. Two jobs finished Whisper and then raised on the ingest push (400, `unknown gov_id`). Each logged `item failure 1/2`. The third download ended in a 403 skip.
