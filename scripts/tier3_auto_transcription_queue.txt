@@ -32,46 +32,6 @@ https://vimeo.com/821090477	https://vimeo.com/821090477	us:sd:1700119	Organizati
 https://vimeo.com/1012214426/a2a3825261	https://vimeo.com/1012214426/a2a3825261	us:sd:0405070	Work Session	2024-09-23	Governing Board
 https://player.vimeo.com/video/944183126	https://www.cityofcombes.com/	us:place:4816204	City Council
 https://vimeo.com/321604076		rtr:us:ca:solano-transportation-authority	STA Board
-https://gibsonburgohio.org/wp-content/uploads/2026/09/9.3.26-COUNCIL-MTG.mp3	https	us:place:3930072
-https://greenfieldwi.portal.civicclerk.com/event/2114/media		us:place:5531175
-https://greenmountainfalls.colorado.gov/sites/g/files/lrnvjt1201/files/2023-01-24%20Planning%20Commission%20Meeting.mp4	https	us:place:0832650
-https://harrington.ca/wp-content/uploads/2025/03/2025.03.04-seance-extraordinaire.mp3	https://harrington.ca/municipalite/seances-du-conseil/	ca:csd:2476065	Harrington (Québec) — Séances du conseil : 2025 03 04 seance extraordinaire (enregistrement audio)		Conseil municipal
-https://haymarkettownva.iqm2.com/Citizens/SplitView.aspx?Mode=Video&MeetingID=2137&Format=Agenda	https://haymarkettownva.iqm2.com/Citizens/Default.aspx	us:place:5135976
-https://hendersontx.portal.civicclerk.com/event/176/media	https://hendersontx.portal.civicclerk.com/event/176/media	us:place:4833212
-https://hollandpublicschools.fxbrt.com/downloads/board_minutes/nick_thx_mixdown.mp3	https://www.hollandpublicschools.org/the-district/school-board/	us:sd:2618420
-https://hollyhillfl.portal.civicclerk.com/event/157/media		us:place:1231350
-https://honesdaleborough.com/wp-content/uploads/2026/09/09-28-2026-Liquor-License-Hearing-Hearing-GMT20260928-213319_Recording.mp3	https://honesdaleborough.com/departments-and-services/government/agenda-deadlines/	us:place:4235520
-https://hunterdonconj.portal.civicclerk.com/event/1483/media	meeting_finder_group4	us:place:3423700
-https://huntisd.org/files/user/50/file/250916_001(3).MP3		us:sd:4823970
-https://il-northriverside.civicplus.com/Archive.aspx?ADID=429		us:place:1754144
-https://il-woodfordcounty.civicplus.com/DocumentCenter/View/11529/May-27-2026-BOH-Recording		us:county:17203
-https://imperialca.portal.civicclerk.com/event/32/media	https://cityofimperial.org/	us:place:0636280
-https://irvingtonny.portal.civicclerk.com/event/2040/media		us:place:3637803
-https://isleofwightcova.portal.civicclerk.com/event/659/media		us:county:51093
-https://jamescitycova.portal.civicclerk.com/event/2687/media		us:county:51095	Board of Supervisors Regular Meeting
-https://johnqit.com/coc/7-28-26.MP3	https://www.cityofcolstrip.com/citycouncil	us:place:3016525
-https://lewisberryborough.org/wp-content/uploads/2020/04/2020-04-06-1908-New-Meeting.mp4	https://lewisberryborough.org/residents/meeting-agendas-and-minutes/	us:place:4242968
-https://loganschools.org/37273_3	https://loganschools.org/37273_3	us:sd:4900510	Board Audio Recordings
-https://lysanderny.gov/sites/default/files/2026-05/260402_163419_00.mp3	https://lysanderny.gov/board-meetings	us:cousub:3606744039
-https://maidstone-vt.org/wp-content/uploads/GMT20260615-215455_Recording.m4a	https://maidstone-vt.org/boards/board-of-civil-authority-2/	us:cousub:5000942475
-https://marpletwppa.portal.civicclerk.com/event/1269/media	https://marpletwp.com/217	us:cousub:4204547616
-https://marshvillenc.portal.civicclerk.com/event/162/media		us:place:3741640
-https://meetings.christiancountymo.gov/videos/2026-09-17.mp4		us:county:29043
-https://messines.ca/images/proces-verbaux/Rencontre_virtuelle/Réunion%20du%20conseil%204%20mai%202021-20210505_191458-Enregistrement%20de%20la%20réunion.mp4	https://messines.ca/conseil/seances-du-conseil/seances-virtuelles	ca:csd:2483060	Messines (Québec) — Séances virtuelles : Réunion du conseil 4 mai 2021 20210505 191458 Enregistrement de la réunion (enregistrement vidéo)	2021-05-04	Conseil municipal
-https://midlandschools.org/wp-content/uploads/2021/03/February-Meeting.mp3	https://midlandschools.org/board-recordings/	us:sd:0500020
-https://milantownship.org/wp-content/uploads/2022/03/gmt20210212-003805_milan-town_640x360.mp4	https://milantownship.org/agenda-and-minutes/	us:cousub:2611553900	Board of Trustees
-https://modoccountyca.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3830		us:county:06049
-https://montreal-west.ca/wp-content/uploads/2021/02/2021-02-19-seance-speciale.mp3	https://montreal-west.ca/en/our-town/town-council/public-meetings/	ca:csd:2466047	Montréal-Ouest (Québec) — Council meetings : 2021 02 19 seance speciale (enregistrement audio)	2021-02-19	Conseil municipal
-https://mun-havelock.ca/wp-content/uploads/2025/07/2025-02-10-REG-PARTIE-2.mp3	https://mun-havelock.ca/seances-du-conseil/	ca:csd:2469005	Havelock (Québec) — Séances du Conseil : 2025 02 10 REG PARTIE 2 (enregistrement audio)	2025-02-10	Conseil municipal
-https://mun-stedg.qc.ca/wp2019v2/wp-content/uploads/seance-ordinaire-du-5-juillet-2021-nettoye.mp3?_=1	https://mun-stedg.qc.ca/calendrier-des-seances-ordinaires-et-proces-verbaux/	ca:csd:2451090	Calendrier des séances et procès-verbaux
-https://mundeleinvillageil.iqm2.com/Citizens/SplitView.aspx?Mode=Video&MeetingID=3518&Format=Agenda	https://mundeleinvillageil.iqm2.com/Citizens/Default.aspx	us:place:1751349
-https://municipalitedelamotte.ca/wp-content/uploads/seance-ordinaire-23-01-09.mp3	https://municipalitedelamotte.ca/affaires-municipales/proces-verbaux/	ca:csd:2488045	La Motte (Québec) — Procès-verbaux : seance ordinaire 23 01 09 (enregistrement audio)		Conseil municipal
-https://mvrhs.org/mvyouth-scholarship-information-session-november-29th-2022/	https://mvrhs.org/mvyouth-scholarship-information-session-november-29th-2022/	us:sd:2507380
-https://mwtown.gov/wp-content/uploads/2026/08/August-13-2026-TB-Meeting.mp3		us:cousub:5512548462
-https://neptunebeachfl.portal.civicclerk.com/event/2226/media		us:place:1248100
-https://newberlinwi.portal.civicclerk.com/event/2025/media	https://newberlinwi.portal.civicclerk.com/event/2025/media	us:place:5556375
-https://northbonneville.net/wp-content/uploads/PlanningMeeting05.03.22.m4a		us:place:5349555
-https://northbraddockborough.com/wp-content/uploads/2021/04/Council-MTG-Audio-3-16-21.mp3?_=1	https://northbraddockborough.com/notices-base/council-meeting-audio/	us:place:4254816
 https://nv-whitepinecounty2.civicplus.com/DocumentCenter/View/14094/Local-Emergency-Planning-Committee-20260827-Meeting-Recording		us:county:32033
 https://ny-newscotland.civicplus.com/DocumentCenter/View/2013/GMT20240424-230053_Recording_1920x1080		us:cousub:3600150672
 https://oh-bayvillage.civicplus.com/Archive.aspx?ADID=736		us:place:3904416
