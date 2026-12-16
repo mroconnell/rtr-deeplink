@@ -358,6 +358,44 @@ def last_wait_line(lines: list[str]) -> str:
     return ""
 
 
+WAIT_WHY = {
+    "set aside": "every item left was set aside after a try",
+    "all done": "every wanted page is done",
+    "empty": "its queue is empty or all set aside",
+    "cap": "the daily download cap is used (resets at midnight)",
+}
+
+
+def waiting_on_purpose(
+    lines: list[str], last: str | None, now: datetime, gap_limit: float
+) -> str:
+    """WO-2025: when the drip's newest log line is a "waiting" line (WO-2021)
+    whose every lane note says that lane has nothing it can do, the quiet
+    since is the drip waiting on purpose: "vimeo: every item left was set
+    aside after a try, back by 10:31; vimeo-audio: ...". "" when the newest
+    line is something else, a note says a lane still has work, or the
+    first lane should already have woken up (its time plus `gap_limit`
+    seconds is past)."""
+    raw = next((ln for ln in reversed(lines) if snap.LINE_RE.match(ln)), "")
+    wait = snap.parse_wait_line(raw)
+    if wait is None or not last or wait["at"].strftime(snap.TS_FMT) != last:
+        return ""
+    parts, ends = [], []
+    for word, note in sorted(wait["notes"].items()):
+        why, until = snap.wait_note_idle(word, note, wait)
+        if not why:
+            return ""
+        if until is not None:
+            ends.append(until)
+        parts.append(
+            f"{word}: {WAIT_WHY[why]}"
+            + (f", back by {hhmm(until)}" if until is not None else "")
+        )
+    if not parts or (ends and (now - min(ends)).total_seconds() > gap_limit):
+        return ""
+    return "; ".join(parts)
+
+
 def lane_severity(row: dict) -> str:
     return "red" if row.get("light") == "red" else "yellow"
 
@@ -433,6 +471,14 @@ def check_running(row, drip, now, findings):
             )
         if wait_line:
             action += f' Its last "waiting" line: {wait_line}'
+    elif lane in snap.WAIT_LANES.values():
+        held = waiting_on_purpose(drip["lines"], last, now, gap_limit)
+        if held:
+            action = (
+                f"The drip is waiting on purpose: {held}. It logs one"
+                ' "waiting" line when it starts waiting and nothing more'
+                " while the reasons hold. Nothing to fix."
+            )
     findings.append(
         finding(
             lane,
@@ -691,7 +737,18 @@ def check_idle(row, hourly, blocks, drip, queue_lines, since, now, findings):
     start = since
     if row.get("work_waiting_since"):
         start = max(since, datetime.strptime(row["work_waiting_since"], snap.TS_FMT))
-    idle = []
+    # WO-2025: the stretches the snapshot took out of the lane's hours
+    # because its drip said it had nothing it could do (its "waiting"
+    # lines, WO-2021) or its daily download cap was used
+    spans = [
+        (
+            datetime.strptime(s["from"], snap.TS_FMT),
+            datetime.strptime(s["to"], snap.TS_FMT),
+            s["why"],
+        )
+        for s in row.get("not_workable") or []
+    ]
+    idle, explained = [], Counter()
     h = start.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
     while h + timedelta(hours=1) <= now:
         end = h + timedelta(hours=1)
@@ -699,7 +756,15 @@ def check_idle(row, hourly, blocks, drip, queue_lines, since, now, findings):
             h.strftime("%Y-%m-%d %H:00") not in worked
             and snap._overlap_seconds(lane_blocks, h, end) < 1800
         ):
-            idle.append(h)
+            why = max(
+                ((snap._overlap_seconds([(a, b)], h, end), w) for a, b, w in spans),
+                default=(0.0, ""),
+            )
+            covered = snap._overlap_seconds([(a, b) for a, b, _w in spans], h, end)
+            if covered >= 1800:
+                explained[why[1]] += 1
+            else:
+                idle.append(h)
         h = end
     st = drip["state"]
     epoch = now.timestamp()
@@ -714,6 +779,8 @@ def check_idle(row, hourly, blocks, drip, queue_lines, since, now, findings):
     item_defers = [k for k in until if "-host|" not in k]
     numbers: dict = {
         "idle_hours_with_work_waiting": len(idle),
+        # WO-2025: idle hours the drip's own lines or its daily cap explain
+        "idle_hours_explained": {WAIT_WHY.get(k, k): n for k, n in explained.items()},
         "waiting_now": row.get("waiting"),
         "items_deferred_now": len(item_defers),
         "hosts_deferred_now": {

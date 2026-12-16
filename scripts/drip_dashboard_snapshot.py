@@ -38,6 +38,16 @@ come from the running process's own flags (--spacing-seconds,
 YouTube lead's second fetch is a turn, and a leads verdict is keyed by its
 channel URL (from leads_results.jsonl), not its government.
 
+WO-2025 (hours a lane could not work): a "vimeo GATED" turn (the video
+handed to Whisper) is useful work, not a repeat. The drip's own "waiting"
+lines (WO-2021) say when the Vimeo lanes had nothing they could do (every
+item left set aside, until the drip's next check after it comes back);
+those stretches are left out of the hours they are graded on. The two
+audio lanes are graded on downloads made against their daily cap: the
+hours after the day's cap was used are left out, and a day whose cap was
+used expects only the slots it had left. Each lane row lists the
+stretches left out as "not_workable", which drip_diagnose.py reads.
+
 It makes no request to YouTube or Vimeo: it installs
 scripts/youtube_fetch_guard before importing the drip's own line classifier.
 
@@ -116,6 +126,27 @@ SECOND_FETCH_RE = re.compile(r"gate +waiting \d+s before this lead's second fetc
 # restart is at least this many hours old
 MIN_RESTART_HOURS = 2.0
 TS_FMT = "%Y-%m-%d %H:%M:%S"
+# WO-2025: the drip's one "waiting" line (WO-2021, youtube_drip._log_wait),
+# "waiting  no lane has work -- vimeo: 2 not done, 2 set aside after a try
+# (first back at 2026-12-16 10:17); vimeo-audio: 26 queued, daily cap of 6
+# used (resets at midnight); checking again every 15 min (next ...)"
+WAIT_RE = re.compile(
+    r"waiting  no lane has work -- (.*?); checking again every"
+    r" (\d+(?:\.\d+)?) min"
+)
+SET_ASIDE_RE = re.compile(
+    r"^(\d+) not done, (\d+) set aside after a try"
+    r" \(first back at (\d{4}-\d{2}-\d{2} \d{2}:\d{2})\)"
+)
+CAP_RE = re.compile(r"daily cap of (\d+) used")
+# WO-2025: youtube_drip.NO_DOWNLOAD_SKIP_PREFIXES (WO-1992): an audio skip
+# with this detail was dropped before any download, so it used no daily
+# slot. A test keeps the two equal.
+NO_DOWNLOAD_SKIP_PREFIXES = (
+    "no usable audio/video source",
+    "re-resolve failed",
+    "unsupported platform",
+)
 
 # ---- lanes ----------------------------------------------------------------
 
@@ -137,6 +168,11 @@ LANES = (
     LANE_RENDER,
     LANE_NONE,
 )
+# WO-2025: the lane word in a waiting line -> the dashboard lane whose idle
+# hours it explains (the direct lane has its own reading, WO-2023)
+WAIT_LANES = {"vimeo": LANE_VIMEO, "vimeo-audio": LANE_VIMEO_AUDIO}
+# WO-2025: the lanes whose bottleneck is a daily download cap
+CAPPED_LANES = (LANE_AUDIO, LANE_VIMEO_AUDIO)
 
 # ---- queues: (name, lane, unit), in PRECEDENCE order ----------------------
 
@@ -258,8 +294,11 @@ _rules(
         "vimeo FAILED": "failed",
         "vimeo SKIPPED": "skipped",
         # WO-1997: a turn that handed the video on (to Whisper, or to the
-        # robots-disallowed file)
-        "vimeo GATED": "",
+        # robots-disallowed file). WO-2025: that hand-off is the lane's
+        # useful work on the video (WO-2021: Whisper gets it once), so it
+        # is a final outcome, not a repeat try, even for a video first
+        # tried before a restart.
+        "vimeo GATED": "handed",
         "vimeo ROBOTS": "skipped",
     },
 )
@@ -380,6 +419,9 @@ def parse_log(
                 each cut short at the next drip restart (a new process does
                 not sleep out the old one's block)
       restarts  the time of every "drip start" line read
+      downloads (time, lane, item) for every audio download that used one
+                of the day's slots (WO-2025, see download_event())
+      waits     parse_wait_line() of every "waiting" line (WO-2025)
 
     A turn is one paced request to the bottleneck host: an outcome line, a
     retry-later line, a BLOCK line (the request that was refused), or a
@@ -388,6 +430,8 @@ def parse_log(
     turns: list[tuple] = []
     blocks: list[tuple[datetime, datetime, str]] = []
     restarts: list[datetime] = []
+    downloads: list[tuple[datetime, str, str]] = []
+    waits: list[dict] = []
     pending_fetch: list[int] = []  # second fetches waiting for their verdict
     lead_channels = lead_channels or {}
     prior_s = (since - timedelta(hours=24)).strftime(TS_FMT)
@@ -417,9 +461,19 @@ def parse_log(
             if m.group(1) >= prior_s:
                 after = line[line.find(") ", 0, 80) + 2 :]
                 add((ts, lane, "blocked", "", turn_item("blocked", after)), line)
+                if lane == LANE_AUDIO:
+                    # the download that hit the block kept its slot
+                    downloads.append((ts, lane, turn_item("blocked", after)))
             continue
         if m.group(1) < prior_s:
             continue
+        wait = parse_wait_line(line)
+        if wait is not None:
+            waits.append(wait)
+            continue
+        dl = download_event(folder, m.group(2), m.group(3), rest)
+        if dl is not None:
+            downloads.append((ts, *dl))
         if folder == "youtube_drip" and SECOND_FETCH_RE.search(line):
             pending_fetch.append(len(turns))
             add((ts, LANE_YT, "channel leads", "", f"fetch2:{m.group(1)}"), line)
@@ -461,7 +515,257 @@ def parse_log(
     for start, end, lane in blocks:
         nxt = next((r for r in restarts if start < r < end), None)
         clipped.append((start, nxt or end, lane))
-    return {"turns": turns, "blocks": clipped, "restarts": restarts}
+    return {
+        "turns": turns,
+        "blocks": clipped,
+        "restarts": restarts,
+        "downloads": downloads,
+        "waits": waits,
+    }
+
+
+def download_event(
+    folder: str, word: str, word2: str, rest: str
+) -> tuple[str, str] | None:
+    """WO-2025: (lane, item) when this log line marks an audio download that
+    used one of the day's slots, else None. The drip counts a slot when the
+    download starts (youtube_drip.lane_audio / lane_vimeo_audio) and logs
+    only when the job ends, so the line is the job's end:
+      YouTube  "audio INGESTED|FAILED|SKIPPED <slug>", the same with
+               "audio-req" (a reader's request), "audio job for <slug>
+               raised ..." (the job broke after its download; no outcome
+               line follows) and "item failure n/m (audio job timed out)
+               audio|<slug>". A skip whose detail is a
+               NO_DOWNLOAD_SKIP_PREFIXES text gave its slot back.
+      Vimeo    "vimeo-audio INGESTED|FAILED <slug>" (one per job)."""
+    rest = rest.strip()
+    if folder == "youtube_drip":
+        if word in ("audio", "audio-req") and word2 in (
+            "INGESTED",
+            "FAILED",
+            "SKIPPED",
+        ):
+            slug, _, detail = rest.partition(" -- ")
+            if word2 == "SKIPPED" and detail.startswith(NO_DOWNLOAD_SKIP_PREFIXES):
+                return None
+            return LANE_AUDIO, "page:" + slug.strip()
+        if word == "audio" and word2 == "job" and rest.startswith("for "):
+            return LANE_AUDIO, "page:" + rest[4:].split(" ", 1)[0]
+        if word == "item" and "(audio job timed out) audio|" in rest:
+            slug = rest.split("(audio job timed out) audio|", 1)[1]
+            return LANE_AUDIO, "page:" + slug.split(":", 1)[0].strip()
+    if folder == "vimeo_drip" and word == "vimeo-audio":
+        if word2 in ("INGESTED", "FAILED"):
+            return LANE_VIMEO_AUDIO, "page:" + rest.split(" ", 1)[0]
+    return None
+
+
+def parse_wait_line(line: str) -> dict | None:
+    """WO-2025: one of the drip's "waiting  no lane has work" lines (WO-2021)
+    as {"at": time, "every": seconds between checks, "notes": {lane word:
+    note}}, or None for any other line."""
+    m = LINE_RE.match(line)
+    w = WAIT_RE.search(line)
+    if not m or not w:
+        return None
+    notes = {}
+    for part in w.group(1).split("; "):
+        word, sep, note = part.partition(": ")
+        if sep:
+            notes[word.strip()] = note.strip()
+    return {
+        "at": datetime.strptime(m.group(1), TS_FMT),
+        "every": float(w.group(2)) * 60,
+        "notes": notes,
+    }
+
+
+def _first_check_after(wait: dict, back: datetime) -> datetime:
+    """The drip's first check at or after `back`: it checks every
+    wait["every"] seconds from the waiting line, so an item that comes
+    back at 10:17 is picked up at the next check, not at 10:17."""
+    at, every = wait["at"], wait["every"] or 900.0
+    if back <= at:
+        return at
+    steps = -(-(back - at).total_seconds() // every)
+    return at + timedelta(seconds=steps * every)
+
+
+def wait_note_idle(word: str, note: str, wait: dict) -> tuple[str, datetime | None]:
+    """WO-2025: (why, until) when the waiting line's note says this lane
+    has nothing it can do, else ("", None). `until` is when that ends on
+    its own (an item's set-aside time or midnight, rounded up to the
+    drip's next check), or None when only new work ends it.
+      why "set aside"  every item left was set aside after a try
+          "all done"   every wanted page is done
+          "empty"      its queue is empty, or every queued item set aside
+          "cap"        the daily download cap is used"""
+    if word == "vimeo":
+        if note.endswith("all done"):
+            return "all done", None
+        m = SET_ASIDE_RE.match(note)
+        if m and m.group(1) == m.group(2):
+            # the line gives the minute only, so the item is back by the
+            # end of it (a check inside that minute may still miss it; if
+            # it does not, the lane's turn ends the stretch earlier)
+            back = datetime.strptime(m.group(3), "%Y-%m-%d %H:%M")
+            return "set aside", _first_check_after(wait, back + timedelta(minutes=1))
+        return "", None
+    if word == "vimeo-audio":
+        if note == "queue empty" or note.endswith("all set aside"):
+            return "empty", None
+        if CAP_RE.search(note):
+            midnight = (wait["at"] + timedelta(days=1)).replace(
+                hour=0, minute=0, second=0, microsecond=0
+            )
+            return "cap", _first_check_after(wait, midnight)
+    return "", None
+
+
+def wait_idle_intervals(
+    waits: list[dict],
+    turns: list[tuple],
+    restarts: list[datetime],
+    now: datetime,
+) -> dict[str, list[tuple[datetime, datetime, str]]]:
+    """WO-2025: per lane, the (start, end, why) stretches its drip's own
+    "waiting" lines say it had nothing it could do. A stretch starts at the
+    waiting line and ends at the lane's next turn, at a restart, when a
+    later waiting line no longer says so, or at its own `until`
+    (wait_note_idle()), whichever is first."""
+    events: list[tuple] = []
+    for w in waits:
+        for word, note in w["notes"].items():
+            lane = WAIT_LANES.get(word)
+            if lane:
+                events.append((w["at"], 1, lane, word, note, w))
+    for t in turns:
+        events.append((t[0], 0, t[1], None, None, None))
+    lanes = set(WAIT_LANES.values())
+    for r in restarts:
+        for lane in lanes:
+            events.append((r, 0, lane, None, None, None))
+    events.sort(key=lambda e: (e[0], e[1]))
+    out: dict[str, list] = {lane: [] for lane in lanes}
+    open_: dict[str, tuple] = {}
+
+    def close(lane: str, at: datetime) -> None:
+        o = open_.pop(lane, None)
+        if o is None:
+            return
+        start, until, why = o
+        end = min(at, until) if until else at
+        if end > start:
+            out[lane].append((start, end, why))
+
+    for at, _order, lane, word, note, w in events:
+        if lane not in lanes:
+            continue
+        close(lane, at)
+        if word is not None:
+            why, until = wait_note_idle(word, note, w)
+            if why:
+                open_[lane] = (at, until, why)
+    for lane in list(open_):
+        close(lane, now)
+    return out
+
+
+def cap_used_intervals(
+    downloads: list[datetime],
+    cap: float,
+    start: datetime,
+    end: datetime,
+    *,
+    today: str | None = None,
+    today_count: int = 0,
+) -> list[tuple[datetime, datetime]]:
+    """WO-2025: (from, to) for each day in [start, end] whose daily cap was
+    used: from the download that used the last slot to midnight. Hours
+    after the cap is used are not hours the lane could work. Today's count
+    comes from state.json (`today_count` for the day `today`) when the log
+    shows fewer downloads than that (a job running when the drip
+    restarted logs no line)."""
+    by_day: dict = {}
+    for ts in sorted(downloads):
+        by_day.setdefault(ts.date(), []).append(ts)
+    out = []
+    day = start.date()
+    while day <= end.date():
+        evs = by_day.get(day, [])
+        midnight = datetime.combine(day, datetime.min.time())
+        at = None
+        if cap and len(evs) >= cap:
+            at = evs[int(cap) - 1]
+        elif cap and today == day.isoformat() and today_count >= cap:
+            at = evs[-1] if evs else midnight
+        if at is not None:
+            out.append((at, midnight + timedelta(days=1)))
+        day += timedelta(days=1)
+    return out
+
+
+def capped_grade(
+    *,
+    downloads: list[tuple[datetime, str]],
+    cap: float,
+    start: datetime,
+    end: datetime,
+    up_from: datetime | None,
+    up_to: datetime | None,
+    blocked: list[tuple[datetime, datetime]],
+    not_workable: list[tuple[datetime, datetime]],
+    cap_intervals: list[tuple[datetime, datetime]],
+) -> dict:
+    """WO-2025: the measures of a lane whose bottleneck is a daily cap of
+    `cap` downloads, over [start, end]. Work done is the downloads made
+    (each used one slot). Expected is worked out day by day: a day whose
+    cap was used inside the window expected the slots it had left at the
+    window's start; any other day expected the cap scaled to the hours it
+    could work. Hours after the cap was used, blocked hours, and the
+    `not_workable` stretches are not hours it could work."""
+    times = [t for t, _ in downloads]
+    done = sum(1 for t in times if start <= t <= end)
+    seen: set = set()
+    repeats = 0
+    for t, item in sorted(downloads):
+        if start <= t <= end and item in seen:
+            repeats += 1
+        seen.add(item)
+    hours = blocked_h = expected = 0.0
+    day = start.date()
+    while day <= end.date():
+        midnight = datetime.combine(day, datetime.min.time())
+        lo, hi = max(start, midnight), min(end, midnight + timedelta(days=1))
+        if hi > lo:
+            h, b = hours_with_work(
+                start=lo,
+                end=hi,
+                up_from=up_from,
+                up_to=up_to,
+                blocked=blocked,
+                work_waiting=True,
+                not_workable=not_workable + cap_intervals,
+            )
+            hours += h
+            blocked_h += b
+            used_before = sum(1 for t in times if midnight <= t < lo)
+            left = max(0.0, cap - used_before)
+            if any(lo <= a < hi for a, _b in cap_intervals):
+                expected += left
+            else:
+                expected += min(left, cap * h / 24)
+        day += timedelta(days=1)
+    eff = round(done / expected, 2) if expected >= 1 else None
+    return {
+        "work_hours": round(hours, 1),
+        "blocked_hours": blocked_h,
+        "work_done": done,
+        "expected": round(expected, 1),
+        "eff": eff,
+        "repeats": repeats,
+        "cap_used_at": [a for a, _b in cap_intervals if start <= a <= end],
+    }
 
 
 def parse_log_lines(
@@ -482,7 +786,7 @@ def last_restart(
     return inside[-1] if inside else None
 
 
-FINAL_OUTCOMES = ("done", "failed", "skipped", "needs_person")
+FINAL_OUTCOMES = ("done", "failed", "skipped", "needs_person", "handed")
 
 
 def useful_work(
@@ -506,7 +810,7 @@ def useful_work(
 def read_log(folder: str, since: datetime) -> dict:
     path = STATE_ROOT / folder / "drip.log"
     if not path.exists():
-        return {"turns": [], "blocks": [], "restarts": []}
+        return {"turns": [], "blocks": [], "restarts": [], "downloads": [], "waits": []}
     channels = (
         load_lead_channels(STATE_ROOT / folder / "leads_results.jsonl")
         if folder == "youtube_drip"
@@ -1192,11 +1496,14 @@ def hours_with_work(
     blocked: list[tuple[datetime, datetime]],
     work_waiting: bool,
     idle_hours: int = 0,
+    not_workable: list[tuple[datetime, datetime]] | None = None,
 ) -> tuple[float, float]:
     """(hours the lane had work waiting, was up and was not blocked; hours
     blocked) inside [start, end]. `idle_hours` are whole up, unblocked hours
     the lane was held back on purpose (the direct drip's Render gate) and
-    are taken out too."""
+    are taken out too. WO-2025: so are the `not_workable` stretches (the
+    daily cap used, or every item left set aside); an hour both blocked
+    and not workable is taken out once."""
     if up_from is None or up_to is None:
         return 0.0, 0.0
     lo, hi = max(start, up_from), min(end, up_to)
@@ -1205,7 +1512,8 @@ def hours_with_work(
     blocked_s = _overlap_seconds(blocked, lo, hi)
     if not work_waiting:
         return 0.0, blocked_s / 3600
-    free = (hi - lo).total_seconds() - blocked_s - idle_hours * 3600
+    out_s = _overlap_seconds(list(blocked) + list(not_workable or []), lo, hi)
+    free = (hi - lo).total_seconds() - out_s - idle_hours * 3600
     return max(0.0, free) / 3600, blocked_s / 3600
 
 
@@ -1301,7 +1609,7 @@ def vimeo_audio_work_from(
         return None
     gated: dict[str, datetime] = {}
     for t in turns:
-        if t[1] == LANE_VIMEO and t[2] == "vimeo captions" and t[3] == "":
+        if t[1] == LANE_VIMEO and t[2] == "vimeo captions" and t[3] == "handed":
             slug = t[4][5:] if t[4].startswith("page:") else None
             if slug in queued:
                 gated.setdefault(slug, t[0])
@@ -1353,6 +1661,22 @@ def pick_window(
             f"Its work only arrived at {w['work_from']:%H:%M}: under one hour"
             " to grade it on."
         )
+    if (
+        colour == "red"
+        and w["eff"] is None
+        and w["blocked_hours"] < 1
+        and w.get("left_out_hours")
+    ):
+        # WO-2025: under one hour it could work because it had nothing it
+        # could do (the cap used, every item set aside), not because it
+        # was blocked or stuck: too little to grade, not red
+        colour = "gray"
+        reason = (
+            f"It had work it could do for only {w.get('work_hours') or 0:.1f}"
+            " hours: too few to grade."
+        )
+    if w.get("note"):
+        reason += " " + w["note"]
     raw, done = w.get("turns") or 0, w.get("work_done") or 0
     if raw >= 2 * max(done, 1) and raw >= 10:
         reason += f" {raw - done} of its {raw} turns were repeat tries on items already tried."
@@ -1416,11 +1740,20 @@ def main() -> int:
     all_turns: list[tuple[datetime, str, str, str, str]] = []
     blocks: list[tuple[datetime, datetime, str]] = []
     restarted: dict[str, datetime | None] = {}
+    downloads: dict[str, list[tuple[datetime, str]]] = {}
+    not_workable: dict[str, list[tuple[datetime, datetime, str]]] = {}
     for folder in ("youtube_drip", "vimeo_drip", "direct_drip"):
         parsed = read_log(folder, since)
         all_turns += parsed["turns"]
         blocks += parsed["blocks"]
         restarted[folder] = last_restart(parsed["restarts"], since, now)
+        for ts, lane, item in parsed["downloads"]:
+            downloads.setdefault(lane, []).append((ts, item))
+        # WO-2025: what the drip's own "waiting" lines say about idle hours
+        for lane, spans in wait_idle_intervals(
+            parsed["waits"], parsed["turns"], parsed["restarts"], now
+        ).items():
+            not_workable.setdefault(lane, []).extend(spans)
     useful = useful_work(all_turns, since)
     turns = [t for t in all_turns if t[0] >= since]
 
@@ -1856,6 +2189,56 @@ def main() -> int:
                 else None
             )
 
+            # WO-2025: stretches it had nothing it could do: its drip's own
+            # "waiting" lines, and for a capped lane the hours after the
+            # day's cap was used (cap from the running process's flags)
+            idle_spans = not_workable.get(lane, [])
+            cap_spans: list[tuple[datetime, datetime]] = []
+            if lane in CAPPED_LANES:
+                today_key = (
+                    "audio_downloads" if lane == LANE_AUDIO else "vimeo_audio_downloads"
+                )
+                cap_spans = cap_used_intervals(
+                    [t for t, _ in downloads.get(lane, [])],
+                    capacity or 0,
+                    since,
+                    now,
+                    today=st.get("day"),
+                    today_count=int((st.get("today") or {}).get(today_key) or 0),
+                )
+            out_spans = [(a, b) for a, b, _w in idle_spans] + cap_spans
+
+            def left_out(lo: datetime | None) -> tuple[float, str]:
+                """(hours of [lo, now] taken out as not workable, a
+                sentence saying why)."""
+                if lo is None or up_to is None:
+                    return 0.0, ""
+                hours = _overlap_seconds(out_spans, lo, min(now, up_to)) / 3600
+                if hours < 0.1:
+                    return 0.0, ""
+                whys = []
+                caps = [a for a, b in cap_spans if b > lo]
+                if caps:
+                    at = " and ".join(f"{a:%H:%M} on {a:%b} {a.day}" for a in caps)
+                    whys.append(
+                        f"the daily cap of {capacity:.0f} downloads was used"
+                        f" (at {at}) until midnight"
+                    )
+                kinds = {w for a, b, w in idle_spans if b > lo}
+                words = {
+                    "set aside": "every item left was set aside after a try",
+                    "all done": "every wanted page was done",
+                    "empty": "its queue was empty or all set aside",
+                    "cap": "",
+                }
+                whys += [words[k] for k in sorted(kinds) if words.get(k)]
+                if not whys:
+                    whys = ["the daily cap was used"]
+                return hours, (
+                    f"{hours:.1f} hours with nothing it could do are left out:"
+                    f" {'; '.join(whys)}."
+                )
+
             def grade(start: datetime, done: int, raw: int) -> dict:
                 # An up, unblocked hour with no direct turn at all means the
                 # Render gate held the lane back on purpose (the queue had
@@ -1864,6 +2247,43 @@ def main() -> int:
                 late = work_from is not None and lo is not None and work_from > lo
                 if late:
                     lo = work_from  # WO-2004: no work was waiting before it
+                out_h, note = left_out(lo)
+                if lane in CAPPED_LANES and lo is not None:
+                    cg = capped_grade(
+                        downloads=downloads.get(lane, []),
+                        cap=capacity or 0,
+                        start=lo,
+                        end=now,
+                        up_from=lo,
+                        up_to=up_to,
+                        blocked=lane_blocks,
+                        not_workable=[(a, b) for a, b, _w in idle_spans],
+                        cap_intervals=cap_spans if work_waiting else [],
+                    )
+                    if not work_waiting:
+                        cg.update(work_hours=0.0, expected=0.0, eff=None)
+                    if cg["repeats"]:
+                        note += (
+                            f" {cg['repeats']} of its {cg['work_done']} downloads"
+                            " were repeat tries on an item already downloaded."
+                        )
+                    return {
+                        "hours": round((now - start).total_seconds() / 3600, 1),
+                        "work_hours": cg["work_hours"],
+                        "blocked_hours": cg["blocked_hours"],
+                        "idle": 0,
+                        "turns": raw,
+                        "work_done": cg["work_done"],
+                        "expected": cg["expected"],
+                        "eff": cg["eff"],
+                        "capacity_per_day": capacity,
+                        "waiting": waiting_for_light,
+                        "running": is_running,
+                        "unit": unit,
+                        "work_from": work_from if late else None,
+                        "left_out_hours": round(out_h, 1),
+                        "note": note.strip(),
+                    }
                 idle = (
                     idle_gate_hours(
                         turn_hours[lane],
@@ -1884,6 +2304,7 @@ def main() -> int:
                     blocked=lane_blocks,
                     work_waiting=work_waiting,
                     idle_hours=idle,
+                    not_workable=out_spans,
                 )
                 expected, eff = efficiency(capacity, done, hours)
                 return {
@@ -1900,6 +2321,8 @@ def main() -> int:
                     "running": is_running,
                     "unit": unit,
                     "work_from": work_from if late else None,
+                    "left_out_hours": round(out_h, 1) if work_waiting else 0.0,
+                    "note": note if work_waiting else "",
                 }
 
             # useful use of the bottleneck: each item once, a repeat of an
@@ -1975,6 +2398,26 @@ def main() -> int:
                 light=colour,
                 light_reason=reason,
             )
+            if lane in CAPPED_LANES:
+                # WO-2025: graded on downloads made, each one daily slot
+                row["work_done_label"] = (
+                    "Audio downloads made in the last 24 hours (each used one"
+                    " of the day's slots)"
+                )
+            # WO-2025: the stretches taken out of its hours, with why, so
+            # drip_diagnose.py does not report them as unexplained idle
+            spans = [(a, b, w) for a, b, w in idle_spans] + [
+                (a, b, "cap") for a, b in cap_spans
+            ]
+            row["not_workable"] = [
+                {
+                    "from": max(a, since).strftime(TS_FMT),
+                    "to": min(b, now).strftime(TS_FMT),
+                    "why": w,
+                }
+                for a, b, w in sorted(spans)
+                if b > since and a < now
+            ]
         elif lane == LANE_RENDER:
             row.update(
                 status=f"{stats.get('active_jobs', 0)} jobs running"

@@ -647,3 +647,83 @@ def test_stuck_youtube_pages_that_are_not_whisper_s_need_nothing():
     f = [x for x in res["findings"] if x["check"] == "YouTube pages no lane takes"]
     assert f[0]["kind"] == "reporting"
     assert f[0]["suggested_action"].endswith("Nothing to fix.")
+
+
+# ---- WO-2025: a daily cap used, or a drip waiting on purpose ---------------
+# Real: the "not_workable" stretches the fixed snapshot wrote for the YouTube
+# audio lane at 2026-12-16 08:18, and the last two lines of
+# ~/.rtr/vimeo_drip/drip.log that morning (also the last two lines of
+# tests/fixtures/youtube_drip/wo2025_vimeo_drip_excerpt.log).
+
+WO2025_NOW = datetime(2026, 12, 16, 8, 18, 11)
+WO2025_META = {
+    "at": WO2025_NOW.isoformat(timespec="seconds"),
+    "window_start": (WO2025_NOW - timedelta(hours=24)).isoformat(timespec="minutes"),
+}
+WO2025_CAP = [
+    {"from": "2026-12-15 08:18:11", "to": "2026-12-16 00:00:00", "why": "cap"},
+    {"from": "2026-12-16 02:00:06", "to": "2026-12-16 08:18:11", "why": "cap"},
+]
+
+
+def _wo2025_vimeo_tail():
+    from pathlib import Path
+
+    path = (
+        Path(__file__).parent
+        / "fixtures"
+        / "youtube_drip"
+        / "wo2025_vimeo_drip_excerpt.log"
+    )
+    return path.read_text().splitlines()[-2:]
+
+
+def test_wo2025_audio_idle_hours_after_the_daily_cap_are_explained():
+    hourly = [
+        {
+            "hour": h,
+            "lane": snap.LANE_AUDIO,
+            "step": "audio",
+            "outcome": "done",
+            "count": 1,
+        }
+        for h in ("2026-12-16 00:00", "2026-12-16 01:00")
+    ]
+    state = {"today": {"audio_downloads": 6}, "day": "2026-12-16"}
+
+    def run(row):
+        res = dx.run_checks(
+            _dashboard([row], meta=WO2025_META, hourly=hourly),
+            {"youtube_drip": _drip([], state)},
+        )
+        return [f for f in res["findings"] if f["check"].startswith("idle with work")]
+
+    row = {"last_log_line": "2026-12-16 08:07:41", "light": "yellow", "waiting": 100}
+    # before WO-2025 (no stretches): idle hours and "add a log line"
+    old = run(_lane(snap.LANE_AUDIO, **row))
+    assert old and "Add a log line" in old[0]["suggested_action"]
+    assert old[0]["evidence"]["numbers"]["idle_hours_with_work_waiting"] == 21
+    # with them: every idle hour is the used cap, so nothing to report
+    assert run(_lane(snap.LANE_AUDIO, not_workable=WO2025_CAP, **row)) == []
+
+
+def test_wo2025_stale_vimeo_log_is_the_drip_waiting_on_purpose():
+    lines = _wo2025_vimeo_tail()
+    assert "daily cap of 6 used" in lines[-1]
+    row = _lane(
+        snap.LANE_VIMEO, light="red", waiting=3, last_log_line="2026-12-16 01:48:28"
+    )
+    findings = []
+    dx.check_running(row, _drip(lines), WO2025_NOW, findings)
+    action = findings[0]["suggested_action"]
+    assert findings[0]["check"] == "stale log"
+    assert action.startswith(
+        "The drip is waiting on purpose: vimeo: every item left was set aside"
+        " after a try, back by 2026-12-16 10:18; vimeo-audio: the daily"
+        " download cap is used"
+    )
+    assert action.endswith("Nothing to fix.")
+    # well past 10:18 with still no line: the drip should have woken up
+    findings = []
+    dx.check_running(row, _drip(lines), datetime(2026, 12, 16, 10, 40), findings)
+    assert findings[0]["suggested_action"].startswith("Check the process is alive")

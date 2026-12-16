@@ -478,7 +478,7 @@ def test_parse_log_lines_puts_vimeo_audio_in_its_own_lane():
     turns, _ = snap.parse_log_lines(lines, "vimeo_drip", since)
     by_lane = [(t[1], t[3]) for t in turns]
     assert by_lane == [
-        (snap.LANE_VIMEO, ""),
+        (snap.LANE_VIMEO, "handed"),  # WO-2025: a hand-off is useful work
         (snap.LANE_VIMEO, "skipped"),
         (snap.LANE_VIMEO_AUDIO, "done"),
         (snap.LANE_VIMEO_AUDIO, "failed"),
@@ -689,3 +689,179 @@ def test_vimeo_audio_lane_judged_on_its_own_blocks_and_work():
     )
     colour, reason, _ = snap.pick_window(full=w, since_restart=None, restarted_at=None)
     assert colour == "gray" and "only arrived at 10:47" in reason
+
+
+# ---- WO-2025: hand-offs, "waiting" lines and daily caps ---------------------
+# Real lines: tests/fixtures/youtube_drip/wo2025_*_excerpt.log are lines
+# copied verbatim from ~/.rtr/vimeo_drip/drip.log and
+# ~/.rtr/youtube_drip/drip.log (2026-12-10 to 2026-12-16), in log order. The
+# dashboard of 2026-12-16 08:08 graded these lanes from those logs.
+
+WO2025 = Path(__file__).parent / "fixtures" / "youtube_drip"
+WO2025_NOW = datetime(2026, 12, 16, 8, 18, 11)
+WO2025_SINCE = WO2025_NOW - timedelta(hours=24)
+VIMEO_RESTART = datetime(2026, 12, 15, 10, 8, 2)
+
+
+def _wo2025(name, folder):
+    lines = (WO2025 / name).read_text().splitlines()
+    return lines, snap.parse_log(lines, folder, WO2025_SINCE)
+
+
+def test_wo2025_a_gated_turn_is_useful_work_even_after_a_restart():
+    # The 08:08 dashboard said "19 of its 19 turns were repeat tries on
+    # items already tried". Ludington was first tried on 2026-12-14
+    # (FAILED, human check, retried later); after the 10:08 restart its
+    # turn sent it to Whisper (GATED), which is the lane's work on it.
+    _lines, p = _wo2025("wo2025_vimeo_drip_excerpt.log", "vimeo_drip")
+    assert p["restarts"][-1] == VIMEO_RESTART
+    after = [t for t in p["turns"] if t[1] == snap.LANE_VIMEO and t[0] > VIMEO_RESTART]
+    assert [t[3] for t in after] == ["handed"] * 4
+    before = {t[4] for t in p["turns"] if t[0] < VIMEO_RESTART}
+    ludington = "page:2023-09-26-september-25th-2023-ludington-city-council-meeting"
+    assert ludington in before
+    assert snap.useful_work(p["turns"], VIMEO_RESTART)[snap.LANE_VIMEO] == 4
+
+
+def test_wo2025_waiting_line_is_parsed():
+    lines, p = _wo2025("wo2025_vimeo_drip_excerpt.log", "vimeo_drip")
+    assert len(p["waits"]) == 12
+    w = snap.parse_wait_line(lines[-1])  # 2026-12-16 01:48:28
+    assert w["every"] == 900
+    assert w["notes"]["vimeo"].startswith("2 not done, 2 set aside")
+    # back at 10:17 (so by 10:18), picked up at the drip's next check
+    assert snap.wait_note_idle("vimeo", w["notes"]["vimeo"], w) == (
+        "set aside",
+        datetime(2026, 12, 16, 10, 18, 28),
+    )
+    assert snap.wait_note_idle("vimeo-audio", w["notes"]["vimeo-audio"], w) == (
+        "cap",
+        datetime(2026, 12, 17, 0, 3, 28),
+    )
+    # "a Whisper job is running" is work, not idle
+    busy = snap.parse_wait_line(lines[-3])  # 01:33:27
+    note = busy["notes"]["vimeo-audio"]
+    assert "a Whisper job is running" in note
+    assert snap.wait_note_idle("vimeo-audio", note, busy) == ("", None)
+    assert snap.parse_wait_line(lines[-2]) is None  # an INGESTED line
+
+
+def test_wo2025_waiting_lines_take_set_aside_hours_out_of_the_vimeo_lane():
+    _lines, p = _wo2025("wo2025_vimeo_drip_excerpt.log", "vimeo_drip")
+    spans = snap.wait_idle_intervals(p["waits"], p["turns"], p["restarts"], WO2025_NOW)[
+        snap.LANE_VIMEO
+    ]
+    starts = {a: b for a, b, _w in spans}
+    # the restart ends the old process's wait
+    assert starts[datetime(2026, 12, 15, 8, 49, 58)] == VIMEO_RESTART
+    # all 21 set aside until 14:36: the drip's check at 14:48:09 (every 15
+    # min from the 11:18:09 line) is when it could work again; its GATED
+    # turn came at 14:48:27
+    assert starts[datetime(2026, 12, 15, 11, 18, 9)] == datetime(
+        2026, 12, 15, 14, 48, 9
+    )
+    # the 01:48:28 line (back at 10:17) still holds at 08:18
+    assert starts[datetime(2026, 12, 16, 1, 48, 28)] == WO2025_NOW
+    hours, blocked = snap.hours_with_work(
+        start=VIMEO_RESTART,
+        end=datetime(2026, 12, 15, 16, 18, 46),
+        up_from=VIMEO_RESTART,
+        up_to=WO2025_NOW,
+        blocked=[],
+        work_waiting=True,
+        not_workable=[(a, b) for a, b, _w in spans],
+    )
+    # it could work 10:08-10:11, 14:48-14:52 and 16:07-16:18: 19 minutes
+    assert blocked == 0 and round(hours * 60) == 19
+
+
+def test_wo2025_no_download_prefixes_match_the_drip():
+    from scripts import youtube_drip as yd
+
+    assert snap.NO_DOWNLOAD_SKIP_PREFIXES == yd.NO_DOWNLOAD_SKIP_PREFIXES
+
+
+def test_wo2025_youtube_audio_downloads_and_daily_cap():
+    lines, p = _wo2025("wo2025_youtube_audio_excerpt.log", "youtube_drip")
+    # a skip before any download gave its slot back (the 2026-12-10 line)
+    m = snap.LINE_RE.match(lines[0])
+    rest = lines[0][m.end() :]
+    assert snap.download_event("youtube_drip", m.group(2), m.group(3), rest) is None
+    dl = p["downloads"]
+    assert {lane for _t, lane, _i in dl} == {snap.LANE_AUDIO}
+    # Dec 15: five "audio INGESTED" and one "audio-req INGESTED". Dec 16:
+    # the request, Lenox, Somerset raised twice then skipped on a 403, and
+    # Eureka: 6, as state.json's today.audio_downloads says
+    assert [sum(1 for t, _l, _i in dl if t.day == d) for d in (15, 16)] == [6, 6]
+    caps = snap.cap_used_intervals([t for t, _l, _i in dl], 6, WO2025_SINCE, WO2025_NOW)
+    assert caps == [
+        (datetime(2026, 12, 15, 1, 1, 37), datetime(2026, 12, 16)),
+        (datetime(2026, 12, 16, 2, 0, 6), datetime(2026, 12, 17)),
+    ]
+    restart = datetime(2026, 12, 15, 10, 47, 38)
+    g = snap.capped_grade(
+        downloads=[(t, i) for t, _l, i in dl],
+        cap=6,
+        start=restart,
+        end=WO2025_NOW,
+        up_from=restart,
+        up_to=WO2025_NOW,
+        blocked=[],
+        not_workable=[],
+        cap_intervals=caps,
+    )
+    # Before WO-2025: 4 items against 6 x 21.3 / 24 = 5.3 expected, 75%,
+    # yellow. The cap was used before the restart on Dec 15 and by 02:00
+    # on Dec 16, so the lane could work only 00:00-02:00, and it used all 6.
+    assert (g["work_done"], g["expected"], g["eff"]) == (6, 6.0, 1.0)
+    assert g["work_hours"] == 2.0
+    assert g["repeats"] == 2  # Somerset was downloaded three times
+
+
+def test_wo2025_vimeo_audio_cap_counts_the_slots_used_before_a_restart():
+    _lines, p = _wo2025("wo2025_vimeo_drip_excerpt.log", "vimeo_drip")
+    dl = [(t, i) for t, lane, i in p["downloads"] if lane == snap.LANE_VIMEO_AUDIO]
+    caps = snap.cap_used_intervals([t for t, _ in dl], 6, WO2025_SINCE, WO2025_NOW)
+    # 3 before the 10:08 restart (the cap was 3 then), 3 after it: the 6th
+    # at 11:18:08. Dec 16's 6th at 01:48:27.
+    assert [a for a, _b in caps] == [
+        datetime(2026, 12, 15, 11, 18, 8),
+        datetime(2026, 12, 16, 1, 48, 27),
+    ]
+    g = snap.capped_grade(
+        downloads=dl,
+        cap=6,
+        start=VIMEO_RESTART,
+        end=WO2025_NOW,
+        up_from=VIMEO_RESTART,
+        up_to=WO2025_NOW,
+        blocked=[],
+        not_workable=[],
+        cap_intervals=caps,
+    )
+    # before WO-2025: 9 against 6 x 22 / 24 = 5.5 expected, "164%"
+    assert (g["work_done"], g["expected"], g["eff"]) == (9, 9.0, 1.0)
+
+
+def test_wo2025_cap_from_state_when_the_log_has_fewer_lines():
+    # Synthetic: a job running at a restart logs no line, so state.json's
+    # count says the cap is used although the log shows only 5. Not yet
+    # seen in a real log.
+    t = [datetime(2026, 12, 16, h) for h in range(5)]
+    caps = snap.cap_used_intervals(
+        t, 6, WO2025_SINCE, WO2025_NOW, today="2026-12-16", today_count=6
+    )
+    assert caps == [(datetime(2026, 12, 16, 4), datetime(2026, 12, 17))]
+
+
+def test_wo2025_too_few_workable_hours_is_gray_not_red():
+    w = _window(work_hours=0.4, left_out_hours=21.0, note="21.0 hours left out.")
+    colour, reason, _ = snap.pick_window(full=w, since_restart=None, restarted_at=None)
+    assert colour == "gray"
+    assert "only 0.4 hours: too few to grade" in reason
+    assert reason.endswith("21.0 hours left out.")
+    # still red when nothing explains the missing hours
+    colour, _r, _ = snap.pick_window(
+        full=_window(work_hours=0.4), since_restart=None, restarted_at=None
+    )
+    assert colour == "red"
