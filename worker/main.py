@@ -546,10 +546,55 @@ async def maybe_generate_batch_auto_jobs() -> int:
         if outcome == _RESULT_CREATED:
             created += 1
         elif outcome == _RESULT_CAPPED:
-            break
+            if created:
+                logger.info("Batch top-up: created %d job(s) this pass", created)
+            return created
+
+    if created < BULK_TOPUP_JOB_LIMIT:
+        created += await _second_chance_pass(BULK_TOPUP_JOB_LIMIT - created)
 
     if created:
         logger.info("Batch top-up: created %d job(s) this pass", created)
+    return created
+
+
+async def _second_chance_pass(slots: int) -> int:
+    """WO-2028: fill the batch's leftover slots with resting pages owed
+    their one extra try (crud.list_second_chance_candidates()). Runs only
+    after the ordinary backlog, so it never displaces it. Returns the real
+    jobs created.
+
+    The cap lives in the job history: any job made on the page after
+    crud.SECOND_CHANCE_CUTOFF ends its eligibility. _generate_one_candidate()
+    makes one on every outcome but two -- an embedded-caption ingest and
+    an unhandled error -- so those two record a failed job here, or the
+    page would be offered again every pass. A capped result makes no job
+    and leaves the page due for the next pass, which is what we want."""
+    created = 0
+    for candidate in await crud.list_second_chance_candidates(limit=slots):
+        logger.info(
+            "Second chance: trying resting page %s (%s)",
+            candidate["slug"],
+            candidate["source_url"],
+        )
+        try:
+            outcome = await _generate_one_candidate(candidate)
+        except Exception as e:
+            logger.exception("Second chance: unhandled error on %s", candidate["slug"])
+            outcome = None
+            note = f"Second-chance try (WO-2028) hit an error: {e}"
+        else:
+            note = "Second-chance try (WO-2028) used: ingested embedded captions."
+        if outcome in (None, _RESULT_INGESTED):
+            await crud.create_failed_auto_transcription_job(
+                meeting_page_id=candidate["meeting_page_id"],
+                requester_email=AUTO_TRANSCRIPTION_REQUESTER_EMAIL,
+                error_message=note[:1000],
+            )
+        elif outcome == _RESULT_CREATED:
+            created += 1
+        elif outcome == _RESULT_CAPPED:
+            break
     return created
 
 

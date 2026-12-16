@@ -146,8 +146,9 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (34)
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (35)
   [HUMAN] Three more YouTube pages may carry misheard captions; mark…
+  [HUMAN] [WAIT] Deploy the Render worker so resting pages with video…
   [HUMAN] [WAIT] Delete the covered stuck YouTube pages only if they…
   [HUMAN] Retry the Drive meetings the direct drip wrongly logged dead…
   [HUMAN] Archive page 12994 carries a job label as its source address;…
@@ -183,7 +184,8 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (34)
   `[IMPROVEMENT-ROUND]` Full Context entries on YouTube-backed meetings…
   [IMPROVEMENT-ROUND] Lifecycle-triggered transactional emails (Resend)…
 
-Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (84)
+Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (85)
+  [NEEDS-AUDIT] The length check cannot read a ChampDS player link, so…
   [NEEDS-AUDIT] A test run wrote three pages to the production Archive…
   [NEEDS-AUDIT] A YouTube lookup that returns no caption list is…
   [NEEDS-AUDIT] The drip's leads lane queues addresses that are not…
@@ -272,10 +274,9 @@ Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (84)
   16 pins in `tenant_overrides.csv` name a minted id with no registry…
   Four TelVue pages for special bodies would be re-keyed to a town or…
 
-Reliability, ops & cost  (10)
+Reliability, ops & cost  (9)
   `[EASY]` The drip's captions lane never retries a page whose captions…
   A drip restart during an audio job downloads that page again on the…
-  An audio job that raises loses its strike when the lane picks the…
   `[BIG]` Make BACKLOG.md a generated doc: one file per entry
   `[WAIT]` Run the local Whisper recovery on the ~159 Granicus/Swagit…  (1)
     [NEEDS-AUDIT] `rtr-deeplink-archive`'s "HTTP health check failed"…
@@ -382,7 +383,7 @@ something hasn't been decided.
 
 - **Issue**: WO-299 (2026-09-12) let lines in `scripts/tier3_long_meetings_deferred.txt` come back only once the tier-3 queue was completely empty. By December the two Render Whisper workers sat mostly idle (daily reports, Dec 1-14: 49 to 1,788 chunks a day, "Active jobs 0" on most days) while the queue was not empty.
 - **What this means**: Ryan, 2026-12-14: parked long meetings may be re-queued when the Render workers are idle, not only when the queue is empty. Re-queue only lines that reach Render (not the YouTube/Vimeo/CivicWeb lanes, which run on the drip Mac) and only lines that carry a `gov_id`. The worker has no meeting-length limit below 14 hours (`MAX_PLAUSIBLE_MEETING_SECONDS`); memory scales with chunk length, not meeting length. The direct drip's `direct_low_water` (10 waiting pages) paces the load.
-- **History**: `BACKLOG_DONE.md` WO-299; WO-2006 moved 50 lines back (2026-12-14). 98 lines with no `gov_id` and 5 YouTube/CivicWeb lines stay parked.
+- **History**: `BACKLOG_DONE.md` WO-299; WO-2006 moved 50 lines back (2026-12-14). WO-2031 (2026-12-16) gave 74 of the 100 blank lines a pinned `gov_id` and moved 71. 26 lines with no `gov_id` and 5 YouTube/CivicWeb lines stay parked.
 
 ### English Whisper stays shown over a station's English captions; fix wrong names instead `[STANDING]`
 
@@ -957,6 +958,12 @@ of human step they need.
   - **Next action**: open each page and read a few lines. If the text is junk, add the garbled marker with `POST /internal/transcript-version/correct-warnings` (version pinned, the existing warnings kept), as WO-2029 did. The YouTube drip then queues it for Whisper on its next start (`requeue_misheard_for_audio()`).
   - **Constraint**: a real non-English meeting must not be marked. Read the page first.
 
+- **[HUMAN] [WAIT] Deploy the Render worker so resting pages with video get their one extra try, then count what came back (WO-2028, 2026-12-16).**
+  - **Issue**: the WO-2028 PR lets the batch top-up (`rtr-transcription-worker`, the one with `BULK_TOPUP_ENABLED`) fill its leftover slots with resting pages whose newest job failed and whose stored video Render may fetch: 133 pages on 2026-12-16 (`crud.list_second_chance_candidates()`). It is merged code only until the worker is deployed.
+  - **Impact**: 133 pages without a transcript wait up to 30 days each for their next ordinary retry while the workers run at a fraction of capacity.
+  - **Next action**: Ryan deploys `rtr-transcription-worker`. About two days later, re-run `/internal/transcription-backlog?include_resting=true` and count, for the 133, how many have a good transcript, how many failed again, and with what error. Then move this entry to `BACKLOG_DONE.md`.
+  - **Constraint**: each page gets one extra try only: any job made after `crud.SECOND_CHANCE_CUTOFF` (2026-12-17) ends it. YouTube, Vimeo, Viebit and PDF links are never offered. Pages resting after a completed try (97) or with no stored video (124) are not included.
+
 - **[HUMAN] [WAIT] Delete the covered stuck YouTube pages only if they still have nothing after the retry and the replacements (WO-2024, 2026-12-15).**
   - **Issue**: of the 24 real stuck YouTube pages, 9 belong to a government that already has another page with a good transcript. Meeting pages have no reversible "hide"; the only removal is `/internal/admin/delete-pages`, which cannot be undone.
   - **Impact**: no lane works these pages (each carries a permanent YouTube marker), so they cost nothing but a dashboard count and a page with no transcript for readers.
@@ -1259,6 +1266,11 @@ of human step they need.
 
 ## Open bugs — real, root cause not settled `[NEEDS-AUDIT]`
 
+- **[NEEDS-AUDIT] The length check cannot read a ChampDS player link, so it refuses to re-save a ChampDS page with no captions (found 2026-12-16, WO-2030).**
+  - Issue: `bulk_ingest._ingest()` hands the probe the payload's `video_url`. For a VOD2-only ChampDS meeting that is the event page (`play.champds.com/<tenant>/event/<id>`), and the probe answers "reject-dead: no probe recipe for this media shape". The probe's own VOD2 fallback (WO-1045) runs only when the probe resolves the page itself. Probing the VOD2 stream (`server_media_url`, a `master.m3u8`) by hand for Estero FL event 143 also failed on 2026-12-16: "HLS variant playlist returned HTTP 404". Its Whisper transcript was made from that stream on 2026-10-06, so why it fails now is not known.
+  - Impact: 7 already-transcribed pages could not be re-saved in WO-2008 and needed a hand-passed "accept" verdict (WO-2030). Any new uncaptioned VOD2-only ChampDS find is refused the same way.
+  - Next action: find out why the Estero variant playlist answers 404 (Referer, expiry, or a gone stream). Then have `_ingest()` probe `server_media_url` for a ChampDS payload. Test on the 7 WO-2030 pages first (Campbell County WY, Cobb County GA, Des Plaines IL, Estero FL, Gwinnett County GA, Maury County Schools TN, Guilderland NY).
+  - History: BACKLOG_DONE.md, WO-2030.
 - **[NEEDS-AUDIT] A test run wrote three pages to the production Archive on 2026-10-08 (found 2026-12-15, WO-2024).**
   - Issue: three pages from `tests/test_resolve_hints.py` (fake ids `hintTest001` to `hintTest003`) were created on production within one second. They were deleted 2026-12-15 (`BACKLOG_DONE.md`, WO-2024). How the test reached production is not known.
   - Impact: any test that pushes to the Archive could write fake pages to the live site again.
@@ -2112,14 +2124,6 @@ actionability sections above.
 - **Next action**: restart the drips between jobs (the log's `audio INGESTED`/`FAILED` line marks the end of one). Only if restarts mid-job keep happening, record a started job in state.json and count it against the day's cap on the next start.
 - **Constraint**: a page must still be retried after a real crash, so do not mark it done when it starts.
 - **History**: `BACKLOG_DONE.md`, WO-2022.
-
-### An audio job that raises loses its strike when the lane picks the page again, so it can use every daily slot
-
-- **Issue**: `_reap_audio()` strikes a job that raised (`item failure 1/2`). The next pick of the same page sets `current_item` to it, and `tick()` then calls `clear_strikes(current_item)` because the lane touched it. So the count never passes 1 and `AUDIO_MAX_STRIKES` (3) is never reached. Seen 2026-12-16: Somerset (`2026-05-26-somerset-planning-board-may-26-2026`) logged `item failure 1/2` at 01:13 and again at 01:52 (ingest push 400 both times), then a third download ended in a 403 skip.
-- **Impact**: 3 of that day's 6 YouTube audio slots went to one page that fails for a config reason. A page that always raises would take every slot each day.
-- **Next action**: clear an audio item's strikes only when its job ends well (in `_reap_audio()`), not when the lane picks it; add a test with these real lines.
-- **Constraint**: a job that raised for a passing reason must still get its retries.
-- **History**: found by WO-2025 (the dashboard's audio lane now notes "2 of its 6 downloads were repeat tries on an item already downloaded").
 
 ### `[BIG]` Make BACKLOG.md a generated doc: one file per entry
 

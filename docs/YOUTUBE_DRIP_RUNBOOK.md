@@ -325,8 +325,12 @@ longer) and moves on to the next lane. The Whisper thread itself cannot be
 killed from the drip, so it may still finish in the background and use the
 CPU; the page stays in the queue. After 3 such failures (WO-2005,
 `AUDIO_MAX_STRIKES`) the page is recorded in `audio_done` as `failed` and
-never tried again, so it cannot keep using download slots. A page Whisper
-already tried (anything in `audio_done`) is never queued again.
+never tried again, so it cannot keep using download slots. A job that
+raised counts the same way, and its strikes clear only when a job ends with
+a result (WO-2026; before that, the next pick wiped them). A page is picked
+at most once a day (`audio_picked_today`), in both audio lanes, so one page
+never takes two of the day's slots. A page Whisper already tried (anything
+in `audio_done`) is never queued again.
 
 **Reader requests come first in the audio lane (WO-1969).** When a reader
 presses "Request Transcript from Audio" on a YouTube meeting, the site only

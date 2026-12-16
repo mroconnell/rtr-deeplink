@@ -273,6 +273,7 @@ def test_audio_job_that_keeps_timing_out_is_given_up(tmp_path, monkeypatch):
     monkeypatch.setattr(tbl, "process_one", never_finishes)
     for n in range(1, yd.AUDIO_MAX_STRIKES + 1):
         drip.state.data["deferred_until"] = {}  # let it retry now
+        drip.state.data["audio_picked_today"] = []  # a new day (WO-2026)
         assert asyncio.run(drip.lane_audio(None)) == (True, None)
         if n < yd.AUDIO_MAX_STRIKES:
             assert drip.state.data["audio_queue"] == [{"slug": "slow"}]
