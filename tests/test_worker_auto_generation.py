@@ -616,6 +616,15 @@ def _enable_batch_topup(monkeypatch):
         worker.main, "AUTO_TRANSCRIPTION_REQUESTER_EMAIL", "auto@example.com"
     )
 
+    # WO-2028's second-chance pass runs after the main loop; these tests
+    # cover the main loop only (tests/test_second_chance.py covers it).
+    async def _no_second_chance(limit):
+        return []
+
+    monkeypatch.setattr(
+        worker.main.crud, "list_second_chance_candidates", _no_second_chance
+    )
+
 
 async def test_batch_topup_disabled_without_flag(monkeypatch):
     monkeypatch.setattr(worker.main, "BULK_TOPUP_ENABLED", False)

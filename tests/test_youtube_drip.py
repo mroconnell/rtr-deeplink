@@ -5,6 +5,7 @@ their own tests."""
 
 import asyncio
 import csv
+import json
 import sys
 import time
 from pathlib import Path
@@ -1781,3 +1782,257 @@ def test_finished_audio_job_is_on_disk_before_the_lanes_run(tmp_path, monkeypatc
 
     asyncio.run(go())
     assert seen["audio_done"] == {page["slug"]: "ingested"}
+
+
+# WO-2032: adaptive pacing for a host that refuses files (Google Drive).
+# Driven through tick() with the state read back from disk, as the drip runs
+# (WO-2026 slipped through a test that called a lane directly). The clock is
+# faked; the push results are stubbed with the real refusal text above.
+# The first two Drive lines are real queue lines (see _WO2000_DRIVE_*); the
+# rest are SYNTHETIC: same real share-link shape, made-up file ids, so a run
+# of successes has a fresh file for each turn.
+_H = 3600.0
+_T0 = 1_800_000_000.0
+_FFPROBE_FAIL = "[SKIP] reject-dead: ffprobe could not read a duration ({url})"
+
+
+def _wo2032_lines(n):
+    lines = [_WO2000_DRIVE_1, _WO2000_DRIVE_2]
+    for i in range(n - 2):
+        lines.append(
+            f"https://drive.google.com/file/d/wo2032synthetic{i:04d}/view"
+            "?usp=sharing\thttps://www.smasd.org/apps/pages/index.jsp\tus:sd:4220640"
+        )
+    return lines[:n]
+
+
+class _Clock:
+    def __init__(self, monkeypatch, start=_T0):
+        self.now = start
+        monkeypatch.setattr(yd.time, "time", lambda: self.now)
+
+
+def _wo2032_run(tmp_path, monkeypatch, outcomes, *, n_lines=20, extra=()):
+    """A direct drip whose pushes return `outcomes` in order ("refused",
+    "ok", "ffprobe"). Returns (drip, pushed, clock)."""
+    clock = _Clock(monkeypatch)
+    todo = list(outcomes)
+
+    def push(url):
+        kind = todo.pop(0) if todo else "ok"
+        if kind == "refused":
+            return _WO2000_REFUSAL.format(url=url)
+        if kind == "ffprobe":
+            return _FFPROBE_FAIL.format(url=url)
+        return f"[OK] {url} -> /m/1"
+
+    drip, pushed = _wo2000_drip(
+        tmp_path, monkeypatch, _wo2032_lines(n_lines) + list(extra), push
+    )
+    return drip, pushed, clock
+
+
+def _tick(drip, tmp_path):
+    asyncio.run(drip.tick(None, tmp_path / "daily.csv"))
+    return yd.State(tmp_path / "state.json")
+
+
+def _drive_hold(state):
+    return state.data["deferred_until"]["direct-host|google-drive"]
+
+
+def _drive_pacing(state):
+    return state.data["direct_host_pacing"]["google-drive"]
+
+
+def test_wo2032_refusals_in_a_row_wait_12_then_24_then_36_hours(tmp_path, monkeypatch):
+    drip, pushed, clock = _wo2032_run(
+        tmp_path, monkeypatch, ["refused", "refused", "refused"]
+    )
+    waits = []
+    for _ in range(3):
+        saved = _tick(drip, tmp_path)
+        waits.append((_drive_hold(saved) - clock.now) / _H)
+        # One minute before the hold ends: no Drive request at all.
+        clock.now = _drive_hold(saved) - 60
+        before = len(pushed)
+        _tick(drip, tmp_path)
+        assert len(pushed) == before
+        clock.now = _drive_hold(saved) + 1
+    assert waits == [12, 24, 36]
+    rec = _drive_pacing(yd.State(tmp_path / "state.json"))
+    assert rec["phase"] == yd.PACING_BACKING_OFF
+    assert rec["refusals_in_row"] == 3
+    assert len(pushed) == 3  # a single file each time the hold ends
+
+
+def test_wo2032_a_download_resets_the_backoff_and_records_the_gap(
+    tmp_path, monkeypatch
+):
+    drip, pushed, clock = _wo2032_run(
+        tmp_path, monkeypatch, ["refused", "refused", "ok"]
+    )
+    _tick(drip, tmp_path)  # refused: 12 h
+    clock.now += 12 * _H
+    _tick(drip, tmp_path)  # refused: 24 h
+    clock.now += 24 * _H
+    saved = _tick(drip, tmp_path)  # works after 24 h
+    rec = _drive_pacing(saved)
+    assert rec["refusals_in_row"] == 0
+    assert rec["worked_after_seconds"] == 24 * _H
+    assert rec["good_interval_seconds"] == 24 * _H
+    assert rec["phase"] == yd.PACING_PROBING
+    assert rec["interval_seconds"] == 12 * _H  # next: half the gap that worked
+    assert _drive_hold(saved) == clock.now + 12 * _H
+
+
+def test_wo2032_probing_halves_the_gap_while_downloads_work(tmp_path, monkeypatch):
+    drip, pushed, clock = _wo2032_run(tmp_path, monkeypatch, ["refused"])
+    saved = _tick(drip, tmp_path)
+    gaps = []
+    for _ in range(4):
+        clock.now = _drive_hold(saved)
+        saved = _tick(drip, tmp_path)
+        gaps.append(_drive_pacing(saved)["interval_seconds"] / _H)
+    assert gaps == [6, 3, 1.5, 0.75]
+    assert _drive_pacing(saved)["phase"] == yd.PACING_PROBING
+    assert _drive_pacing(saved)["good_interval_seconds"] == 1.5 * _H
+
+
+def test_wo2032_probing_stops_at_the_floor_and_settles_there(tmp_path, monkeypatch):
+    drip, pushed, clock = _wo2032_run(tmp_path, monkeypatch, ["refused"], n_lines=20)
+    saved = _tick(drip, tmp_path)
+    for _ in range(12):
+        clock.now = _drive_hold(saved)
+        saved = _tick(drip, tmp_path)
+    rec = _drive_pacing(saved)
+    assert rec["phase"] == yd.PACING_SETTLED
+    assert rec["interval_seconds"] == yd.DIRECT_PACING_FLOOR_SECONDS
+
+
+def test_wo2032_a_refusal_while_probing_settles_on_the_last_gap_that_worked(
+    tmp_path, monkeypatch
+):
+    # refused (12 h) -> ok after 12 h (probe 6) -> ok after 6 h (probe 3)
+    # -> refused at 3 h: settle at 6 h, and stay there after more successes.
+    drip, pushed, clock = _wo2032_run(
+        tmp_path, monkeypatch, ["refused", "ok", "ok", "refused", "ok", "ok"]
+    )
+    saved = _tick(drip, tmp_path)
+    for _ in range(3):
+        clock.now = _drive_hold(saved)
+        saved = _tick(drip, tmp_path)
+    rec = _drive_pacing(saved)
+    assert rec["phase"] == yd.PACING_SETTLED
+    assert rec["interval_seconds"] == 6 * _H
+    assert _drive_hold(saved) == clock.now + 6 * _H
+    for _ in range(2):
+        clock.now = _drive_hold(saved)
+        saved = _tick(drip, tmp_path)
+        assert _drive_pacing(saved)["phase"] == yd.PACING_SETTLED
+        assert _drive_pacing(saved)["interval_seconds"] == 6 * _H
+    assert "settled, 6 h between tries" in yd.direct_pacing_phrase(_drive_pacing(saved))
+
+
+def test_wo2032_a_refusal_while_settled_starts_backing_off_again(tmp_path, monkeypatch):
+    drip, pushed, clock = _wo2032_run(
+        tmp_path, monkeypatch, ["refused", "ok", "refused", "refused"]
+    )
+    saved = _tick(drip, tmp_path)
+    for _ in range(3):
+        clock.now = _drive_hold(saved)
+        saved = _tick(drip, tmp_path)
+    rec = _drive_pacing(saved)  # probing 6 h refused -> settled 12 h -> refused
+    assert rec["phase"] == yd.PACING_BACKING_OFF
+    assert rec["interval_seconds"] == 12 * _H
+    assert rec["good_interval_seconds"] is None
+
+
+def test_wo2032_pacing_survives_a_restart(tmp_path, monkeypatch):
+    drip, pushed, clock = _wo2032_run(tmp_path, monkeypatch, ["refused", "refused"])
+    _tick(drip, tmp_path)
+    clock.now += 12 * _H
+    _tick(drip, tmp_path)  # 24 h hold now
+    # A new process: State and Drip from disk.
+    drip2 = _drip(tmp_path, lanes=("direct",))
+    drip2.dry_run = False
+    monkeypatch.setattr(drip2, "_direct_backlog_count", _async_const(0))
+    clock.now += 23 * _H
+    before = len(pushed)
+    asyncio.run(drip2.tick(None, tmp_path / "daily.csv"))
+    assert len(pushed) == before  # still held
+    assert "backing off, 24 h between tries" in drip2._wait_notes["direct"]
+    clock.now += 1 * _H + 1
+    asyncio.run(drip2.tick(None, tmp_path / "daily.csv"))
+    assert len(pushed) == before + 1
+
+
+def test_wo2032_an_old_fixed_hold_is_honoured_and_read_as_the_first_step(
+    tmp_path, monkeypatch
+):
+    """state.json from before WO-2032: only deferred_until holds Drive (the
+    drip Mac's until 2026-12-16 20:52, set 12 h earlier)."""
+    clock = _Clock(monkeypatch)
+    hold = _T0 + 5 * _H
+    (tmp_path / "state.json").write_text(
+        json.dumps({"deferred_until": {"direct-host|google-drive": hold}})
+    )
+    drip, pushed = _wo2000_drip(
+        tmp_path,
+        monkeypatch,
+        _wo2032_lines(3),
+        lambda url: _WO2000_REFUSAL.format(url=url),
+    )
+    rec = _drive_pacing(drip.state)
+    assert rec["phase"] == yd.PACING_BACKING_OFF
+    assert rec["refusals_in_row"] == 1
+    assert drip.state.data["deferred_until"]["direct-host|google-drive"] == hold
+    saved = _tick(drip, tmp_path)
+    assert pushed == []  # honoured
+    clock.now = hold + 1
+    saved = _tick(drip, tmp_path)
+    assert len(pushed) == 1
+    assert _drive_hold(saved) == clock.now + 24 * _H  # the second step
+
+
+def test_wo2032_an_ffprobe_error_does_not_change_the_pacing(tmp_path, monkeypatch):
+    drip, pushed, clock = _wo2032_run(
+        tmp_path, monkeypatch, ["refused", "ffprobe", "ffprobe", "refused"]
+    )
+    saved = _tick(drip, tmp_path)
+    for _ in range(2):
+        clock.now = _drive_hold(saved)
+        saved = _tick(drip, tmp_path)
+        rec = _drive_pacing(saved)
+        assert rec["phase"] == yd.PACING_BACKING_OFF
+        assert rec["refusals_in_row"] == 1
+        assert rec["interval_seconds"] == 12 * _H
+        assert _drive_hold(saved) == clock.now + 12 * _H
+    clock.now = _drive_hold(saved)
+    saved = _tick(drip, tmp_path)  # the next refusal is still the second
+    assert _drive_pacing(saved)["interval_seconds"] == 24 * _H
+
+
+def test_wo2032_hosts_that_never_refuse_are_not_paced(tmp_path, monkeypatch):
+    drip, pushed, clock = _wo2032_run(
+        tmp_path,
+        monkeypatch,
+        ["refused", "ok", "ok"],
+        n_lines=1,
+        extra=[_WO2000_HAMDEN],
+    )
+    _tick(drip, tmp_path)  # Drive refused
+    saved = _tick(drip, tmp_path)  # hamden, straight after
+    assert len(pushed) == 2
+    assert list(saved.data["direct_host_pacing"]) == ["google-drive"]
+    assert "direct-host|hamden.org" not in saved.data["deferred_until"]
+
+
+def test_wo2032_waiting_line_names_the_phase_and_gap(tmp_path, monkeypatch):
+    drip, pushed, clock = _wo2032_run(tmp_path, monkeypatch, ["refused"])
+    _tick(drip, tmp_path)
+    _tick(drip, tmp_path)  # everything left is on Drive, held
+    note = drip._wait_notes["direct"]
+    assert "on google-drive until" in note
+    assert "(backing off, 12 h between tries)" in note
+    assert "a host waits 4 h" not in note

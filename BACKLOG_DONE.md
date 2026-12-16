@@ -72563,3 +72563,56 @@ Only a pinned or registry answer was accepted. A minted, unresolved or blank ans
 **Moved.** 71 of the 74 went to the tier-3 queue with `append_queue_line()` (url, source, `gov_id`, title). The 3 CivicWeb lines got their `gov_id` in place and stay parked (drip Mac lane). Every new queue line parses with `parse_queue_entry()` and passes `has_owner()` with the same id.
 
 **Still parked.** 26 lines with no `gov_id`. Of the 15 blank ones, 12 are single-tenant hosts with no name on the line (Anaheim, Compton, Hobbs NM, and so on) and 3 are shared hosts with no matching pin (2 townhallstreams.com, 1 lmctvny Swagit). Each needs a pin. Pinning them is a separate, reviewed step.
+## [Done 2026-12-16] WO-2026: an audio job that raised lost its strike when the lane picked the page again, so one page could use every daily slot
+
+**What happened.** On 2026-12-16 the YouTube audio lane downloaded the Somerset page (`2026-05-26-somerset-planning-board-may-26-2026`) three times. Two jobs finished Whisper and then raised on the ingest push (400, `unknown gov_id`). Each logged `item failure 1/2`. The third download ended in a 403 skip.
+
+| Time | What the log says |
+|---|---|
+| 01:13:41 | job raised, `item failure 1/2` |
+| 01:52:10 | job raised, `item failure 1/2` |
+| 01:52:44 | `SKIPPED`, yt-dlp 403 on the download |
+
+That is 3 of the day's 6 YouTube audio slots on one page.
+
+**Cause.** A "strike" is the drip's count of failures for one item. `tick()` clears the strikes of any item a lane touched in that turn. `lane_audio()` leaves `current_item` set to the page it picked. So each new pick of the page wiped the strike the last job earned, and the count never passed 1. `AUDIO_MAX_STRIKES` (3) was never reached. A job that raised at the download (reaped inside `lane_audio()` itself) lost its strike the same way. The WO-2005 test called `lane_audio()` directly, not through `tick()`, so it never saw this. It is the same shape as WO-2000's direct-lane bug.
+
+**Fix** (`scripts/youtube_drip.py`).
+- `lane_audio()` clears `current_item` once the job is under way, so `tick()` no longer clears its strike. A block still keeps it, so `tick()` strikes the page as before.
+- `_reap_audio()` clears a page's strikes only when its job ends with a result.
+- A page picked today is not picked again today (`audio_picked_today` in state.json, emptied at rollover). One daily slot can never go to the same page twice.
+- Vimeo audio lane: checked. A Vimeo page already leaves its queue when its job ends, and `vimeo_audio_done` stops a second Whisper try, so it could not loop. It now also skips a slug already in `vimeo_audio_done` or picked today, and clears `current_item` after starting the job, the same as the YouTube lane.
+
+So a page that keeps raising now costs one slot a day: strike 1 on day 1, strike 2 (deferred 4 h) on day 2, strike 3 on day 3, then recorded as `failed` and never picked again. A page that raised for a passing reason still gets its retries.
+
+**Checked.** `tests/test_youtube_drip_wo2026.py`, on the five real log lines (`tests/fixtures/youtube_drip/wo2026_somerset_audio_excerpt.log`), run through `tick()`. On the old code the test reproduces the real log exactly (`item failure 1/2` every time, three picks in one day). On the new code: one pick a day, strikes 1, 2, 3, then failed. All 216 drip tests pass.
+
+**Still true.** Needs the YouTube drip restarted on this code. The Somerset page itself fails for a separate reason: its `gov_id` (`rtr:unknown:www.townofsomerset.org`) is not in the registry, so the ingest refuses it. Two good transcripts are saved in the drip worktree's `local_transcription_backups/` (20261216_011027 and 20261216_014919) and can be re-pushed once the page has a real `gov_id`.
+
+## [Done 2026-12-16] WO-2032: the direct lane paces Google Drive by what Drive accepts, not a fixed 4 h hold
+
+**Why.** Google Drive refuses downloads in a rate-limit-like way: it serves a "Virus scan warning" page instead of the file. Until now the direct lane held the whole host for a fixed 4 h (WO-2000) and then asked again. Ryan asked for a back-off that grows, and for the drip to find Drive's real limit once a download works. A real data point (2026-12-16): the drip's last refusal was 06:45 on 12-15, and a manual download at 08:52 on 12-16 worked (26 s, 7.4 MB), about 26 h later, with no Drive request in between.
+
+**What changed** (`scripts/youtube_drip.py`). Each host that has refused a file gets a pacing record in state.json, `direct_host_pacing[<host>]`. It has three phases.
+
+| Phase | When | Wait before the next try |
+|---|---|---|
+| backing off | each refusal in a row | 12 h, then 24 h, then 36 h ... (7-day cap) |
+| probing | after a download works | half the gap that worked, then half again: 6, 3, 1.5 h ... down to 3 min |
+| settled | a refusal while probing | the last gap that worked; no further probing |
+
+- A download that works resets the back-off. The time since the previous try is stored (`worked_after_seconds`), and the shortest such gap is the host's rate limit (`good_interval_seconds`).
+- The floor is the drip's normal turn spacing (`SPACING_SECONDS`, 3 min). A host that keeps working down to it is settled there, which means no extra wait.
+- No re-probe once settled. A refusal while settled starts the back-off again from 12 h, and the next working download probes down again from there.
+- Only a host refusal (`[RETRY-LATER]`) or a working download (`[OK]`) moves the pacing. Any other result (an ffprobe error, a short clip, a gov_id mismatch) leaves phase and gap alone; the host still waits its current gap, since it was a request to the host.
+- Generic, by host key. A host that has never refused has no record and is not paced, so every host other than Google Drive behaves as before (today only Drive returns `[RETRY-LATER]`).
+- The hold itself stays in `deferred_until["direct-host|<host>"]`, so the dashboard and `drip_diagnose` read it as before.
+- The lane's waiting line and the dashboard's wait reason (`scripts/drip_dashboard_snapshot.py`) now say the phase and gap, e.g. "67 on google-drive until 2026-12-17 08:52 (backing off, 12 h between tries)". The dashboard row's `deferred_hosts_now` gains a `pacing` field.
+
+**Migration.** On load, a host hold with no pacing record (the drip Mac's Google Drive hold until 2026-12-16 20:52) gets one: backing off, one refusal, 12 h, last try 12 h before the hold ends. The hold is not changed, so it is honoured to the minute. At 20:52 the lane tries one file. A refusal then waits 24 h; a download that works starts probing at 6 h.
+
+**Caution.** A line refused 6 times in a row is still parked (WO-2000). With the longer host waits that now takes about 7.5 days (12+24+36+48+60 h) instead of five.
+
+**Checked.** Eleven new tests in `tests/test_youtube_drip.py`, all through `tick()` with the state read back from disk and a fake clock: the 12/24/36 h chain, the reset and recorded gap, probing 6/3/1.5/0.75 h, settling at the floor, settling after a probing refusal, a refusal while settled, a restart, the old-hold migration, ffprobe errors leaving the pacing alone, other hosts unpaced, and the waiting line's wording.
+
+**Still true.** Needs the direct drip restarted on this code (Ryan's step); state.json was not edited.
