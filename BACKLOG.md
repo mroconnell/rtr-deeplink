@@ -182,7 +182,8 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (33)
   `[IMPROVEMENT-ROUND]` Full Context entries on YouTube-backed meetings…
   [IMPROVEMENT-ROUND] Lifecycle-triggered transactional emails (Resend)…
 
-Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (84)
+Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (85)
+  [NEEDS-AUDIT] The length check cannot read a ChampDS player link, so…
   [NEEDS-AUDIT] A test run wrote three pages to the production Archive…
   [NEEDS-AUDIT] A YouTube lookup that returns no caption list is…
   [NEEDS-AUDIT] The drip's leads lane queues addresses that are not…
@@ -381,7 +382,7 @@ something hasn't been decided.
 
 - **Issue**: WO-299 (2026-09-12) let lines in `scripts/tier3_long_meetings_deferred.txt` come back only once the tier-3 queue was completely empty. By December the two Render Whisper workers sat mostly idle (daily reports, Dec 1-14: 49 to 1,788 chunks a day, "Active jobs 0" on most days) while the queue was not empty.
 - **What this means**: Ryan, 2026-12-14: parked long meetings may be re-queued when the Render workers are idle, not only when the queue is empty. Re-queue only lines that reach Render (not the YouTube/Vimeo/CivicWeb lanes, which run on the drip Mac) and only lines that carry a `gov_id`. The worker has no meeting-length limit below 14 hours (`MAX_PLAUSIBLE_MEETING_SECONDS`); memory scales with chunk length, not meeting length. The direct drip's `direct_low_water` (10 waiting pages) paces the load.
-- **History**: `BACKLOG_DONE.md` WO-299; WO-2006 moved 50 lines back (2026-12-14). 98 lines with no `gov_id` and 5 YouTube/CivicWeb lines stay parked.
+- **History**: `BACKLOG_DONE.md` WO-299; WO-2006 moved 50 lines back (2026-12-14). WO-2031 (2026-12-16) gave 74 of the 100 blank lines a pinned `gov_id` and moved 71. 26 lines with no `gov_id` and 5 YouTube/CivicWeb lines stay parked.
 
 ### English Whisper stays shown over a station's English captions; fix wrong names instead `[STANDING]`
 
@@ -1252,6 +1253,11 @@ of human step they need.
 
 ## Open bugs — real, root cause not settled `[NEEDS-AUDIT]`
 
+- **[NEEDS-AUDIT] The length check cannot read a ChampDS player link, so it refuses to re-save a ChampDS page with no captions (found 2026-12-16, WO-2030).**
+  - Issue: `bulk_ingest._ingest()` hands the probe the payload's `video_url`. For a VOD2-only ChampDS meeting that is the event page (`play.champds.com/<tenant>/event/<id>`), and the probe answers "reject-dead: no probe recipe for this media shape". The probe's own VOD2 fallback (WO-1045) runs only when the probe resolves the page itself. Probing the VOD2 stream (`server_media_url`, a `master.m3u8`) by hand for Estero FL event 143 also failed on 2026-12-16: "HLS variant playlist returned HTTP 404". Its Whisper transcript was made from that stream on 2026-10-06, so why it fails now is not known.
+  - Impact: 7 already-transcribed pages could not be re-saved in WO-2008 and needed a hand-passed "accept" verdict (WO-2030). Any new uncaptioned VOD2-only ChampDS find is refused the same way.
+  - Next action: find out why the Estero variant playlist answers 404 (Referer, expiry, or a gone stream). Then have `_ingest()` probe `server_media_url` for a ChampDS payload. Test on the 7 WO-2030 pages first (Campbell County WY, Cobb County GA, Des Plaines IL, Estero FL, Gwinnett County GA, Maury County Schools TN, Guilderland NY).
+  - History: BACKLOG_DONE.md, WO-2030.
 - **[NEEDS-AUDIT] A test run wrote three pages to the production Archive on 2026-10-08 (found 2026-12-15, WO-2024).**
   - Issue: three pages from `tests/test_resolve_hints.py` (fake ids `hintTest001` to `hintTest003`) were created on production within one second. They were deleted 2026-12-15 (`BACKLOG_DONE.md`, WO-2024). How the test reached production is not known.
   - Impact: any test that pushes to the Archive could write fake pages to the live site again.
