@@ -140,7 +140,7 @@ import sys
 import time
 from datetime import date, datetime
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Collection, Dict, List, Optional, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
@@ -864,6 +864,7 @@ def pick_audio_page(
     request_slots: int,
     audio_done: dict,
     is_deferred: Callable[[str], bool],
+    picked_today: Collection[str] = (),
 ) -> Tuple[Optional[dict], Optional[str]]:
     """WO-1969: which page the audio lane downloads next, and from where.
 
@@ -877,17 +878,26 @@ def pick_audio_page(
       3. Otherwise the backlog, as before. When there are no requests, the
          backlog may use every slot.
     A page already tried (in `audio_done`) or pushed back (`is_deferred`)
-    is skipped in both lists.
+    is skipped in both lists, and so is a page already picked today
+    (`picked_today`, keys "audio|slug"; WO-2026): one page never takes two
+    of the day's slots.
     """
     if today.get("audio_downloads", 0) >= audio_per_day:
         return None, None
     if today.get("audio_request_downloads", 0) < request_slots:
         for p in requests:
             slug = p.get("slug")
-            if slug and slug not in audio_done and not is_deferred(f"audio|{slug}"):
+            key = f"audio|{slug}"
+            if (
+                slug
+                and slug not in audio_done
+                and key not in picked_today
+                and not is_deferred(key)
+            ):
                 return p, "request"
     for p in queue:
-        if not is_deferred(f"audio|{p['slug']}"):
+        key = f"audio|{p['slug']}"
+        if key not in picked_today and not is_deferred(key):
             return p, "backlog"
     return None, None
 
@@ -1105,6 +1115,10 @@ def _empty_state() -> dict:
         # WO-1997: gated Vimeo videos waiting for Whisper, and their results.
         "vimeo_audio_queue": [],
         "vimeo_audio_done": {},
+        # WO-2026: audio-lane keys ("audio|slug", "vimeo-audio|slug") picked
+        # today, so one page never takes two of the day's slots. Emptied at
+        # rollover.
+        "audio_picked_today": [],
         # WO-1168: the direct lane's own bookkeeping. `direct_parked`
         # holds urls a [NO-OWNER]/route_kept_line() result kept in the
         # queue -- skipped by the lane but never dropped by `advance`
@@ -1212,6 +1226,7 @@ class State:
                 )
         self.data["day"] = today
         self.data["today"] = {}
+        self.data["audio_picked_today"] = []
 
 
 def is_reload_error(text: str) -> bool:
@@ -1581,11 +1596,15 @@ class Drip:
                 " used (resets at midnight)"
             )
             return False, None
+        picked = d.setdefault("audio_picked_today", [])
+        whisper_done = d.setdefault("vimeo_audio_done", {})
         page = next(
             (
                 p
                 for p in queue
-                if not self.state.is_deferred(f"vimeo-audio|{p.get('slug')}")
+                if p.get("slug") not in whisper_done
+                and f"vimeo-audio|{p.get('slug')}" not in picked
+                and not self.state.is_deferred(f"vimeo-audio|{p.get('slug')}")
             ),
             None,
         )
@@ -1599,6 +1618,7 @@ class Drip:
 
         self.current_item = f"vimeo-audio|{page['slug']}"
         self.state.bump("vimeo_audio_downloads")
+        picked.append(self.current_item)
 
         async def job():
             with capture_media_url():
@@ -1619,6 +1639,9 @@ class Drip:
 
         self._audio_task = asyncio.create_task(job())
         self._audio_job = (page, "vimeo")
+        # WO-2026: tick() clears the strikes of the item a lane touched.
+        # The job has not ended yet, so there is nothing to clear.
+        self.current_item = None
         # Nothing here waits for the download: the next turn is the next
         # Vimeo item, and tick() records the job once it finishes.
         return True, None
@@ -2092,11 +2115,13 @@ class Drip:
             request_slots=self.audio_request_slots,
             audio_done=d["audio_done"],
             is_deferred=self.state.is_deferred,
+            picked_today=d.setdefault("audio_picked_today", []),
         )
         if page is None:
             return False, None
         self.current_item = f"audio|{page['slug']}"
         self.state.bump("audio_downloads")
+        d["audio_picked_today"].append(self.current_item)
         if source == "request":
             self.state.bump("audio_request_downloads")
             # Read the list fresh next time: this one is being worked now.
@@ -2136,7 +2161,16 @@ class Drip:
         waiter.cancel()
         # A job that ended before or at the download (a block, a dead video)
         # is recorded now; otherwise Whisper carries on and tick() records it.
-        return True, self._reap_audio()
+        override = self._reap_audio()
+        if override is None:
+            # WO-2026: tick() clears the strikes of the item a lane touched.
+            # Before this line that wiped the strike a raised job had just
+            # earned (here, or at the start of the tick that re-picked it),
+            # so `item failure 1/2` repeated and AUDIO_MAX_STRIKES was never
+            # reached. Strikes now clear only when a job ends with a result
+            # (_reap_audio). A block keeps current_item: tick() strikes it.
+            self.current_item = None
+        return True, override
 
     def _give_up_audio_if_struck_out(self, page: dict) -> None:
         """WO-2005: an audio job that keeps raising or timing out is
@@ -2201,6 +2235,7 @@ class Drip:
         d["audio_queue"] = [p for p in d["audio_queue"] if p["slug"] != page["slug"]]
         d["audio_done"][page["slug"]] = status
         d["audio_block_level"] = 0
+        self.state.clear_strikes(f"audio|{page['slug']}")
         if status == "skipped" and detail.startswith(NO_DOWNLOAD_SKIP_PREFIXES):
             # WO-1992: the page was dropped before any YouTube request, so
             # it must not use up one of the day's download slots.

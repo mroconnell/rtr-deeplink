@@ -271,10 +271,9 @@ Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (84)
   16 pins in `tenant_overrides.csv` name a minted id with no registry…
   Four TelVue pages for special bodies would be re-keyed to a town or…
 
-Reliability, ops & cost  (10)
+Reliability, ops & cost  (9)
   `[EASY]` The drip's captions lane never retries a page whose captions…
   A drip restart during an audio job downloads that page again on the…
-  An audio job that raises loses its strike when the lane picks the…
   `[BIG]` Make BACKLOG.md a generated doc: one file per entry
   `[WAIT]` Run the local Whisper recovery on the ~159 Granicus/Swagit…  (1)
     [NEEDS-AUDIT] `rtr-deeplink-archive`'s "HTTP health check failed"…
@@ -2105,14 +2104,6 @@ actionability sections above.
 - **Next action**: restart the drips between jobs (the log's `audio INGESTED`/`FAILED` line marks the end of one). Only if restarts mid-job keep happening, record a started job in state.json and count it against the day's cap on the next start.
 - **Constraint**: a page must still be retried after a real crash, so do not mark it done when it starts.
 - **History**: `BACKLOG_DONE.md`, WO-2022.
-
-### An audio job that raises loses its strike when the lane picks the page again, so it can use every daily slot
-
-- **Issue**: `_reap_audio()` strikes a job that raised (`item failure 1/2`). The next pick of the same page sets `current_item` to it, and `tick()` then calls `clear_strikes(current_item)` because the lane touched it. So the count never passes 1 and `AUDIO_MAX_STRIKES` (3) is never reached. Seen 2026-12-16: Somerset (`2026-05-26-somerset-planning-board-may-26-2026`) logged `item failure 1/2` at 01:13 and again at 01:52 (ingest push 400 both times), then a third download ended in a 403 skip.
-- **Impact**: 3 of that day's 6 YouTube audio slots went to one page that fails for a config reason. A page that always raises would take every slot each day.
-- **Next action**: clear an audio item's strikes only when its job ends well (in `_reap_audio()`), not when the lane picks it; add a test with these real lines.
-- **Constraint**: a job that raised for a passing reason must still get its retries.
-- **History**: found by WO-2025 (the dashboard's audio lane now notes "2 of its 6 downloads were repeat tries on an item already downloaded").
 
 ### `[BIG]` Make BACKLOG.md a generated doc: one file per entry
 
