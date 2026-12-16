@@ -147,7 +147,7 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
 Needs a human — dashboard, prod, or product call `[HUMAN]`  (35)
-  [HUMAN] Three more YouTube pages may carry misheard captions; mark…
+  [HUMAN] A YouTube caption track's language label can be wrong, and…
   [HUMAN] [WAIT] Deploy the Render worker so resting pages with video…
   [HUMAN] [WAIT] Delete the covered stuck YouTube pages only if they…
   [HUMAN] Retry the Drive meetings the direct drip wrongly logged dead…
@@ -952,11 +952,12 @@ Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
 
-- **[HUMAN] Three more YouTube pages may carry misheard captions; mark them garbled only if Ryan agrees (WO-2029, 2026-12-16).**
-  - **Issue**: WO-2005's any-language rule saved these on 2026-12-14 or 12-15, and none is a government that meets in that language: meeting-c9c769 (Clinton County, `rtr:unknown:clinton-county.org`, Russian, 1,057 segments), rochelle-park-township-nj (`us:cousub:3400363990`, Russian, 1,074), astoria-school-district-1-or (`us:sd:4101620`, Spanish, 66). WO-2029 marked only the 7 Ryan approved.
-  - **Impact**: each page counts as having a good transcript, so no lane will redo it.
-  - **Next action**: open each page and read a few lines. If the text is junk, add the garbled marker with `POST /internal/transcript-version/correct-warnings` (version pinned, the existing warnings kept), as WO-2029 did. The YouTube drip then queues it for Whisper on its next start (`requeue_misheard_for_audio()`).
-  - **Constraint**: a real non-English meeting must not be marked. Read the page first.
+- **[HUMAN] A YouTube caption track's language label can be wrong, and WO-2029's rule then refuses good captions (2026-12-16).**
+  - **Issue**: WO-2029 decides from the track's language label alone. Two real pages have English text under a "ru" label (meeting-c9c769, Clinton County; rochelle-park-township-nj): 28 and 152 Cyrillic characters in about 34,000, all sound tags such as "[откашливается]" ("clears throat"). And astoria-school-district-1-or (`us:sd:4101620`) is a real Spanish-language message to families. Under WO-2029 all three would now go to Whisper instead.
+  - **Impact**: an audio download (3 a day) is spent where usable captions exist. The two "ru" pages also show the wrong language on the site today.
+  - **Next action**: Ryan decides: (1) correct the two pages' language to `en` with `POST /internal/transcript-version/correct-language` (version 27621 and version 27631); (2) whether a US school district's Spanish track should count as expected.
+  - **Constraint**: reading the text before deciding costs the caption download that WO-2029 avoids. Any change to the rule must keep refusing the 7 misheard tracks (`tests/test_fetch_youtube_transcripts.py`).
+  - **History**: `BACKLOG_DONE.md`, WO-2029 follow-up.
 
 - **[HUMAN] [WAIT] Deploy the Render worker so resting pages with video get their one extra try, then count what came back (WO-2028, 2026-12-16).**
   - **Issue**: the WO-2028 PR lets the batch top-up (`rtr-transcription-worker`, the one with `BULK_TOPUP_ENABLED`) fill its leftover slots with resting pages whose newest job failed and whose stored video Render may fetch: 133 pages on 2026-12-16 (`crud.list_second_chance_candidates()`). It is merged code only until the worker is deployed.

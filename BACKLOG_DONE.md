@@ -72643,3 +72643,18 @@ So a page that keeps raising now costs one slot a day: strike 1 on day 1, strike
 **Checked.** Eleven new tests in `tests/test_youtube_drip.py`, all through `tick()` with the state read back from disk and a fake clock: the 12/24/36 h chain, the reset and recorded gap, probing 6/3/1.5/0.75 h, settling at the floor, settling after a probing refusal, a refusal while settled, a restart, the old-hold migration, ffprobe errors leaving the pacing alone, other hosts unpaced, and the waiting line's wording.
 
 **Still true.** Needs the direct drip restarted on this code (Ryan's step); state.json was not edited.
+
+## [Done 2026-12-16] WO-2029 follow-up: the 3 suspect YouTube pages were checked and left unmarked
+
+**What was checked.** Ryan approved marking 3 more pages garbled, if they held up. Each page's live default version was the same one as in the WO-2029 sweep. Then its text was read from `/internal/export/pages?include_segments=true`.
+
+| Page | Version | Label | What the text is | Result |
+|---|---|---|---|---|
+| meeting-c9c769 (Clinton County) | 27621 | ru | English auto-captions ("cost $5 a day to house an inmate"); 28 Cyrillic characters in 33,965, all sound tags | not marked |
+| rochelle-park-township-nj | 27631 | ru | English, readable ("I call to order the Township Rochell Park landuse board meeting"); 152 Cyrillic characters in 33,496, all sound tags | not marked |
+| astoria-school-district-1-or | 27905 | es | A real Spanish message to families from a board member | not marked |
+
+None is misheard English, so nothing was written. The YouTube drip has nothing to queue for them: they are not on the transcript-wanted list, and the start-up step only takes wanted pages.
+
+**What it found.** The track's language label can be wrong even when the text is right, and a US school district can publish real Spanish. WO-2029's rule reads only the label. See BACKLOG.md's "language label can be wrong" entry.
+
