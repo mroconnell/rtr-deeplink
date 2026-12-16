@@ -144,7 +144,15 @@ from scripts.bulk_ingest import (  # noqa: E402
 )
 
 QUEUE_FILE = REPO_ROOT / "scripts" / "tier3_auto_transcription_queue.txt"
-BATCH_SIZE = 12
+# Raised 12 -> 40 on 2026-12-16 (Ryan). Both Render workers were idle
+# about 90% of the time: the Dec 16 daily report counted 113 chunks in
+# 17 hours, and the Granicus feed's queue is empty. GitHub ran this
+# workflow about once a day, not every 6 hours, and since 2026-12-12
+# 57 of the 72 lines it took were Google Drive files it cannot read
+# ("drive-not-served", kept and moved to the back). At 12 a run the
+# queue (310 lines) barely moved. Job creation is not the limit this
+# time: worker 1's idle check makes up to 288 jobs a day.
+BATCH_SIZE = 40
 
 # WO-1073: the platforms a queue line's second (source_url override)
 # field was actually designed for -- a QUEUED url that is itself a bare
