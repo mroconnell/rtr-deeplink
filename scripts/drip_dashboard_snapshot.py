@@ -1253,14 +1253,30 @@ def direct_waiting(urls: list[str], state: dict, host_key, now_epoch: float) -> 
     return out
 
 
-def direct_wait_sentence(waiting: dict, backoff_seconds: float | None) -> str:
+def direct_wait_sentence(
+    waiting: dict,
+    backoff_seconds: float | None,
+    pacing: dict | None = None,
+    phrase=None,
+) -> str:
     """WO-2023: one plain sentence for when every waiting direct line is set
-    aside: which host, how many lines, until when."""
-    parts = [
-        f"{v['lines']} on {HOST_NAMES.get(h, h)} until"
-        f" {datetime.fromtimestamp(v['until']):%H:%M}"
-        for h, v in sorted(waiting["hosts"].items())
-    ]
+    aside: which host, how many lines, until when. WO-2032: `pacing` is the
+    direct drip's state["direct_host_pacing"] and `phrase` is
+    youtube_drip.direct_pacing_phrase; a host with a record says its phase
+    and gap ("backing off, 24 h between tries")."""
+    pacing = pacing or {}
+    parts = []
+    phrased = set()
+    for h, v in sorted(waiting["hosts"].items()):
+        part = (
+            f"{v['lines']} on {HOST_NAMES.get(h, h)} until"
+            f" {datetime.fromtimestamp(v['until']):%H:%M}"
+        )
+        said = phrase(pacing.get(h)) if phrase else ""
+        if said:
+            phrased.add(h)
+            part += f" ({said})"
+        parts.append(part)
     if waiting["lines_held"]:
         parts.append(
             f"{waiting['lines_held']} set aside one by one until"
@@ -1268,7 +1284,7 @@ def direct_wait_sentence(waiting: dict, backoff_seconds: float | None) -> str:
         )
     held = sum(v["lines"] for v in waiting["hosts"].values()) + waiting["lines_held"]
     sentence = f"All {held} waiting lines are set aside now: " + "; ".join(parts) + "."
-    if waiting["hosts"] and backoff_seconds:
+    if backoff_seconds and any(h not in phrased for h in waiting["hosts"]):
         sentence += (
             f" The drip waits {backoff_seconds / 3600:.0f} hours on a host"
             " after it refuses a file."
@@ -1284,6 +1300,8 @@ def direct_light(
     waiting: int | None,
     direct_now: dict,
     backoff_seconds: float | None,
+    pacing: dict | None = None,
+    phrase=None,
 ) -> tuple[str, str]:
     """WO-2023: the direct lane's light after pick_window().
 
@@ -1306,7 +1324,7 @@ def direct_light(
     )
     if not all_held:
         return colour, reason
-    note = direct_wait_sentence(direct_now, backoff_seconds)
+    note = direct_wait_sentence(direct_now, backoff_seconds, pacing, phrase)
     if used.get("eff") is None:
         return "gray", f"{note} It had under one hour it could work, so no grade."
     return colour, f"{reason} Now: {note}"
@@ -2345,6 +2363,12 @@ def main() -> int:
             )
             used = since_r if window == "since restart" else full
             if lane == LANE_DIRECT:
+                _phrase = getattr(drip_mod, "direct_pacing_phrase", None)
+                _pacing = direct_state.get("direct_host_pacing") or {}
+
+                def pacing_text(host, _phrase=_phrase, _pacing=_pacing):
+                    return _phrase(_pacing.get(host)) if _phrase else ""
+
                 colour, reason = direct_light(
                     colour,
                     reason,
@@ -2354,6 +2378,8 @@ def main() -> int:
                     backoff_seconds=getattr(
                         drip_mod, "DIRECT_HOST_BACKOFF_SECONDS", None
                     ),
+                    pacing=_pacing,
+                    phrase=_phrase,
                 )
                 row["workable_now"] = direct_workable
                 row["deferred_hosts_now"] = {
@@ -2362,6 +2388,8 @@ def main() -> int:
                         "until": datetime.fromtimestamp(v["until"]).strftime(
                             "%Y-%m-%d %H:%M"
                         ),
+                        # WO-2032: "backing off, 24 h between tries"
+                        "pacing": pacing_text(h),
                     }
                     for h, v in sorted(direct_now["hosts"].items())
                 }

@@ -260,6 +260,33 @@ STRIKE_RETRY_MAX_SECONDS = 48 * 3600.0
 # queue for a human, never dropped): 4+8+16+32+48 hours is about five days.
 DIRECT_HOST_BACKOFF_SECONDS = STRIKE_RETRY_BASE_SECONDS
 DIRECT_RETRY_LATER_PARK_AFTER = 6
+# WO-2032 (Ryan, 2026-12-16): adaptive pacing for a host that refuses files
+# (today only Google Drive returns [RETRY-LATER]). One record per host in
+# state.json's "direct_host_pacing" (see direct_pacing_after()):
+#   backing off  each refusal in a row waits 12 h longer: 12, 24, 36 h ...
+#                (capped at 7 days)
+#   probing      after a download works, the gap halves: 12, 6, 3, 1.5 h ...
+#   settled      a refusal while probing returns to the last gap that
+#                worked, and the drip stays there (no re-probe). A refusal
+#                while settled starts backing off again from 12 h.
+# The floor is the drip's normal turn spacing: a host that keeps working
+# down to it is settled there, which is no extra wait at all. The host hold
+# itself stays in deferred_until["direct-host|<host>"] (WO-2000), so every
+# reader of that key (the dashboard, drip_diagnose) is unchanged. Since the
+# host now waits longer than a line's own retry (4 h doubling), a line
+# refused DIRECT_RETRY_LATER_PARK_AFTER times is parked after about 7.5
+# days (12+24+36+48+60 h) rather than five.
+DIRECT_PACING_STEP_SECONDS = 12 * 3600.0
+DIRECT_PACING_MAX_BACKOFF_SECONDS = 7 * 24 * 3600.0
+DIRECT_PACING_FLOOR_SECONDS = SPACING_SECONDS
+PACING_BACKING_OFF = "backing-off"
+PACING_PROBING = "probing"
+PACING_SETTLED = "settled"
+_PACING_WORDS = {
+    PACING_BACKING_OFF: "backing off",
+    PACING_PROBING: "probing",
+    PACING_SETTLED: "settled",
+}
 # WO-1188: one audio (Whisper) job may hold the tick this long, no longer.
 # A 3-hour meeting takes about 1-2 hours on this Mac, so 4 hours is slack.
 AUDIO_JOB_TIMEOUT_SECONDS = 4 * 3600.0
@@ -455,6 +482,113 @@ def _clock(ts: float) -> str:
     return datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M")
 
 
+def _span(seconds: float) -> str:
+    """12 h, 1.5 h, 45 min: a pacing gap in plain words."""
+    if seconds >= 3600:
+        return f"{seconds / 3600:.4g} h"
+    return f"{seconds / 60:.3g} min"
+
+
+def direct_pacing_after(
+    record: Optional[dict], outcome: str, now: float
+) -> Optional[dict]:
+    """WO-2032: a host's pacing record after one try on it, as a new dict.
+
+    `outcome` is "refused" (the host refused the file: [RETRY-LATER]),
+    "ok" (a download worked: [OK]) or "other" (any other result, such as an
+    ffprobe error on one file: that says nothing about the host, so phase
+    and gap stay as they were; only the time of the try is noted, since it
+    was still a request to the host). A host with no record is not paced:
+    only a refusal creates one.
+
+    Record fields: phase, interval_seconds (the wait before the next try),
+    refusals_in_row, good_interval_seconds (the shortest gap after which a
+    download worked since the last back-off began: the host's rate limit;
+    None before the first), worked_after_seconds (the gap before the latest
+    download that worked), last_try_at (epoch)."""
+    if record is None and outcome != "refused":
+        return None
+    rec = dict(record or {})
+    phase = rec.get("phase")
+    if outcome == "refused":
+        good = rec.get("good_interval_seconds")
+        if phase == PACING_PROBING and good:
+            # The faster gap failed: go back to the last one that worked.
+            rec.update(phase=PACING_SETTLED, interval_seconds=good, refusals_in_row=1)
+        else:
+            before = rec.get("refusals_in_row", 0) if phase == PACING_BACKING_OFF else 0
+            n = before + 1
+            rec.update(
+                phase=PACING_BACKING_OFF,
+                refusals_in_row=n,
+                interval_seconds=min(
+                    DIRECT_PACING_STEP_SECONDS * n, DIRECT_PACING_MAX_BACKOFF_SECONDS
+                ),
+                good_interval_seconds=None,
+            )
+    elif outcome == "ok":
+        last = rec.get("last_try_at")
+        tested = rec.get("interval_seconds") or DIRECT_PACING_STEP_SECONDS
+        elapsed = now - last if last else tested
+        good = rec.get("good_interval_seconds")
+        good = min(good, elapsed) if good else elapsed
+        rec.update(
+            refusals_in_row=0, worked_after_seconds=elapsed, good_interval_seconds=good
+        )
+        # Backing off: probe at half the gap that just worked (Ryan's
+        # "elapsed time"). Probing: half the gap just tested. Settled: stay.
+        base = good if phase == PACING_BACKING_OFF else tested
+        if phase == PACING_SETTLED:
+            pass
+        elif base <= DIRECT_PACING_FLOOR_SECONDS:
+            rec.update(
+                phase=PACING_SETTLED, interval_seconds=DIRECT_PACING_FLOOR_SECONDS
+            )
+        else:
+            rec.update(
+                phase=PACING_PROBING,
+                interval_seconds=max(base / 2, DIRECT_PACING_FLOOR_SECONDS),
+            )
+    rec["last_try_at"] = now
+    return rec
+
+
+def direct_pacing_phrase(record: Optional[dict]) -> str:
+    """WO-2032: "backing off, 24 h between tries" for the waiting line and
+    the dashboard; "" for a host with no record."""
+    if not record or not record.get("interval_seconds"):
+        return ""
+    word = _PACING_WORDS.get(record.get("phase"), str(record.get("phase")))
+    return f"{word}, {_span(record['interval_seconds'])} between tries"
+
+
+def migrate_direct_host_holds(data: dict, now: float) -> None:
+    """WO-2032: a host hold written before pacing existed (in
+    deferred_until["direct-host|<host>"]) gets a pacing record. The hold
+    itself is left untouched, so it is honoured to the minute. It is read
+    as the first 12 h step of the back-off: on the drip Mac the Google
+    Drive hold (until 2026-12-16 20:52) was set 12 h before it ends. So
+    when it ends the host gets one try; a refusal then waits 24 h, and a
+    download that works is measured from 12 h before the hold's end and
+    starts probing at 6 h. Holds already over are left alone: that host is
+    not paced until it refuses again."""
+    pacing = data.setdefault("direct_host_pacing", {})
+    for key, until in (data.get("deferred_until") or {}).items():
+        if not key.startswith("direct-host|"):
+            continue
+        host = key.split("|", 1)[1]
+        if host in pacing or float(until or 0) <= now:
+            continue
+        pacing[host] = {
+            "phase": PACING_BACKING_OFF,
+            "interval_seconds": DIRECT_PACING_STEP_SECONDS,
+            "refusals_in_row": 1,
+            "good_interval_seconds": None,
+            "worked_after_seconds": None,
+            "last_try_at": float(until) - DIRECT_PACING_STEP_SECONDS,
+        }
+
+
 def vimeo_wait_note(wanted: List[dict], done: Dict[str, str], data: dict) -> str:
     """WO-2021: why the Vimeo caption lane has nothing to do, for the
     drip's one "waiting" line: how many wanted pages are not done yet, how
@@ -530,11 +664,16 @@ def direct_queue_summary(
     return out
 
 
-def direct_wait_note(summary: dict, backoff_seconds: float) -> str:
+def direct_wait_note(
+    summary: dict, backoff_seconds: float, pacing: Optional[dict] = None
+) -> str:
     """WO-2023: the direct lane's part of the drip's one "waiting" line
     (WO-2021), from direct_queue_summary(). Before this the direct drip
     logged "no lane said why" while every line it could take sat on
-    Google Drive, set aside for four hours."""
+    Google Drive, set aside for four hours. WO-2032: `pacing` is state's
+    direct_host_pacing; a held host with a record says its phase and gap
+    ("backing off, 24 h between tries") instead of the fixed 4 h."""
+    pacing = pacing or {}
     held = sum(summary["host_held"].values()) + summary["line_held"]
     if not held and not summary["workable"]:
         return (
@@ -542,17 +681,18 @@ def direct_wait_note(summary: dict, backoff_seconds: float) -> str:
             f"{summary['done']} already fed or parked, "
             f"{summary['feed_lane']} for the feed lane (YouTube or Vimeo)"
         )
-    parts = [
-        f"{n} on {host} until {_clock(summary['host_until'][host])}"
-        for host, n in sorted(summary["host_held"].items())
-    ]
+    parts = []
+    for host, n in sorted(summary["host_held"].items()):
+        part = f"{n} on {host} until {_clock(summary['host_until'][host])}"
+        phrase = direct_pacing_phrase(pacing.get(host))
+        parts.append(f"{part} ({phrase})" if phrase else part)
     if summary["line_held"]:
         parts.append(
             f"{summary['line_held']} set aside one by one"
             f" (first back at {_clock(summary['line_back'])})"
         )
     note = f"{held} waiting, all set aside: " + ", ".join(parts)
-    if summary["host_held"]:
+    if any(h not in pacing for h in summary["host_held"]):
         note += (
             f" (a host waits {backoff_seconds / 3600:.0f} h after it refuses a file)"
         )
@@ -1132,6 +1272,8 @@ def _empty_state() -> dict:
         # WO-1175: per-item failure bookkeeping, keyed "lane|item".
         "strikes": {},
         "deferred_until": {},
+        # WO-2032: {host: pacing record}, see direct_pacing_after().
+        "direct_host_pacing": {},
         "day": "",
         "today": {},
         "blocks_total": 0,
@@ -1144,6 +1286,7 @@ class State:
         self.data = _empty_state()
         if path.exists():
             self.data.update(json.loads(path.read_text()))
+        migrate_direct_host_holds(self.data, time.time())
 
     def save(self) -> None:
         tmp = self.path.with_suffix(".tmp")
@@ -1934,7 +2077,9 @@ class Drip:
                 now=time.time(),
             )
             self._wait_notes["direct"] = direct_wait_note(
-                summary, DIRECT_HOST_BACKOFF_SECONDS
+                summary,
+                DIRECT_HOST_BACKOFF_SECONDS,
+                self.state.data.get("direct_host_pacing") or {},
             )
             return False, None
 
@@ -1974,10 +2119,11 @@ class Drip:
             # pushed back STRIKE_RETRY_BASE_SECONDS, doubling per repeat.
             n, retry_at = self.state.add_strike(f"direct|{url}", defer_after=1)
             # WO-2000: the whole host waits too, so the next turn goes to
-            # another host instead of the next file on this one.
+            # another host instead of the next file on this one. WO-2032:
+            # for as long as its pacing record says (12, 24, 36 h ...).
             host = direct_host_key(url)
-            host_until = time.time() + DIRECT_HOST_BACKOFF_SECONDS
-            self.state.data["deferred_until"][f"direct-host|{host}"] = host_until
+            rec = self._pace_direct_host(url, "refused")
+            host_until = self.state.data["deferred_until"][f"direct-host|{host}"]
             # WO-2000: tick() clears the strikes of an item it counts as
             # handled. Before this line it cleared the deferral just set, so
             # the same Drive file was asked for again every turn (3 days,
@@ -1997,10 +2143,11 @@ class Drip:
                 )
                 return True, None
             logger.info(
-                "direct   RETRY LATER (%s; host %s until %s)   %s   %s",
+                "direct   RETRY LATER (%s; host %s until %s, %s)   %s   %s",
                 time.strftime("%Y-%m-%d %H:%M", time.localtime(retry_at or 0)),
                 host,
                 time.strftime("%Y-%m-%d %H:%M", time.localtime(host_until)),
+                direct_pacing_phrase(rec),
                 url,
                 result[:180],
             )
@@ -2011,6 +2158,10 @@ class Drip:
         # fixable gap, not a dead line -- park it (skip, don't drop) the
         # same way main() in feed_tier3_auto_transcription.py keeps these
         # in its own queue rotation instead of dropping them.
+        # WO-2032: a host that is paced waits its gap after every try. Only
+        # an [OK] moves the pacing on; any other result (an ffprobe error, a
+        # short clip) leaves phase and gap as they were.
+        self._pace_direct_host(url, "ok" if result.startswith("[OK]") else "other")
         if result.startswith("[NO-OWNER]") or feed.route_kept_line(result) is not None:
             parked.append(url)
             self.state.bump("direct_parked")
@@ -2027,6 +2178,32 @@ class Drip:
             logger.info("direct   %s", result[:180])
         self.state.data["block_level"] = 0
         return True, None
+
+    def _pace_direct_host(self, url: str, outcome: str) -> Optional[dict]:
+        """WO-2032: update the host's pacing record after one try and, when
+        the host is paced, hold it for the record's gap. Returns the record
+        (None for a host that has never refused)."""
+        host = direct_host_key(url)
+        pacing = self.state.data.setdefault("direct_host_pacing", {})
+        old = pacing.get(host)
+        now = time.time()
+        rec = direct_pacing_after(old, outcome, now)
+        if rec is None:
+            return None
+        pacing[host] = rec
+        self.state.data.setdefault("deferred_until", {})[f"direct-host|{host}"] = (
+            now + rec["interval_seconds"]
+        )
+        if outcome == "ok":
+            logger.info(
+                "direct   %s served a file %s after the try before; now %s",
+                host,
+                _span(rec["worked_after_seconds"]),
+                direct_pacing_phrase(rec),
+            )
+        elif old and old.get("phase") != rec.get("phase"):
+            logger.info("direct   %s pacing: %s", host, direct_pacing_phrase(rec))
+        return rec
 
     async def _dead_video_followup(
         self, session: aiohttp.ClientSession, page: dict, reason: str
