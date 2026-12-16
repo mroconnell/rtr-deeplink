@@ -146,7 +146,8 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (33)
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (34)
+  [HUMAN] [WAIT] Deploy the Render worker so resting pages with video…
   [HUMAN] [WAIT] Delete the covered stuck YouTube pages only if they…
   [HUMAN] Retry the Drive meetings the direct drip wrongly logged dead…
   [HUMAN] Archive page 12994 carries a job label as its source address;…
@@ -948,6 +949,12 @@ sync. History: `BACKLOG_DONE.md` `[Done 2026-08-22]`.
 Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
+
+- **[HUMAN] [WAIT] Deploy the Render worker so resting pages with video get their one extra try, then count what came back (WO-2028, 2026-12-16).**
+  - **Issue**: the WO-2028 PR lets the batch top-up (`rtr-transcription-worker`, the one with `BULK_TOPUP_ENABLED`) fill its leftover slots with resting pages whose newest job failed and whose stored video Render may fetch: 133 pages on 2026-12-16 (`crud.list_second_chance_candidates()`). It is merged code only until the worker is deployed.
+  - **Impact**: 133 pages without a transcript wait up to 30 days each for their next ordinary retry while the workers run at a fraction of capacity.
+  - **Next action**: Ryan deploys `rtr-transcription-worker`. About two days later, re-run `/internal/transcription-backlog?include_resting=true` and count, for the 133, how many have a good transcript, how many failed again, and with what error. Then move this entry to `BACKLOG_DONE.md`.
+  - **Constraint**: each page gets one extra try only: any job made after `crud.SECOND_CHANCE_CUTOFF` (2026-12-17) ends it. YouTube, Vimeo, Viebit and PDF links are never offered. Pages resting after a completed try (97) or with no stored video (124) are not included.
 
 - **[HUMAN] [WAIT] Delete the covered stuck YouTube pages only if they still have nothing after the retry and the replacements (WO-2024, 2026-12-15).**
   - **Issue**: of the 24 real stuck YouTube pages, 9 belong to a government that already has another page with a good transcript. Meeting pages have no reversible "hide"; the only removal is `/internal/admin/delete-pages`, which cannot be undone.
