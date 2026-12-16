@@ -72530,6 +72530,33 @@ The tier-3 queue on `origin/main` held 312 lines. Sorted by the rules the direct
 
 **Still true.** The drip's own note needs the direct drip restarted on this code. The dashboard and diagnosis change as soon as they next run.
 
+## [Done 2026-12-16] WO-2029: misheard YouTube captions go to Whisper, and 7 saved ones are marked garbled
+
+**What happened.** WO-2005 (2026-12-14) let the YouTube captions lane take a track in any language when a video had no English one. That fixed 51 Quebec pages with French tracks. It also saved 7 English meetings whose YouTube auto-captions had misheard the speech as another language.
+
+**Part A: the 7 pages (Ryan approved, done 2026-12-16).** Each default version got the garbled marker through `POST /internal/transcript-version/correct-warnings`, pinned by version id. That endpoint has no dry run, so a scratch script printed every body first and refused a page whose live version had changed since the sweep. Each version had no warnings before; it now has one line saying YouTube misheard the language, plus the standard "looks garbled at the source" line.
+
+| Page | Government | Saved language | Version | Good transcript before | Good transcript after | On the transcript-wanted list after |
+|---|---|---|---|---|---|---|
+| fridley-mn | Fridley, MN | nl | 27610 | yes | no | yes |
+| reminderville-oh | Reminderville, OH | es | 27611 | yes | no | yes |
+| north-augusta-sc | North Augusta, SC | es | 27614 | yes | no | yes |
+| lennox-sd | Lennox, SD | es | 27623 | yes | no | yes |
+| meeting-09f1d6 | Chickamauga, GA | es | 27629 | yes | no | yes |
+| meeting-e9e55b | Dickinson, ND | th | 27630 | yes | no | yes |
+| schenectady-county-ny | Schenectady County, NY | th | 27644 | yes | no | yes |
+
+All 7 are also on `/internal/transcription-backlog`. Checked by two full sweeps of `/internal/export/pages` (14,744 pages each), before and after: only those 7 pages differ, and only in their default version's `transcript_warnings`.
+
+**Part B: the rule.** `fetch_youtube_transcripts.pick_transcript()` takes English first, then any English variant (en-US, en-CA), then a track in a language the government meets in. `expected_caption_languages()` reads the page's `gov_id`: French for Quebec, New Brunswick, Prescott and Russell (census division 3502) and ten French-majority northern Ontario towns; Spanish for Puerto Rico. Anything else raises `UnexpectedCaptionLanguage` after the list request, so the misheard track is never downloaded. `process_one()` then returns "skipped" and writes nothing; the drip's `CAPTION_REASON_RULES` sends that detail to the audio lane.
+
+`/internal/transcript-wanted` sends no `gov_id` for YouTube pages, so `page_gov_id()` reads it from `/internal/transcription-backlog`, at most every 6 hours (15 minutes for a slug it has not seen). No Archive change, so no deploy.
+
+**The 7, without a second captions fetch.** They stay `ingested` in the drip's `captions_done`, so the captions lane never picks them again. On start, `requeue_misheard_for_audio()` queues each wanted page whose saved captions language (from its captions detail) is not English and not expected for its `gov_id`.
+
+**Checked.** Real case: Alfred and Plantagenet, ON (`ca:csd:3502023`), two pages with real French captions, still accepted. Tests: `tests/test_fetch_youtube_transcripts.py`, `tests/test_youtube_drip_wo2029.py` (real slugs, gov_ids and drip details; track lists synthetic).
+
+**Still true.** The YouTube drip needs a restart on this code. Three more pages look misheard; see BACKLOG.md's WO-2029 entry.
 ## [Done 2026-12-16] WO-2030: 7 ChampDS pages re-saved with a hand-passed length verdict
 
 **What happened.** WO-2008 re-saved ChampDS pages so their player appears. The WO-156 length check refused 7 of them: "reject-dead: no probe recipe for this media shape". Their `video_url` is a ChampDS player link, which the check cannot read, and they have no captions. Each already had a Whisper transcript of the same video.

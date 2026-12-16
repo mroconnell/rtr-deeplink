@@ -267,38 +267,183 @@ def snippets_to_segments(snippets) -> List[dict]:
     return cues
 
 
-def pick_transcript(transcript_list):
+# WO-2029 (2026-12-16): which non-English caption languages a government's
+# meetings are expected to be in. WO-2005 took a track in ANY language when
+# a video had no English one. On 2026-12-14 that saved 7 junk transcripts:
+# English meetings whose YouTube auto-captions misheard the speech as Dutch,
+# Spanish or Thai (Fridley MN "nl", Dickinson ND "th", ...). A non-English
+# track is now kept only when the government is one whose meetings really
+# are held in that language; otherwise the page goes to the audio lane
+# (Whisper), which hears the audio itself.
+#
+# Keyed on gov_id (app/utils/gov_registry). Province and state codes are the
+# Statistics Canada / Census FIPS codes the ids carry.
+_FRENCH_PROVINCES = ("24", "13")  # Quebec, New Brunswick (officially bilingual)
+_FRENCH_PROVINCE_ABBRS = ("qc", "nb")
+# Ontario is mostly English, so only its French-majority areas: the United
+# Counties of Prescott and Russell (census division 3502, every member
+# municipality), plus the French-majority northern towns below. Ids checked
+# against app/utils/jurisdiction_data/ca_csd.csv. Alfred and Plantagenet
+# (ca:csd:3502023) is a real case: two Archive pages with real French
+# YouTube captions on 2026-12-16.
+_FRENCH_ONTARIO_DIVISIONS = ("3502",)
+_FRENCH_ONTARIO_CSDS = frozenset(
+    {
+        "3548055",  # West Nipissing
+        "3556048",  # Smooth Rock Falls
+        "3556052",  # Fauquier-Strickland
+        "3556056",  # Moonbeam
+        "3556066",  # Kapuskasing
+        "3556070",  # Val Rita-Harty
+        "3556073",  # Opasatika
+        "3556076",  # Hearst
+        "3556077",  # Mattice-Val Côté
+        "3557079",  # Dubreuilville
+    }
+)
+_PUERTO_RICO_FIPS = "72"
+
+# Text in process_one()'s "skipped" detail for such a page. The drip's
+# CAPTION_REASON_RULES matches it to send the page to Whisper; a test pins
+# the two together. It must not contain "NoTranscriptFound" (that reason
+# goes back to the captions lane, not to Whisper).
+UNEXPECTED_LANGUAGE_DETAIL = "not a language expected for this government"
+
+
+def base_language(code: Optional[str]) -> str:
+    """ "en-US" -> "en", "fr-CA" -> "fr", None -> ""."""
+    return (code or "").replace("_", "-").split("-", 1)[0].strip().lower()
+
+
+def expected_caption_languages(gov_id: Optional[str]) -> frozenset:
+    """The non-English languages a caption track may be in for this
+    government (WO-2029). English is always accepted and is not listed.
+    An unknown or missing gov_id expects none: a non-English track on a
+    page we cannot place goes to Whisper, which costs a download but never
+    saves a misheard transcript."""
+    parts = (gov_id or "").strip().lower().split(":")
+    if len(parts) < 3:
+        return frozenset()
+    if parts[0] == "ca" and parts[1] in ("csd", "cd", "pr"):
+        code = parts[2]
+        if code[:2] in _FRENCH_PROVINCES:
+            return frozenset({"fr"})
+        if code[:2] == "35" and (
+            code[:4] in _FRENCH_ONTARIO_DIVISIONS or code in _FRENCH_ONTARIO_CSDS
+        ):
+            return frozenset({"fr"})
+        return frozenset()
+    if parts[0] == "us" and parts[1] in ("place", "county", "cousub", "state", "sd"):
+        return frozenset({"es"}) if parts[2][:2] == _PUERTO_RICO_FIPS else frozenset()
+    # Minted ids: rtr:ca:qc:<name>, rtr:us:pr:<name>.
+    if parts[0] == "rtr" and parts[1] == "ca" and parts[2] in _FRENCH_PROVINCE_ABBRS:
+        return frozenset({"fr"})
+    if parts[0] == "rtr" and parts[1] == "us" and parts[2] == "pr":
+        return frozenset({"es"})
+    return frozenset()
+
+
+class UnexpectedCaptionLanguage(Exception):
+    """Every caption track on the video is in a language this government's
+    meetings are not held in (WO-2029). `languages` lists their codes."""
+
+    def __init__(self, languages: List[str]):
+        self.languages = languages
+        super().__init__(", ".join(languages))
+
+
+def pick_transcript(transcript_list, expected_languages=frozenset()):
     """The track to fetch from a youtube-transcript-api TranscriptList.
 
-    English first, exactly as before (`find_transcript(("en",))`: a
-    human-made English track, else YouTube's generated one). WO-2005
-    (2026-12-14): with no English track, take the first track in any
-    language, human-made before generated -- the library lists manual
-    tracks first. This matches YouTubeAssetFinder._pick_caption_track()'s
-    own any-language fallback. Before this, such a video failed with
-    NoTranscriptFound: 51 of 84 stuck YouTube pages on 2026-12-14, mostly
-    Quebec meetings with French tracks.
+    In order, human-made before generated within each step (the library
+    lists manual tracks first):
+      1. `find_transcript(("en",))`, exactly as before WO-2005.
+      2. Any English variant ("en-US", "en-CA", "en-GB").
+      3. WO-2005/WO-2029: a track whose language is in
+         `expected_languages` (see expected_caption_languages()). WO-2005
+         took any language here; 51 of 84 stuck pages on 2026-12-14 were
+         mostly Quebec meetings with French tracks, which this still takes.
+    Raises UnexpectedCaptionLanguage when tracks exist but none passes,
+    and re-raises NoTranscriptFound when the list is empty.
 
     Picking makes no request; the caller's `.fetch()` makes the one it
-    always made. Re-raises NoTranscriptFound when the list is empty."""
+    always made."""
     try:
         return transcript_list.find_transcript((TARGET_LANGUAGE,))
     except Exception as e:
         if type(e).__name__ != "NoTranscriptFound":
             raise
-        for transcript in transcript_list:
-            return transcript
+        tracks = list(transcript_list)
+        for transcript in tracks:
+            if base_language(transcript.language_code) == TARGET_LANGUAGE:
+                return transcript
+        for transcript in tracks:
+            if base_language(transcript.language_code) in expected_languages:
+                return transcript
+        if tracks:
+            raise UnexpectedCaptionLanguage([t.language_code for t in tracks]) from None
         raise
 
 
-def fetch_transcript(video_id: str):
+def fetch_transcript(video_id: str, expected_languages=frozenset()):
     """Returns (segments, language_code). Lazy-imports the library so the
     conversion logic above stays testable without it installed. Same
-    requests as the library's own fetch(): list, then one track."""
+    requests as the library's own fetch(): list, then one track. An
+    UnexpectedCaptionLanguage (WO-2029) is raised after the list request
+    only, so a misheard track is never downloaded."""
     from youtube_transcript_api import YouTubeTranscriptApi
 
-    transcript = pick_transcript(YouTubeTranscriptApi().list(video_id)).fetch()
+    transcript = pick_transcript(
+        YouTubeTranscriptApi().list(video_id), expected_languages
+    ).fetch()
     return snippets_to_segments(transcript.snippets), transcript.language_code
+
+
+# WO-2029: GET /internal/transcript-wanted sends no gov_id for YouTube pages
+# (its YouTube shape is kept unchanged on purpose, see crud.py), but
+# GET /internal/transcription-backlog does, for every page missing a good
+# transcript. Read it at most once per GOV_ID_CACHE_SECONDS, plus once more
+# for a slug it did not have (a page the feed lane just created), at most
+# every GOV_ID_MISS_REFRESH_SECONDS. No YouTube request.
+GOV_ID_CACHE_SECONDS = 6 * 3600
+GOV_ID_MISS_REFRESH_SECONDS = 15 * 60
+_gov_id_cache: dict = {"at": 0.0, "by_slug": {}}
+
+
+async def _fetch_gov_ids(session: aiohttp.ClientSession) -> dict:
+    async with session.get(
+        f"{_base_url()}/internal/transcription-backlog",
+        headers=_headers(),
+        params={"include_resting": "true"},
+        timeout=aiohttp.ClientTimeout(total=600),
+    ) as response:
+        if response.status != 200:
+            text = await response.text()
+            raise RuntimeError(
+                f"transcription-backlog failed ({response.status}): {text[:300]}"
+            )
+        data = await response.json()
+    return {
+        p["slug"]: p.get("gov_id") for p in data.get("pages") or [] if p.get("slug")
+    }
+
+
+async def page_gov_id(session: aiohttp.ClientSession, page: dict) -> Optional[str]:
+    """The page's gov_id: from the page itself when it carries the key,
+    else from the cached transcription-backlog read above. A read failure
+    raises, so the caller retries later rather than judging a French
+    Quebec track without knowing the page is in Quebec."""
+    if "gov_id" in page:
+        return page.get("gov_id")
+    slug = page.get("slug")
+    now = time.time()
+    age = now - _gov_id_cache["at"]
+    stale = age > GOV_ID_CACHE_SECONDS
+    missing = slug not in _gov_id_cache["by_slug"] and age > GOV_ID_MISS_REFRESH_SECONDS
+    if stale or missing:
+        _gov_id_cache["by_slug"] = await _fetch_gov_ids(session)
+        _gov_id_cache["at"] = now
+    return _gov_id_cache["by_slug"].get(slug)
 
 
 def _classify_transcript_api_failure(exc: BaseException) -> Optional[str]:
@@ -516,6 +661,10 @@ async def process_one(
             "detail": f"no video id in video_url={page.get('video_url')!r}",
         }
 
+    # WO-2029: read before any YouTube request (the precheck below is one),
+    # so a failure here costs none.
+    gov_id = await page_gov_id(session, page)
+
     # WO-135, 2026-09-09: one metadata-only yt-dlp call -- zero
     # rate-limit/request cost against youtube-transcript-api's own budget,
     # since no captions are actually downloaded here (see
@@ -564,7 +713,22 @@ async def process_one(
     try:
         # fetch_transcript is synchronous (the library has no async API);
         # fine for a sequential local batch script.
-        segments, language = fetch_transcript(video_id)
+        segments, language = fetch_transcript(
+            video_id, expected_caption_languages(gov_id)
+        )
+    except UnexpectedCaptionLanguage as e:
+        # Nothing is written to the Archive: the page stays on the
+        # transcript-wanted list for the audio lane (Whisper), and the
+        # drip's captions_done keeps the captions lane from asking again.
+        return {
+            "slug": slug,
+            "status": "skipped",
+            "detail": (
+                f"captions only in {', '.join(e.languages)}, "
+                f"{UNEXPECTED_LANGUAGE_DETAIL} (gov_id={gov_id}); "
+                "left for the audio lane"
+            ),
+        }
     except Exception as e:
         # IpBlocked/RequestBlocked mean every further request will fail
         # too -- let the caller abort the whole run rather than burning
