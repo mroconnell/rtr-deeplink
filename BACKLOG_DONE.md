@@ -72698,3 +72698,20 @@ The cut-off is 0.25, with at least 50 words. Fridley is the closest case: a Dutc
 
 **Still true.** The YouTube drip needs a restart on this code.
 
+
+## [Done 2026-12-17] WO-2034: 23 of the last 26 parked lines with no `gov_id` identified from their own pages
+
+**What was done.** WO-2031 left 26 lines in `scripts/tier3_long_meetings_deferred.txt` with no `gov_id`. Each line's own page was fetched once, 4 seconds apart, with `youtube_fetch_guard` installed (no YouTube or Vimeo line was in the set). Evidence came from the meeting page, the host's Granicus RSS feed title, the CivicClerk event API (`<tenant>.api.civicclerk.com/v1/Events/<id>`), Town Hall Streams' `town.php?id=<location>` page, and, for Whiteville, the agenda PDF on the clip itself. Every `gov_id` is the registry's answer for the name and state the evidence gave (`resolve_government()`); none was typed in.
+
+| Result | Count of 26 |
+|---|---|
+| Identified and moved to the tier-3 queue with its `gov_id` | 18 |
+| Identified, but the same video as another moved line (Winter Haven clip 616), dropped | 1 |
+| Identified, but not a public meeting; kept parked with its `gov_id` | 4 |
+| Left blank: Utah school district with no registry row | 3 |
+
+**Pins.** 18 rows added to `tenant_overrides.csv`, source `wo2034_evidence`: 15 host pins for single-government hosts (Compton CA, Anaheim CA, St. Joseph MO, Capital Regional District BC, SamTrans, Edwardsburgh/Cardinal ON, Grant County NM, Hobbs NM, Kenmore WA, Northwood OH, Saratoga Springs NY, Whiteville NC, Winter Haven FL, Humboldt County NV, Yazoo City MS), and 3 per-tenant pins on shared hosts: `townhallstreams.com` `location_id=47` (Old Orchard Beach, ME) and `location_id=108` (New Boston, NH), and `lmctvny.new.swagit.com` `/videos/169569` (Town of Mamaroneck, NY). No blank-match row was added on a shared host. The two Cablecast lines (Brunswick ME, Salem NH) got no new pin: a town's community channel can also carry its school board, and Brunswick's show already has a per-show pin.
+
+**Checked.** Every moved line parses with `parse_queue_entry()`, carries the right `gov_id`, and passes `has_owner()`. `resolve_government()` now returns the pinned id for every pinned line, and a near-miss path (`/videos/1695690`, `location_id=470`) still blanks.
+
+**Still parked.** The 4 non-meetings sit under a WO-2034 comment at the end of the deferred file: a 12-minute history talk (Salem NH), a 2019 "Interupting Aging" program (Old Orchard Beach ME), a clip titled "Post Meeting Steps" with no agenda or documents (Humboldt County NV), and a "Test Meeting" recording (Yazoo City MS). Ryan decides whether to queue or drop them. The 3 Utah districts (Lake Mountain, Aspen Peaks, Timpanogos) need a mint call; see `BACKLOG.md`. The ladder's wrong-state mint for two of them is filed as its own `BACKLOG.md` bug.

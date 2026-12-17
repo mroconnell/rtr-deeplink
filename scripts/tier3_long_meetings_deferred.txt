@@ -4,10 +4,6 @@
 # Standing rule (Ryan, 2026-09-13, WO-356): a line belongs here ONLY when a SHORTER meeting from the same government was queued in its place (this file's original purpose), or for WO-266-style parking of a government that already has a transcript elsewhere -- never for length alone. A tier-3 video over 90 minutes with no shorter on-mission alternative on the same tenant is queued directly, not parked here (CLAUDE.md's "long-only videos" rule). WO-356 moved two lines that had been parked for length alone back to the queue: Cudahy city, CA and Port Orchard city, WA.
 # WO-2006 (Ryan, 2026-12-14): parked lines may be re-queued when the Render workers are idle, not only when the queue is empty. WO-2006 moved every line here with a gov_id that does not go to the YouTube/Vimeo lane back to the queue. Left here: lines with no gov_id (ingest must carry one) and YouTube/CivicWeb lines (the drip Mac's lane, not Render).
 # WO-2031 (2026-12-16): the identity ladder gave 74 of the 100 blank lines a pinned gov_id (69 Utah PMN notices, 5 city hosts). 71 moved to the queue; the 3 CivicWeb lines got their gov_id here and stay parked. The 26 left blank got no pinned or registry match.
-https://comptoncity.granicus.com/MediaPlayer.php?view_id=2&clip_id=2264				5:00:03	
-https://anaheim.granicus.com/MediaPlayer.php?view_id=2&clip_id=3665				8:26:52	
-https://stjosephmo.portal.civicclerk.com/event/1310/media			City of St. Joseph	1:31:57	One Time Event
-https://crd.ca.granicus.com/MediaPlayer.php?view_id=1&clip_id=3676			Capital Regional District	2:48:38	Capital Regional District Board on 2026-09-09 12:10 PM COPY
 # WO-213 (2026-09-11, Ryan): the extra meetings of four governments our own bulk tools queued in volume (#443, #794), trimmed to one governing-body meeting each; any length. Re-queue for depth later.
 # WO-213 part 2 (2026-09-11, Ryan): six more governments our bulk tools queued in volume (#443, #794, #798), trimmed to one governing-body meeting each; any length. Re-queue for depth later.
 # 2026-09-11 WO-211b: owner-body videos over 90 min, parked until a shorter meeting from the same channel is found
@@ -18,24 +14,10 @@ https://www.utah.gov/pmn/sitemap/notice/1101279.html			Aspen Peaks School Distri
 # WO-266 (2026-09-12, Ryan): queue lines for governments whose tenant site already has a live page with a real transcript, parked for depth later (breadth rule: one meeting per government first). gov_id/jurisdiction are the live page's. The four shared hosts (vimeo.com, cloud.castus.tv, videoplayer.telvue.com, play.champds.com) were left in the queue.
 https://cialbionmius.civicweb.net/Portal/MeetingInformation.aspx?Id=375		us:place:2600980	City of Albion	0:38:53	
 https://cityofspringtown.civicweb.net/Portal/MeetingInformation.aspx?Id=2268		us:place:4869800	Spring Town	1:59:34	
-https://samtrans.granicus.com/MediaPlayer.php?view_id=1&clip_id=1532			San Mateo County Transit District	1:57:51	
-https://salem.cablecast.tv/internetchannel/show/19115			Salem	0:12:37	
 https://hartford.civicweb.net/Portal/MeetingInformation.aspx?Id=3385		us:place:0937000	Hartford, CT		
 https://watertown.civicweb.net/Portal/MeetingInformation.aspx?Id=117		us:place:4669300	Watertown		
-https://pub-twpec.escribemeetings.com/Meeting.aspx?Agenda=Agenda&Id=82262d5f-c7dc-4dc0-ad6a-aec952969cf9&lang=English	https://calendar.twpec.ca/meetings		Twpec	0:55:00	
-https://lmctvny.new.swagit.com/videos/169569	https://larchmontny.gov		TV, NY	0:04:50	
-https://reflect-brunswick-me.cablecast.tv/internetchannel/show/6559?site=1			Town of Brunswick	3:57:51	
-https://townhallstreams.com/stream.php?location_id=47&id=21880					
-https://townhallstreams.com/stream.php?location_id=108&id=35970			New Boston		
-https://townhallstreams.com/stream.php?location_id=47&id=76243					
-https://townhallstreams.com/stream.php?location_id=108&id=76123			New Boston		
-https://grantconm.portal.civicclerk.com/event/704/media					
-https://hcnv.granicus.com/player/clip/44?view_id=2&redirect=true					
-https://hobbsnm.portal.civicclerk.com/event/212/media					
-https://kenmorewa.portal.civicclerk.com/event/1802/media					
-https://northwoodoh.portal.civicclerk.com/event/309/media					
-https://saratogaspringsny.new.swagit.com/videos/306992					
-https://whiteville.granicus.com/player/clip/388?view_id=1&redirect=true					
-https://winterhaven-fl.granicus.com/MediaPlayer.php?clip_id=616&view_id=1					
-https://winterhaven-fl.granicus.com/player/clip/616?view_id=1&redirect=true					
-https://yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238
+# WO-2034 (2026-12-17): identified, but the videos do not look like public meetings (a 12-minute history talk, a 2019 'Interupting Aging' program, a clip titled 'Post Meeting Steps' with no agenda, a 'Test Meeting'); kept here with their gov_id for Ryan to queue or drop. Do not re-queue automatically.
+https://salem.cablecast.tv/internetchannel/show/19115		us:cousub:3301566660	Salem	0:12:37
+https://townhallstreams.com/stream.php?location_id=47&id=21880		us:cousub:2303155085
+https://hcnv.granicus.com/player/clip/44?view_id=2&redirect=true		us:county:32013
+https://yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238		us:place:2881520

@@ -146,8 +146,9 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (35)
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (36)
   [HUMAN] [WAIT] Deploy the Render worker so resting pages with video…
+  [HUMAN] Mint the three new Utah school districts (Lake Mountain,…
   [HUMAN] [WAIT] Delete the covered stuck YouTube pages only if they…
   [HUMAN] Retry the Drive meetings the direct drip wrongly logged dead…
   [HUMAN] Google Drive refuses large files because the drip sends the…
@@ -184,7 +185,8 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (35)
   `[IMPROVEMENT-ROUND]` Full Context entries on YouTube-backed meetings…
   [IMPROVEMENT-ROUND] Lifecycle-triggered transactional emails (Resend)…
 
-Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (85)
+Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (86)
+  [NEEDS-AUDIT] A name ending in a spelled-out state ("..., Utah") is…
   [NEEDS-AUDIT] The length check cannot read a ChampDS player link, so…
   [NEEDS-AUDIT] A test run wrote three pages to the production Archive…
   [NEEDS-AUDIT] A YouTube lookup that returns no caption list is…
@@ -383,7 +385,7 @@ something hasn't been decided.
 
 - **Issue**: WO-299 (2026-09-12) let lines in `scripts/tier3_long_meetings_deferred.txt` come back only once the tier-3 queue was completely empty. By December the two Render Whisper workers sat mostly idle (daily reports, Dec 1-14: 49 to 1,788 chunks a day, "Active jobs 0" on most days) while the queue was not empty.
 - **What this means**: Ryan, 2026-12-14: parked long meetings may be re-queued when the Render workers are idle, not only when the queue is empty. Re-queue only lines that reach Render (not the YouTube/Vimeo/CivicWeb lanes, which run on the drip Mac) and only lines that carry a `gov_id`. The worker has no meeting-length limit below 14 hours (`MAX_PLAUSIBLE_MEETING_SECONDS`); memory scales with chunk length, not meeting length. The direct drip's `direct_low_water` (10 waiting pages) paces the load.
-- **History**: `BACKLOG_DONE.md` WO-299; WO-2006 moved 50 lines back (2026-12-14). WO-2031 (2026-12-16) gave 74 of the 100 blank lines a pinned `gov_id` and moved 71. 26 lines with no `gov_id` and 5 YouTube/CivicWeb lines stay parked.
+- **History**: `BACKLOG_DONE.md` WO-299; WO-2006 moved 50 lines back (2026-12-14). WO-2031 (2026-12-16) gave 74 of the 100 blank lines a pinned `gov_id` and moved 71. WO-2034 (2026-12-17) identified 23 of the last 26 from their pages, pinned 18 hosts or tenants, and moved 18. Still parked: 3 Utah school districts with no registry row, 4 identified non-meetings (kept for Ryan to queue or drop), and 5 YouTube/CivicWeb lines.
 
 ### English Whisper stays shown over a station's English captions; fix wrong names instead `[STANDING]`
 
@@ -958,6 +960,12 @@ of human step they need.
   - **Next action**: Ryan deploys `rtr-transcription-worker`. About two days later, re-run `/internal/transcription-backlog?include_resting=true` and count, for the 133, how many have a good transcript, how many failed again, and with what error. Then move this entry to `BACKLOG_DONE.md`.
   - **Constraint**: each page gets one extra try only: any job made after `crud.SECOND_CHANCE_CUTOFF` (2026-12-17) ends it. YouTube, Vimeo, Viebit and PDF links are never offered. Pages resting after a completed try (97) or with no stored video (124) are not included.
 
+- **[HUMAN] Mint the three new Utah school districts (Lake Mountain, Aspen Peaks, Timpanogos) so their parked meetings can be queued (WO-2034, 2026-12-17).**
+  - **Issue**: three lines in `scripts/tier3_long_meetings_deferred.txt` are Utah PMN notices for school districts created by the Alpine School District split (Lake Mountain, Aspen Peaks, Timpanogos). The registry has no row for any of them, so there is no real `gov_id` to send.
+  - **Impact**: the three meetings stay parked; ingest must carry a `gov_id`.
+  - **Next action**: Ryan says "ok mint" (or names another owner). Then add curated rows `rtr:us:ut:lake-mountain-school-district`, `rtr:us:ut:aspen-peaks-school-district`, `rtr:us:ut:timpanogos-school-district` to `curated_governments.csv`, the WO-220 way, and move the three lines with `append_queue_line()`.
+  - **Constraint**: do not let the ladder mint them on its own: it mints two of them in the wrong state (see the Open bugs entry "A name ending in a spelled-out state").
+
 - **[HUMAN] [WAIT] Delete the covered stuck YouTube pages only if they still have nothing after the retry and the replacements (WO-2024, 2026-12-15).**
   - **Issue**: of the 24 real stuck YouTube pages, 9 belong to a government that already has another page with a good transcript. Meeting pages have no reversible "hide"; the only removal is `/internal/admin/delete-pages`, which cannot be undone.
   - **Impact**: no lane works these pages (each carries a permanent YouTube marker), so they cost nothing but a dashboard count and a page with no transcript for readers.
@@ -1267,6 +1275,11 @@ of human step they need.
 
 ## Open bugs — real, root cause not settled `[NEEDS-AUDIT]`
 
+- **[NEEDS-AUDIT] A name ending in a spelled-out state ("..., Utah") is not read as that state, and two such names mint in another state (found 2026-12-16, WO-2031; re-checked 2026-12-17, WO-2034).**
+  - Issue: `resolve_government("Lake Mountain School District, Utah")` mints `rtr:us:ms:lake-mountain-school-district-utah` (evidence "minted from 'Lake, MS'"), and "Aspen Peaks School District, Utah" mints `rtr:us:co:...` ("minted from 'Aspen, CO'"). "Timpanogos School District, Utah", "Alpine School District, Utah" and "Provo City, Utah" come back unresolved ("no state"). With "UT" in place of "Utah" all of them read as Utah. Which rung turns "Lake" into Mississippi is not yet found.
+  - Impact: any adapter or sweep that writes a full state name gets either no state or a wrong-state mint. A wrong-state mint is worse than a blank.
+  - Next action: find the rung that splits the name into "Lake" / "Aspen" and picks a state, and make a full state name after the last comma count as the state. Test on the five names above.
+  - History: BACKLOG_DONE.md, WO-2031 and WO-2034.
 - **[NEEDS-AUDIT] The length check cannot read a ChampDS player link, so it refuses to re-save a ChampDS page with no captions (found 2026-12-16, WO-2030).**
   - Issue: `bulk_ingest._ingest()` hands the probe the payload's `video_url`. For a VOD2-only ChampDS meeting that is the event page (`play.champds.com/<tenant>/event/<id>`), and the probe answers "reject-dead: no probe recipe for this media shape". The probe's own VOD2 fallback (WO-1045) runs only when the probe resolves the page itself. Probing the VOD2 stream (`server_media_url`, a `master.m3u8`) by hand for Estero FL event 143 also failed on 2026-12-16: "HLS variant playlist returned HTTP 404". Its Whisper transcript was made from that stream on 2026-10-06, so why it fails now is not known.
   - Impact: 7 already-transcribed pages could not be re-saved in WO-2008 and needed a hand-passed "accept" verdict (WO-2030). Any new uncaptioned VOD2-only ChampDS find is refused the same way.
