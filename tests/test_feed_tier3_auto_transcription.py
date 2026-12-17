@@ -1327,8 +1327,19 @@ async def test_drive_scan_warning_page_is_ingested_for_render(
     calls = []
 
     async def _fake_ingest(
-        session, payload, input_url_normalized, *, already_probed=False, caller=""
+        session,
+        payload,
+        input_url_normalized,
+        *,
+        already_probed=False,
+        caller="",
+        length_probe=None,
     ):
+        # The real _ingest() probes a video-only payload again unless it is
+        # handed a verdict; from GitHub that second probe gets the same
+        # warning page (live 2026-12-17, run 50152126365).
+        assert length_probe is not None, "_ingest would re-probe Drive"
+        assert not length_probe.verdict.startswith("reject-")
         calls.append(payload)
         return {"url": "/m/example-page"}
 

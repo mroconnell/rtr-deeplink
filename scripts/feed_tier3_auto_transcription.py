@@ -87,6 +87,7 @@ import csv
 import os
 import shutil
 import sys
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Optional, Tuple
@@ -433,6 +434,19 @@ async def _push_if_has_video(
             return f"[RETRY-LATER] {retry_tag}: {probe.reason} ({url})"
         if probe.verdict.startswith("reject-") and not scan_warning_only:
             return f"[SKIP] {probe.verdict}: {probe.reason} ({url})"
+        if scan_warning_only:
+            # _ingest() would probe the file again from this same runner and
+            # get the same warning page (seen live 2026-12-17 20:45, run
+            # 50152126365: 34 of 34 Drive lines). Hand it a verdict instead,
+            # so the only real read of the file happens on Render.
+            length_probe = replace(
+                probe,
+                verdict="accept",
+                reason=(
+                    f"{DRIVE_SCAN_WARNING_TITLE} page only; Render reads the "
+                    f"file at job pickup ({probe.reason})"
+                ),
+            )
 
     # WO-1073: the override exists for exactly one shape -- the QUEUED
     # url itself being a bare video link (YouTube/Vimeo/a direct file, no
