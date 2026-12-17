@@ -72760,3 +72760,47 @@ Meriden's test clip was not a repeat: it was first tried at 00:15. The cause was
 **Checked.** Every moved line parses with `parse_queue_entry()`, carries the right `gov_id`, and passes `has_owner()`. `resolve_government()` now returns the pinned id for every pinned line, and a near-miss path (`/videos/1695690`, `location_id=470`) still blanks.
 
 **Still parked.** The 4 non-meetings sit under a WO-2034 comment at the end of the deferred file: a 12-minute history talk (Salem NH), a 2019 "Interupting Aging" program (Old Orchard Beach ME), a clip titled "Post Meeting Steps" with no agenda or documents (Humboldt County NV), and a "Test Meeting" recording (Yazoo City MS). Ryan decides whether to queue or drop them. The 3 Utah districts (Lake Mountain, Aspen Peaks, Timpanogos) need a mint call; see `BACKLOG.md`. The ladder's wrong-state mint for two of them is filed as its own `BACKLOG.md` bug.
+
+## [Done 2026-12-17] WO-2036: queued meetings of governments the Archive already covers were dropped (Drive lines and long meetings)
+
+**What was asked and why.** Ryan's standing rule (2026-12-17, WO-2035): "we only need one meeting per gov and only govs that aren't already in the archive with at least one meeting". WO-2035 applied it to the Vimeo Whisper lane in code. WO-2036 applied it once, by hand, to the Google Drive lines in the tier-3 queue and to the long meetings file.
+
+**How "covered" was decided.** The same rule as WO-2035, by calling its own helper, `fetch_covered_gov_pages()` in `scripts/youtube_drip.py`. A government is covered when at least one of its Archive pages has a default transcript with content (`GET /internal/export/pages?has_transcript=true`) and none of the not-good warning markers (`crud._has_real_warning_free_transcript()`). A line with no `gov_id`, or an `rtr:unknown:*` one, is never dropped. Read live on 2026-12-17 about 08:20 PT: 8,936 governments covered, 14,863 pages.
+
+**Duplicates.** A line was a duplicate when an earlier, uncovered line of the tier-3 queue named the same government. None of the Drive or long-meeting lines was one.
+
+**Result.**
+
+| Queue | Lines checked | Keep | Drop as covered | Drop as duplicate |
+|---|---|---|---|---|
+| Google Drive lines in the tier-3 queue (waiting; 1 already fed by the direct drip left out) | 58 | 52 | 6 | 0 |
+| `scripts/tier3_long_meetings_deferred.txt` | 12 | 5 | 7 | 0 |
+
+**Drive lines removed from `scripts/tier3_auto_transcription_queue.txt`.** 5 of the 6 were the same Drive file the covering page already holds (its `video_url` carries the same file id). Only Camden's covering page is a different recording.
+
+| Government | gov_id | Covered by | Line removed |
+|---|---|---|---|
+| Fayette County School District, GA | `us:sd:1302130` | `fayette-county-school-district-ga-board-meeting-recordings-opens-in-new-window-t` | https://drive.google.com/file/d/1OIrMxRwKwVLL2ZLlHEP9DPWDeXHFQ8ly/view?usp=sharing |
+| Camden Central School District, NY | `us:sd:3606240` | `camden-central-school-district-ny-2023-05-10-ccsd-2023-budget-hearing` | https://drive.google.com/file/d/1_e_wJjuV1EEjKUYKQF5sgRBUnXJykGDU/view?usp=sharing |
+| Wasco County, OR | `us:county:41065` | `wasco-county-or` | https://drive.google.com/file/d/1fng7j-rKDCn0XJW__6x6l7eVNnwIGZhm/view?usp=sharing |
+| Hartford School District, VT | `us:sd:5004590` | `meeting-343bf6` | https://drive.google.com/file/d/1k6AmO8awLkiLtoYjbo3dfcOJYS6hII_8/preview |
+| Rush City Public School District, MN | `us:sd:2732550` | `rush-city-public-school-district-mn-2026-08-05-board-meeting-work-session` | https://drive.google.com/file/d/1wTmxlcMak0A3kh5H8Ri06yI3nGtly3HY/view?usp=sharing |
+| Keith County, NE | `us:county:31101` | `keith-county-ne` | https://drive.google.com/file/d/1zOsR93keJglYXoh5ZVevik-R43musOgv/view?usp=sharing |
+
+**Long meetings removed from `scripts/tier3_long_meetings_deferred.txt`.**
+
+| Government | gov_id | Covered by | Line removed |
+|---|---|---|---|
+| Albion city, MI | `us:place:2600980` | `city-of-albion-2023-03-20-city-council-regular-meeting-20-mar-2023` | https://cialbionmius.civicweb.net/Portal/MeetingInformation.aspx?Id=375 |
+| Springtown city, TX | `us:place:4869800` | `spring-town-2026-08-18-comprehensive-plan-advisory-committee-aug-18-2026` | https://cityofspringtown.civicweb.net/Portal/MeetingInformation.aspx?Id=2268 |
+| Hartford city, CT | `us:place:0937000` | `city-of-hartford-2021-10-12-city-council-oct-12-2021` | https://hartford.civicweb.net/Portal/MeetingInformation.aspx?Id=3385 |
+| Watertown city, SD | `us:place:4669300` | `watertown-2020-03-16-public-works-finance-safety-committee-mar-16-2020` | https://watertown.civicweb.net/Portal/MeetingInformation.aspx?Id=117 |
+| Salem town, NH | `us:cousub:3301566660` | `salem-2026-09-14-town-council-9-14-26` | https://salem.cablecast.tv/internetchannel/show/19115 |
+| Old Orchard Beach town, ME | `us:cousub:2303155085` | `old-orchard-beach-me-2026-09-01-test-v-36-07` | https://townhallstreams.com/stream.php?location_id=47&id=21880 |
+| Humboldt County, NV | `us:county:32013` | `humboldt-county-nv-2024-03-04-webcasting-training-session-1-publishing-agenda-li` | https://hcnv.granicus.com/player/clip/44?view_id=2&redirect=true |
+
+**Cautions.** Two covering pages are not public meetings, but the rule counts them. Old Orchard Beach, ME also has a real meeting page, `old-orchard-beach-me-2026-08-18-town-council-meeting`. Humboldt County, NV has two good pages: a webcasting training clip, and a page titled "Post Meeting Steps", the title WO-2034 gave the removed line. Both removed lines were among WO-2034's 4 non-meetings.
+
+**Not re-queued.** The 5 kept long meetings stay parked. 3 Utah school districts have no `gov_id`. Pictou County, NS is a YouTube line (drip-Mac lane). Yazoo City, MS (`us:place:2881520`) has a `gov_id` and reaches Render, but WO-2034 found it is a "Test Meeting" recording and left it for Ryan to queue or drop; it was not re-queued.
+
+**The YouTube audio queue** (102 pages, in the drip's `state.json`, not the repo): 80 keep, 20 covered, 2 duplicates. The queue's own entries mostly carry no `gov_id` (19 of 102 do), so the check used each page's Archive `gov_id`. The state edit was handed to Ryan.
