@@ -230,6 +230,28 @@ def retry_later_reason(probe) -> Optional[str]:
     return None
 
 
+# 2026-12-17: the title of the page Drive serves in place of a large file.
+# From 2026-12-12 to 12-16 the GitHub feed and the Mac both got this page on
+# 55 of 77 Drive lines, even after pressing its "Download anyway" form
+# (queue_probe._check_drive_media()). The same files were served as
+# video/mp4 to a cloud container on 2026-12-17 (one: 1,185,569,300 bytes,
+# 3,806 s), and the Render workers read Drive files for jobs 14281 and
+# 14378. So the page refuses this runner, not the file. Ryan, 2026-12-17:
+# get these meetings transcribed; pressing "Download anyway" is fine for
+# Drive links we found ourselves. A line that only hit this page is now
+# ingested, and the Render worker's own probe at pickup decides whether it
+# can be read. Any other Drive page (a quota or sign-in page) still waits.
+DRIVE_SCAN_WARNING_TITLE = "Virus scan warning"
+
+
+def drive_scan_warning_only(probe) -> bool:
+    """True when a Drive probe failed only because Drive served its
+    virus-scan warning page. See DRIVE_SCAN_WARNING_TITLE."""
+    if retry_later_reason(probe) != "drive-not-served":
+        return False
+    return DRIVE_SCAN_WARNING_TITLE in (probe.reason or "")
+
+
 # WO-937: a durable per-line record of _push_if_has_video()'s own
 # [OK]/[SKIP]/[FAIL]/[NO-OWNER] result (also [YOUTUBE], WO-1064, and
 # [NOT-REACHABLE-FROM-GITHUB], WO-1143 -- both applied by main(), never
@@ -406,9 +428,10 @@ async def _push_if_has_video(
         if github_block:
             return f"[NOT-REACHABLE-FROM-GITHUB] {github_block}: {probe.reason} ({url})"
         retry_tag = retry_later_reason(probe)
-        if retry_tag:
+        scan_warning_only = drive_scan_warning_only(probe)
+        if retry_tag and not scan_warning_only:
             return f"[RETRY-LATER] {retry_tag}: {probe.reason} ({url})"
-        if probe.verdict.startswith("reject-"):
+        if probe.verdict.startswith("reject-") and not scan_warning_only:
             return f"[SKIP] {probe.verdict}: {probe.reason} ({url})"
 
     # WO-1073: the override exists for exactly one shape -- the QUEUED
