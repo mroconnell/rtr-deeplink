@@ -34,46 +34,6 @@ https://player.vimeo.com/video/944183126	https://www.cityofcombes.com/	us:place:
 https://vimeo.com/321604076		rtr:us:ca:solano-transportation-authority	STA Board
 https://vimeo.com/1253767107	https://www.espmediasn.com/columbia-township	us:cousub:3906116882
 https://vimeo.com/1243086369	https://www.espmediasn.com/city-of-reading	us:place:3965732
-http://sanjoaquincountyca.iqm2.com/Citizens/SplitView.aspx?Mode=Video&MeetingID=1114&MinutesItemID=59851&Format=Minutes&MediaPosition=8570.969		us:county:06077	Board of Supervisors Regular Meeting
-https://sanramonca.iqm2.com/Citizens/Detail_LegiFile.aspx?Frame=&MeetingID=5139&MediaPosition=409.779&ID=4653&CssClass=		us:place:0668378	City Council Regular Meeting
-https://teanecktownnj.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2315		us:cousub:3400372360	Board of Adjustment Regular Meeting
-https://cumberland.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1785		us:county:34011	Board of County Commissioners Regular Board Meeting
-https://imperial.granicus.com/player/clip/2496		us:county:06025	Board of Supervisors
-https://hcnv.granicus.com/MediaPlayer.php?clip_id=44&view_id=2		us:county:32013	Humboldt County NV | Post Meeting Steps
-http://victoriacountytx.iqm2.com/Citizens/SplitView.aspx?Mode=Video&MeetingID=1314&MinutesID=1329&FileFormat=pdf&Format=Minutes&MediaFileFormat=mpeg4		us:county:48469
-http://wappingertownny.iqm2.com/Citizens/Detail_LegiFile.aspx?Frame=&MeetingID=1563&MediaPosition=&ID=5704&CssClass=		us:cousub:3602778157
-http://wentzvillemo.iqm2.com/Citizens/Detail_LegiFile.aspx?Frame=&MeetingID=2112&MediaPosition=&ID=7899&CssClass=		us:place:2978442
-https://imperial.granicus.com/MediaPlayer.php?view_id=2&clip_id=2954		us:county:06025
-https://winchendon.cablecast.tv/CablecastPublicSite/gallery/5?site=1		us:cousub:2502780405
-https://bchd.granicus.com/MediaPlayer.php?view_id=2&clip_id=766		rtr:us:ca:beach-cities-health-district
-https://sanjoaquincountyca.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2656		us:county:06077
-https://cityofmalden.granicus.com/MediaPlayer.php?view_id=2&clip_id=275		us:place:2537875
-https://mecklenburg.granicus.com/MediaPlayer.php?view_id=2&clip_id=3281		us:county:37119
-https://lackawanna.granicus.com/MediaPlayer.php?view_id=2&clip_id=503		us:county:42069
-https://longview-wa.granicus.com/MediaPlayer.php?view_id=2&clip_id=207		us:place:5340245
-https://sequim-wa.granicus.com/MediaPlayer.php?view_id=1&clip_id=723		us:place:5363385
-https://ryeny.new.swagit.com/videos/80201		us:place:3664309
-https://sachsetx.new.swagit.com/videos/01192022-801		us:place:4864064
-https://sanbenitotx.new.swagit.com/videos/135693		us:place:4865036
-https://scarsdaleny.new.swagit.com/videos/249667		us:place:3665431
-https://seasideheightsnj.new.swagit.com/videos/267408/download_section		us:place:3466450
-http://agawamvod.cablecast.tv/internetchannel/show/2912?site=1	http://agawamvod.cablecast.tv/CablecastPublicSite/gallery/8?site=1	rtr:unknown:agawamvod.cablecast.tv
-https://huntingtonpark.granicus.com/MediaPlayer.php?clip_id=652&view_id=2		rtr:us:ca:huntington-park
-https://petersburg.granicus.com/MediaPlayer.php?clip_id=2235&view_id=2		us:county:02195
-https://sanramonca.iqm2.com/Citizens/Detail_Meeting.aspx?ID=5303		us:place:0668378
-https://shelbytownmi.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1549		us:place:2672840
-https://harrisonburg-va.granicus.com/MediaPlayer.php?view_id=2&clip_id=1359		rtr:us:va:harrisonburg
-https://lakehavasucity.granicus.com/MediaPlayer.php?view_id=2&clip_id=1833		rtr:us:az:lake-havasu
-https://imperial.granicus.com/MediaPlayer.php?view_id=2&clip_id=2947		us:county:06025
-https://redmond.granicus.com/MediaPlayer.php?view_id=2&clip_id=3406		rtr:us:wa:redmond
-https://fishkilltownny.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1903		us:cousub:3602725978
-https://huntingtonpark.granicus.com/MediaPlayer.php?view_id=2&clip_id=669	https://huntingtonpark.granicus.com/account/forgotpassword	rtr:us:ca:huntington-park
-https://hooksett.granicus.com/MediaPlayer.php?view_id=2&clip_id=2919	https://hooksett.granicus.com/ViewPublisher.php?view_id=2	rtr:us:nh:hooksett
-https://reflect-vsctv.cablecast.tv/internetchannel/show/6225?site=1&query=clinton+town+council		rtr:unknown:reflect-vsctv.cablecast.tv
-https://www.crd.ca/government-administration/boards-committees/committees-commissions/capital-regional-district-board	https://www.crd.ca/government-administration/boards-committees/committees-commissions/capital-regional-district-board	ca:cd:5917
-https://oakgrove.granicus.com/MediaPlayer.php?view_id=2&clip_id=759	https://oakgrove.granicus.com/MediaPlayer.php?view_id=2&clip_id=759	us:place:2747690
-https://breckenridge.granicus.com/MediaPlayer.php?view_id=1&clip_id=111		us:place:0808400	6-26-2018 Town Council Regular Meeting; over 90 minutes, parked (2026-09-28 Granicus follow-ups)
-https://video.isilive.ca/tdsb/Others/SEAC/2025/2025-06-09-SEAC.mp4.html		rtr:ca:on:toronto-district-school-board
 https://play.champds.com/gillettewy/event/918		us:county:56005
 https://townmeetings.s3.us-east-2.amazonaws.com/Board+of+Finance/2026/9.21.26+Board+of+Finance+Regular+Meeting-20260921_190101-Meeting+Recording+(1).mp4		us:cousub:0911012270
 https://drive.google.com/file/d/1_qKxrNQ0l_12IWaDr7ziKjuQ2UQFyedy/view?usp=sharing		us:cousub:0917022910
@@ -227,3 +187,31 @@ https://drive.google.com/file/d/1dTxvz7NFdnkKWiuANqqebRjfCpom6G9_/preview	https:
 https://drive.google.com/file/d/1dcYSaumotBIM3BlcNrq4iCxTvBJK3KN2/view?usp=sharing	https://www.cortez.k12.co.us/our-district/board-of-education/index	us:sd:0803090	Board of Education
 https://drive.google.com/file/d/1e6JsPLreMHwWgYB9ZJMmrJPb-mr3smrU/view?usp=sharing	https://www.gallatin.kyschools.us/our-district/board-of-education	us:sd:2102130	Board of Education
 https://drive.google.com/file/d/1g0Vo6eFODFCO2dfQWPHxa8M-3lAfihH_/view?usp=sharing	https://wellsvilleschools.org/11729_4	us:sd:3630480
+http://sanjoaquincountyca.iqm2.com/Citizens/SplitView.aspx?Mode=Video&MeetingID=1114&MinutesItemID=59851&Format=Minutes&MediaPosition=8570.969		us:county:06077	Board of Supervisors Regular Meeting
+https://sanramonca.iqm2.com/Citizens/Detail_LegiFile.aspx?Frame=&MeetingID=5139&MediaPosition=409.779&ID=4653&CssClass=		us:place:0668378	City Council Regular Meeting
+https://teanecktownnj.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2315		us:cousub:3400372360	Board of Adjustment Regular Meeting
+https://cumberland.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1785		us:county:34011	Board of County Commissioners Regular Board Meeting
+https://imperial.granicus.com/player/clip/2496		us:county:06025	Board of Supervisors
+https://hcnv.granicus.com/MediaPlayer.php?clip_id=44&view_id=2		us:county:32013	Humboldt County NV | Post Meeting Steps
+http://wappingertownny.iqm2.com/Citizens/Detail_LegiFile.aspx?Frame=&MeetingID=1563&MediaPosition=&ID=5704&CssClass=		us:cousub:3602778157
+http://wentzvillemo.iqm2.com/Citizens/Detail_LegiFile.aspx?Frame=&MeetingID=2112&MediaPosition=&ID=7899&CssClass=		us:place:2978442
+https://imperial.granicus.com/MediaPlayer.php?view_id=2&clip_id=2954		us:county:06025
+https://bchd.granicus.com/MediaPlayer.php?view_id=2&clip_id=766		rtr:us:ca:beach-cities-health-district
+https://sanjoaquincountyca.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2656		us:county:06077
+https://lackawanna.granicus.com/MediaPlayer.php?view_id=2&clip_id=503		us:county:42069
+https://ryeny.new.swagit.com/videos/80201		us:place:3664309
+https://sachsetx.new.swagit.com/videos/01192022-801		us:place:4864064
+https://sanbenitotx.new.swagit.com/videos/135693		us:place:4865036
+https://scarsdaleny.new.swagit.com/videos/249667		us:place:3665431
+https://seasideheightsnj.new.swagit.com/videos/267408/download_section		us:place:3466450
+https://petersburg.granicus.com/MediaPlayer.php?clip_id=2235&view_id=2		us:county:02195
+https://sanramonca.iqm2.com/Citizens/Detail_Meeting.aspx?ID=5303		us:place:0668378
+https://shelbytownmi.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1549		us:place:2672840
+https://harrisonburg-va.granicus.com/MediaPlayer.php?view_id=2&clip_id=1359		rtr:us:va:harrisonburg
+https://lakehavasucity.granicus.com/MediaPlayer.php?view_id=2&clip_id=1833		rtr:us:az:lake-havasu
+https://imperial.granicus.com/MediaPlayer.php?view_id=2&clip_id=2947		us:county:06025
+https://redmond.granicus.com/MediaPlayer.php?view_id=2&clip_id=3406		rtr:us:wa:redmond
+https://fishkilltownny.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1903		us:cousub:3602725978
+https://hooksett.granicus.com/MediaPlayer.php?view_id=2&clip_id=2919	https://hooksett.granicus.com/ViewPublisher.php?view_id=2	rtr:us:nh:hooksett
+https://www.crd.ca/government-administration/boards-committees/committees-commissions/capital-regional-district-board	https://www.crd.ca/government-administration/boards-committees/committees-commissions/capital-regional-district-board	ca:cd:5917
+https://oakgrove.granicus.com/MediaPlayer.php?view_id=2&clip_id=759	https://oakgrove.granicus.com/MediaPlayer.php?view_id=2&clip_id=759	us:place:2747690

@@ -15129,3 +15129,45 @@ https://drive.google.com/file/d/1e6JsPLreMHwWgYB9ZJMmrJPb-mr3smrU/view?usp=shari
 https://www.gallatin.kyschools.us/our-district/board-of-education,direct_file,head+ffprobe,,,,0,reject-dead,Google Drive did not serve the file: it served a page ('Google Drive - Virus scan warning') instead of the file,0.56,2026-12-17T20:47:25+00:00,feed_tier3_auto_transcription,0
 https://drive.google.com/file/d/1g0Vo6eFODFCO2dfQWPHxa8M-3lAfihH_/view?usp=sharing,direct_file,head+ffprobe,2086.68,2026-09-02,131347439,1,accept,,2.21,2026-12-17T20:47:29+00:00,,0
 https://wellsvilleschools.org/11729_4,direct_file,head+ffprobe,,,,0,reject-dead,Google Drive did not serve the file: it served a page ('Google Drive - Virus scan warning') instead of the file,0.49,2026-12-17T20:47:29+00:00,feed_tier3_auto_transcription,0
+http://sanjoaquincountyca.iqm2.com/Citizens/SplitView.aspx?Mode=Video&MeetingID=1114&MinutesItemID=59851&Format=Minutes&MediaPosition=8570.969,iqm2,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.14,2026-12-17T22:30:25+00:00,,0
+https://sanramonca.iqm2.com/Citizens/Detail_LegiFile.aspx?Frame=&MeetingID=5139&MediaPosition=409.779&ID=4653&CssClass=,iqm2,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.04,2026-12-17T22:30:28+00:00,,0
+https://teanecktownnj.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2315,iqm2,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.04,2026-12-17T22:30:31+00:00,,0
+https://cumberland.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1785,iqm2,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.04,2026-12-17T22:30:34+00:00,,0
+https://imperial.granicus.com/player/clip/2496,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.06,2026-12-17T22:30:38+00:00,,0
+https://hcnv.granicus.com/MediaPlayer.php?clip_id=44&view_id=2,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.03,2026-12-17T22:30:41+00:00,,0
+http://victoriacountytx.iqm2.com/Citizens/SplitView.aspx?Mode=Video&MeetingID=1314&MinutesID=1329&FileFormat=pdf&Format=Minutes&MediaFileFormat=mpeg4,iqm2,head+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file failed: Cannot connect to host mediahttp.iqm2.com:443 ssl:default [Network is unreachable],0.24,2026-12-17T22:30:44+00:00,,0
+http://wappingertownny.iqm2.com/Citizens/Detail_LegiFile.aspx?Frame=&MeetingID=1563&MediaPosition=&ID=5704&CssClass=,iqm2,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.04,2026-12-17T22:30:47+00:00,,0
+http://wentzvillemo.iqm2.com/Citizens/Detail_LegiFile.aspx?Frame=&MeetingID=2112&MediaPosition=&ID=7899&CssClass=,iqm2,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.04,2026-12-17T22:30:51+00:00,,0
+https://imperial.granicus.com/MediaPlayer.php?view_id=2&clip_id=2954,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.03,2026-12-17T22:30:54+00:00,,0
+https://bchd.granicus.com/MediaPlayer.php?view_id=2&clip_id=766,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.04,2026-12-17T22:30:58+00:00,,0
+https://sanjoaquincountyca.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2656,iqm2,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.04,2026-12-17T22:31:00+00:00,,0
+https://cityofmalden.granicus.com/MediaPlayer.php?view_id=2&clip_id=275,granicus,range-asf-header,,,,0,reject-dead,ranged GET on the media file returned HTTP 403,0.03,2026-12-17T22:31:03+00:00,,0
+https://mecklenburg.granicus.com/MediaPlayer.php?view_id=2&clip_id=3281,granicus,range-asf-header,,,,0,reject-dead,ranged GET on the media file returned HTTP 403,0.03,2026-12-17T22:31:05+00:00,,0
+https://lackawanna.granicus.com/MediaPlayer.php?view_id=2&clip_id=503,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.03,2026-12-17T22:31:08+00:00,,0
+https://longview-wa.granicus.com/MediaPlayer.php?view_id=2&clip_id=207,granicus,range-asf-header,,,,0,reject-dead,ranged GET on the media file returned HTTP 403,0.03,2026-12-17T22:31:10+00:00,,0
+https://sequim-wa.granicus.com/MediaPlayer.php?view_id=1&clip_id=723,granicus,range-asf-header,,,,0,reject-dead,ranged GET on the media file returned HTTP 403,0.03,2026-12-17T22:31:13+00:00,,0
+https://ryeny.new.swagit.com/videos/80201,swagit,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.04,2026-12-17T22:31:15+00:00,,0
+https://sachsetx.new.swagit.com/videos/01192022-801,swagit,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.04,2026-12-17T22:31:18+00:00,,0
+https://sanbenitotx.new.swagit.com/videos/135693,swagit,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.03,2026-12-17T22:31:19+00:00,,0
+https://scarsdaleny.new.swagit.com/videos/249667,swagit,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.04,2026-12-17T22:31:21+00:00,,0
+https://seasideheightsnj.new.swagit.com/videos/267408/download_section,swagit,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.03,2026-12-17T22:31:23+00:00,,0
+http://agawamvod.cablecast.tv/internetchannel/show/2912?site=1,cablecast,cablecast-api,1395.00,2026-09-09,,1,accept,,0.28,2026-12-17T22:31:26+00:00,,0
+http://agawamvod.cablecast.tv/internetchannel/show/2912?site=1,cablecast,cablecast-api,1395.00,2026-09-09,,1,accept,,0.26,2026-12-17T22:31:26+00:00,feed_tier3_auto_transcription,0
+https://huntingtonpark.granicus.com/MediaPlayer.php?clip_id=652&view_id=2,granicus,range-asf-header,,,,0,reject-dead,ranged GET on the media file returned HTTP 403,0.03,2026-12-17T22:31:29+00:00,,0
+https://petersburg.granicus.com/MediaPlayer.php?clip_id=2235&view_id=2,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.14,2026-12-17T22:31:31+00:00,,0
+https://sanramonca.iqm2.com/Citizens/Detail_Meeting.aspx?ID=5303,iqm2,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.04,2026-12-17T22:31:34+00:00,,0
+https://shelbytownmi.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1549,iqm2,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.03,2026-12-17T22:31:37+00:00,,0
+https://harrisonburg-va.granicus.com/MediaPlayer.php?view_id=2&clip_id=1359,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.04,2026-12-17T22:31:39+00:00,,0
+https://lakehavasucity.granicus.com/MediaPlayer.php?view_id=2&clip_id=1833,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.04,2026-12-17T22:31:42+00:00,,0
+https://imperial.granicus.com/MediaPlayer.php?view_id=2&clip_id=2947,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.03,2026-12-17T22:31:45+00:00,,0
+https://redmond.granicus.com/MediaPlayer.php?view_id=2&clip_id=3406,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.04,2026-12-17T22:31:47+00:00,,0
+https://fishkilltownny.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1903,iqm2,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.03,2026-12-17T22:31:50+00:00,,0
+https://huntingtonpark.granicus.com/MediaPlayer.php?view_id=2&clip_id=669,granicus,range-asf-header,,,,0,reject-dead,ranged GET on the media file returned HTTP 403,0.09,2026-12-17T22:31:52+00:00,,0
+https://hooksett.granicus.com/MediaPlayer.php?view_id=2&clip_id=2919,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.04,2026-12-17T22:31:55+00:00,,0
+https://reflect-vsctv.cablecast.tv/internetchannel/show/6225?site=1&query=clinton+town+council,cablecast,cablecast-api,5975.00,2026-03-18,,1,accept,,0.06,2026-12-17T22:31:57+00:00,,0
+https://reflect-vsctv.cablecast.tv/internetchannel/show/6225?site=1&query=clinton+town+council,cablecast,cablecast-api,5975.00,2026-03-18,,1,accept,,0.04,2026-12-17T22:31:57+00:00,feed_tier3_auto_transcription,0
+https://www.crd.ca/government-administration/boards-committees/committees-commissions/capital-regional-district-board,unknown,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.14,2026-12-17T22:32:03+00:00,,0
+https://oakgrove.granicus.com/MediaPlayer.php?view_id=2&clip_id=759,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.03,2026-12-17T22:32:06+00:00,,0
+https://breckenridge.granicus.com/MediaPlayer.php?view_id=1&clip_id=111,granicus,range-asf-header,,,,0,reject-dead,ranged GET on the media file returned HTTP 403,0.03,2026-12-17T22:32:09+00:00,,0
+https://video.isilive.ca/tdsb/Others/SEAC/2025/2025-06-09-SEAC.mp4.html,direct_file,head+ffprobe,7277.64,2025-06-13,270090522,1,accept,,1.09,2026-12-17T22:32:12+00:00,,0
+https://video.isilive.ca/tdsb/Others/SEAC/2025/2025-06-09-SEAC.mp4.html,direct_file,head+ffprobe,7277.64,2025-06-13,270090522,1,accept,,0.86,2026-12-17T22:32:13+00:00,feed_tier3_auto_transcription,0
