@@ -32,48 +32,8 @@ https://vimeo.com/821090477	https://vimeo.com/821090477	us:sd:1700119	Organizati
 https://vimeo.com/1012214426/a2a3825261	https://vimeo.com/1012214426/a2a3825261	us:sd:0405070	Work Session	2024-09-23	Governing Board
 https://player.vimeo.com/video/944183126	https://www.cityofcombes.com/	us:place:4816204	City Council
 https://vimeo.com/321604076		rtr:us:ca:solano-transportation-authority	STA Board
-https://townofstrattonvt.com/data/BCA Audio 20260713.mp3	https://townofstrattonvt.com/town-meeting-report	us:cousub:5002570750
-https://twp.jerusalem.oh.us/wp-content/uploads/2026/06/06232026162400_DN-700R.mp3	https://twp.jerusalem.oh.us/trustees/	us:cousub:3909539116
-https://tx-llano.civicplus.com/Archive.aspx?ADID=1142		us:place:4843144
-https://vantx.portal.civicclerk.com/event/720/media		us:place:4874912
-https://video.collierschools.com/Panopto/Content/Sessions/3ca0ec12-f333-4cd2-955c-b4c701394dea/e6bf5779-32c6-4f1b-818b-b4c701394df8-615517a7-8997-4376-b676-b4c70147bae7.mp4	https://www.collierschools.com/exploreccps/school-board	us:sd:1200330	School Board
-https://video.wixstatic.com/video/7a3db8_1a1221f91cc5445dabd8ad351d46140d/720p/mp4/file.mp4	https://www.bensoncountynd.com/government	us:county:38005
-https://videos.files.wordpress.com/R2Th69fp/city-council-may-19th-2026.mov		us:place:3969834
-https://villageofnewhempstead.gov/wp-content/uploads/2026/09/BOT-7-30-2026.mp3	https	us:place:3650353
-https://warnernh.gov/meetings/minutes/town/2021-TownMeetingMinutes-v3.mp3	https://warnernh.gov/minutes/	us:cousub:3301378580
-https://washingtonpa.us/wp-content/uploads/2020/04/City-Council-Meeting-4-2-2020-audio.mp3	https://washingtonpa.us/audio-recordings-of-city-council-meetings/	us:place:4281328
-https://www.alamoheightstx.gov/wp-content/uploads/6.22.20-Council-Meeting.mp3	https://www.alamoheightstx.gov/government/city-council/meeting-videos/	us:place:4801600
-https://www.barnescounty.us/wp-content/uploads/2026/08/07.07.2026-Full-Commission-Meeting.mp3	meeting_finder_group4	us:county:38003
-https://www.bb-sd.com/Downloads/Brentwood%20School%20Board%20Meeting%2004_20_2020.mp3	meeting_finder_group4	us:sd:4204140
-https://www.boontontownship.com/media/MeetingRecordings/tc_20260713_184325__sel_19-05-05_to_19-25-42.m4a	https://www.boontontownship.com/meeting-recordings	us:cousub:3402706640
-https://www.byramtwp.org/useruploads/councilonly/TC_09-15-2026_Recording.MP3	https://www.byramtwp.org/index.php/town_hall/meetings_agendas_minutes	us:cousub:3403709160
-https://www.ci.westfir.or.us/wp-content/uploads/2026/08/August-3-2026-Council-Meeting.mp3	https://www.ci.westfir.or.us/?page_id=623	us:place:4179950
-https://www.cityofbarberton.com/wp-content/uploads/2026/03/2-4-2026.mp3?_=2	https	us:place:3903828
-https://www.cityofeastdubuque.com/media/cms/06_FE174898FE1FC.mp3	https://www.cityofeastdubuque.com/hopepage/east-dubuque-meeting-videos	us:place:1721683
-https://www.cityofleonard.net/upload/page/0075/docs/05-08-18_City_Council_Meeting.mp3	meeting_finder_group4	us:place:4842352
-https://www.columbiacountyor.gov/media/Board/BOC/BOC Video/01.02.19_BOC_Meeting.m4v	https://www.columbiacountyor.gov/board-of-commissioner-meeting-videos	us:county:41009
-https://www.dropbox.com/scl/fi/xpv6lr0yyf4bm5mdzbxhx/August-24-2026-Campbell-County-Planning-Commission-1.mp4?rlkey=i1ea5dovxtyi6zpidlvaah4j3&st=fp37y0mk&dl=0	https://www.dropbox.com/scl/fi/xpv6lr0yyf4bm5mdzbxhx/August-24-2026-Campbell-County-Planning-Commission-1.mp4?rlkey=i1ea5dovxtyi6zpidlvaah4j3&st=fp37y0mk&dl=0	us:county:51031
-https://www.edenvt.org/wp-content/uploads/2026/04/Cemetery-4-7-26.m4a?_=1	https://www.edenvt.org/boards_commissions/298-2/cemetery-commission/cemetery-commission-minutes-2/	us:cousub:5001523500
-https://www.elkrapids.com/uploads/4/6/4/5/46455369/zba_04132026_audio.mp3	meeting_finder_group4	us:cousub:2600925340
-https://www.enochcityut.gov/uploads/3/0/3/1/30314955/cc_recording_09-16-2026.mp3	https://www.enochcityut.gov/city-council-agenda--minutes.html	us:place:4923200
-https://www.fairviewnc.gov/upload/page/0043/docs/Council_Meeting_03_10_26.MP3	https://www.fairviewnc.gov/page/council.audiofiles	us:place:3722500
-https://www.harpersferrywv.us/council/audiovisual/2026/20260713-council-audio.m4a	https	us:place:5435284
-https://www.indianacountypa.gov/wp-content/uploads/CommMtg92326.mp3	https://www.indianacountypa.gov/forms/	us:county:42063
-https://www.jsd.k12.ca.us/files/user/21/file/Board-Audio-Files/02_26_20-(audio).MP3	https://www.jsd.k12.ca.us/District/147214-Board-Actions-Meeting-Recordings.html	us:sd:0618870	Board Actions
-https://www.newhamptonia.com/wp-content/uploads/2026/08/City-council-8.27.26.m4a?_=2	https	us:place:1956100
-https://www.snwa.com/app-data/media/audio/snwa/snwa-2026-08-20_7112.mp4	https://www.snwa.com/apps/snwa-agendas/index.cfml?lang=en	rtr:us:nv:southern-nevada-water-authority	SNWA Board Meeting	2026-08-20	SNWA Board
-https://www.stma.k12.mn.us/our-district-new/school-board/election-information/vote2025	https://www.stma.k12.mn.us/our-district-new/school-board/election-information/vote2025	us:sd:2733790	2025 Special Election
-https://www.tempeunion.org/about-tuhsd/governing-board/governing-board-long-term-budget-planning-committee-meetings	https://www.tempeunion.org/about-tuhsd/governing-board/governing-board-long-term-budget-planning-committee-meetings	us:sd:0408340	Governing Board Long-Term Budget Planning Committee Meetings
-https://www.townoflaurel.net/pdfs/M&C_Meeting_9-21-26.m4a	https	us:place:1041310
-https://www.utah.gov/pmn/sitemap/notice/1074923.html	https://www.utah.gov/pmn/sitemap/notice/1074923.html	us:place:4980860
-https://lancastertx.new.swagit.com/videos/399578		us:place:4841212
-https://belfastme.new.swagit.com/videos/354351		us:place:2303950
-https://wichitafallstx.new.swagit.com/videos/398829		us:place:4879000
-https://aurora-il.granicus.com/MediaPlayer.php?view_id=1&clip_id=2229		us:place:1703012
-http://madrivertwp.org/wp-content/uploads/2026/01/Mad-River-Township-Meeting-02-20-2025.mp4	http://madrivertwp.org/meeting-videos-2025	us:cousub:3902146760
 https://vimeo.com/1253767107	https://www.espmediasn.com/columbia-township	us:cousub:3906116882
 https://vimeo.com/1243086369	https://www.espmediasn.com/city-of-reading	us:place:3965732
-https://beckercountymn.gov/government/meetings/planning_zoning/planning_commission/2026/03-25-2026_Audio.mp3	https://beckercountymn.gov/government/meetings/planning_zoning/planning_commission/	us:county:27005	Planning Commission
 https://www.townofcarberry.ca/media/oembed?url=https%3A//youtu.be/fU0Ig60bTM0&max_width=0&max_height=0&hash=xrj9a-fulnsQc7odoVg_rvR1SPFw5bWrSLkdXz178uU		ca:csd:4607068
 https://youtube.com/playlist?list=PLwxhL468YwQVo1zIBGIgmVYsS_0El2q88&si=sPsGBJZfRjdkcUem		us:sd:4812780
 https://www.youtube.com/playlist?list=PLP2Mkfsve8OIbMEsLOVKTqS6W4nw9BwZn		us:sd:4222620
