@@ -12,12 +12,5 @@ https://www.utah.gov/pmn/sitemap/notice/1101425.html			Lake Mountain School Dist
 https://www.utah.gov/pmn/sitemap/notice/1100919.html			Timpanogos School District, Utah	1:44:21	Timpanogos School District Study Session
 https://www.utah.gov/pmn/sitemap/notice/1101279.html			Aspen Peaks School District, Utah	1:33:59	Aspen Peaks School District Study Session
 # WO-266 (2026-09-12, Ryan): queue lines for governments whose tenant site already has a live page with a real transcript, parked for depth later (breadth rule: one meeting per government first). gov_id/jurisdiction are the live page's. The four shared hosts (vimeo.com, cloud.castus.tv, videoplayer.telvue.com, play.champds.com) were left in the queue.
-https://cialbionmius.civicweb.net/Portal/MeetingInformation.aspx?Id=375		us:place:2600980	City of Albion	0:38:53	
-https://cityofspringtown.civicweb.net/Portal/MeetingInformation.aspx?Id=2268		us:place:4869800	Spring Town	1:59:34	
-https://hartford.civicweb.net/Portal/MeetingInformation.aspx?Id=3385		us:place:0937000	Hartford, CT		
-https://watertown.civicweb.net/Portal/MeetingInformation.aspx?Id=117		us:place:4669300	Watertown		
 # WO-2034 (2026-12-17): identified, but the videos do not look like public meetings (a 12-minute history talk, a 2019 'Interupting Aging' program, a clip titled 'Post Meeting Steps' with no agenda, a 'Test Meeting'); kept here with their gov_id for Ryan to queue or drop. Do not re-queue automatically.
-https://salem.cablecast.tv/internetchannel/show/19115		us:cousub:3301566660	Salem	0:12:37
-https://townhallstreams.com/stream.php?location_id=47&id=21880		us:cousub:2303155085
-https://hcnv.granicus.com/player/clip/44?view_id=2&redirect=true		us:county:32013
 https://yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238		us:place:2881520
