@@ -155,3 +155,69 @@ def test_cooldown_window_used_is_the_shared_rule():
     # own copy, so one failure an hour ago still blocks.
     now = datetime.now(timezone.utc)
     assert crud._cooldown_active([("failed", now - timedelta(hours=1))], now)
+
+
+# --- WO-2036: a long failure streak must not overflow the backoff ----------
+#
+# Real case (Render worker log, 2026-12-17 12:57 UTC): the WO-2028
+# second-chance pass tried Portage MI's resting page
+# 2026-08-11-city-council-meeting-8-11-2026 (page 1683). Its re-resolve
+# lands on the duplicate page for the same meeting, and the check above
+# read that page's history: the WO-1981 crash loop had left it 32 or more
+# failed jobs in a row. BASE * 2 ** 31 days does not fit in a timedelta, so
+# _cooldown_active() raised "Python int too large to convert to C int"
+# before its min() could cap it. The page count is synthetic; the error
+# text and the threshold are Python's own.
+
+
+def test_cooldown_active_survives_a_long_failure_streak():
+    now = datetime.now(timezone.utc)
+    for streak in (30, 31, 32, 40, 200):
+        recent = [("failed", now - timedelta(days=1))] * streak
+        assert crud._cooldown_active(recent, now) is True, streak
+        # The cap still holds: past the 30-day maximum, the page is free.
+        old = [
+            ("failed", now - crud.AUTO_TRANSCRIPTION_MAX_COOLDOWN - timedelta(hours=1))
+        ] * streak
+        assert crud._cooldown_active(old, now) is False, streak
+
+
+def test_cooldown_active_still_doubles_below_the_cap():
+    now = datetime.now(timezone.utc)
+    # 3 failures: 4 days. Inside it blocks, just past it does not.
+    assert crud._cooldown_active([("failed", now - timedelta(days=3.9))] * 3, now)
+    assert not crud._cooldown_active([("failed", now - timedelta(days=4.1))] * 3, now)
+
+
+async def test_long_failure_streak_on_other_page_cools_candidate_down():
+    landed = await _create("wo2036a")
+    landed_page = await _page_id(landed["meeting_page_slug"])
+    await _set_status(landed["job_id"], "failed")
+    from archive.db.engine import async_session
+    from archive.db.models import TranscriptionJob
+
+    async with async_session() as session:
+        for _ in range(39):
+            session.add(
+                TranscriptionJob(
+                    meeting_page_id=landed_page,
+                    requester_email="auto@example.com",
+                    status="failed",
+                    media_url="",
+                    media_kind="video",
+                    probed_duration_seconds=0,
+                    chunk_size_seconds=1,
+                    total_chunks=1,
+                    error_message="WO-2036 synthetic streak",
+                    priority=crud.PRIORITY_LOW,
+                )
+            )
+        await session.commit()
+    candidate = await _create("wo2036b")
+    await _set_status(candidate["job_id"], "completed")
+    candidate_page = await _page_id(candidate["meeting_page_slug"])
+
+    result = await _create("wo2036a", auto_candidate_page_id=candidate_page)
+
+    assert result["error"] == "resolved_page_cooling_down"
+    assert (await _jobs_on(candidate_page))[0].status == "failed"
