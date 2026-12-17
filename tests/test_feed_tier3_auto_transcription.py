@@ -1288,3 +1288,62 @@ async def test_main_refuses_to_run_without_ffprobe(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         await _feed_tier3_mod.main()
     assert queue.read_text() == "https://example.gov/meeting.mp3\t\tus:place:0000000\n"
+
+
+@pytest.mark.parametrize(
+    "page_title, expect_ingest",
+    [
+        ("Google Drive - Virus scan warning", True),
+        ("Google Drive - Quota exceeded", False),
+    ],
+)
+async def test_drive_scan_warning_page_is_ingested_for_render(
+    monkeypatch, page_title, expect_ingest
+):
+    """2026-12-17: 55 of 77 Drive lines (Dec 12-16) got Drive's virus-scan
+    warning page on GitHub and the Mac, yet the same files served video/mp4
+    to another network, and the Render workers read Drive files (jobs
+    14281, 14378). So a line that only hit that page is ingested and Render
+    decides at pickup. Any other Drive page still waits. Synthetic probe
+    result; its reason is the real text queue_probe writes. The URL is a
+    real queue line's."""
+    import scripts.feed_tier3_auto_transcription as mod
+    from app.platforms.queue_probe import DRIVE_RETRY_MARKER
+
+    url = "https://drive.google.com/file/d/10nrjv7irK00ws47c18DbwdiDFwMpR6Ud/view"
+    media = (
+        "https://drive.usercontent.google.com/download?"
+        "id=10nrjv7irK00ws47c18DbwdiDFwMpR6Ud&export=download&confirm=t"
+    )
+    result = _FakeResolvedMeeting(video_url=media, source_url=url)
+
+    async def _warning_probe(*args, **kwargs):
+        return _probe(
+            reason=f"{DRIVE_RETRY_MARKER}: it served a page "
+            f"({page_title!r}) instead of the file",
+            probe_method="head+ffprobe",
+        )
+
+    calls = []
+
+    async def _fake_ingest(
+        session, payload, input_url_normalized, *, already_probed=False, caller=""
+    ):
+        calls.append(payload)
+        return {"url": "/m/example-page"}
+
+    monkeypatch.setattr(mod, "detect_platform", lambda u: "direct_file")
+    monkeypatch.setattr(mod, "get_finder", lambda platform: _FakeFinder(result))
+    monkeypatch.setattr(mod, "probe_queue_entry", _warning_probe)
+    monkeypatch.setattr(mod, "append_probe_row", _noop_append_probe_row)
+    monkeypatch.setattr(mod, "has_owner", lambda u: (True, "us:test:1", "pinned"))
+    monkeypatch.setattr(mod, "_ingest", _fake_ingest)
+
+    outcome = await mod._push_if_has_video(session=None, url=url)
+
+    if expect_ingest:
+        assert outcome.startswith("[OK]"), outcome
+        assert len(calls) == 1
+    else:
+        assert outcome.startswith("[RETRY-LATER] drive-not-served:"), outcome
+        assert calls == []
