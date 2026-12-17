@@ -76,11 +76,12 @@ import argparse
 import asyncio
 import os
 import random
+import re
 import sys
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional, Set
+from typing import List, Optional, Set, Tuple
 
 import certifi
 
@@ -345,11 +346,66 @@ def expected_caption_languages(gov_id: Optional[str]) -> frozenset:
 
 class UnexpectedCaptionLanguage(Exception):
     """Every caption track on the video is in a language this government's
-    meetings are not held in (WO-2029). `languages` lists their codes."""
+    meetings are not held in (WO-2029). `languages` lists their codes;
+    `tracks` holds the track objects, in the library's order (human-made
+    first), so the caller can read the first one's text."""
 
-    def __init__(self, languages: List[str]):
+    def __init__(self, languages: List[str], tracks: Optional[list] = None):
         self.languages = languages
+        self.tracks = tracks or []
         super().__init__(", ".join(languages))
+
+
+# WO-2029 follow-up (2026-12-16): YouTube's language label can be wrong.
+# Two real pages had readable English text under a "ru" label (Clinton
+# County's meeting-c9c769, rochelle-park-township-nj): the only Cyrillic in
+# them was sound tags such as "[откашливается]" ("clears throat"). So when
+# the label is unexpected, the text of that one track is read before the
+# page goes to Whisper.
+#
+# The test: drop [bracketed] sound tags, then count what share of the words
+# are common English function words. The list leaves out words that are
+# also common in Spanish, French, Dutch or Italian ("a", "no", "in", "is",
+# "de", "me"), so a real Spanish track does not score. Measured on the
+# real stored segments of the 10 WO-2029 pages, whole track (2026-12-16;
+# tests/fixtures/youtube_drip/wo2029_caption_text_samples.json keeps a
+# 60-segment sample of each):
+#   English under a "ru" label: 0.372 and 0.379 (6,300 and 6,533 words)
+#   Misheard "nl"/"es"/"th" tracks: Fridley's Dutch-English mix 0.155;
+#     the other six 0.000-0.005, three of them under 50 words
+#   Real Spanish (Astoria School District): 0.045
+# Every 60-segment window keeps the same split (English 0.355-0.408, the
+# rest 0.181 at most), so 0.25 sits between them with room on both sides.
+# ENGLISH_TEXT_MIN_WORDS keeps a track of a few sound tags and stray
+# letters from passing.
+ENGLISH_FUNCTION_WORDS = frozenset(
+    (
+        "the and of to that this with it for you we are was were have has had "
+        "be been not they will would our your what there can all if from about "
+        "which their them these those because just going here do did does "
+        "should could my he she his her its"
+    ).split()
+)
+ENGLISH_TEXT_MIN_SHARE = 0.25
+ENGLISH_TEXT_MIN_WORDS = 50
+_SOUND_TAG = re.compile(r"\[[^\]]*\]")
+_WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
+
+
+def english_word_share(segments: List[dict]) -> Tuple[float, int]:
+    """(share of words that are ENGLISH_FUNCTION_WORDS, word count), after
+    dropping [bracketed] sound tags. Pure, no request."""
+    text = _SOUND_TAG.sub(" ", " ".join(s.get("text") or "" for s in segments))
+    words = _WORD.findall(text.lower())
+    if not words:
+        return 0.0, 0
+    hits = sum(1 for w in words if w in ENGLISH_FUNCTION_WORDS)
+    return hits / len(words), len(words)
+
+
+def looks_like_english(segments: List[dict]) -> bool:
+    share, count = english_word_share(segments)
+    return count >= ENGLISH_TEXT_MIN_WORDS and share >= ENGLISH_TEXT_MIN_SHARE
 
 
 def pick_transcript(transcript_list, expected_languages=frozenset()):
@@ -381,21 +437,40 @@ def pick_transcript(transcript_list, expected_languages=frozenset()):
             if base_language(transcript.language_code) in expected_languages:
                 return transcript
         if tracks:
-            raise UnexpectedCaptionLanguage([t.language_code for t in tracks]) from None
+            raise UnexpectedCaptionLanguage(
+                [t.language_code for t in tracks], tracks
+            ) from None
         raise
 
 
 def fetch_transcript(video_id: str, expected_languages=frozenset()):
     """Returns (segments, language_code). Lazy-imports the library so the
     conversion logic above stays testable without it installed. Same
-    requests as the library's own fetch(): list, then one track. An
-    UnexpectedCaptionLanguage (WO-2029) is raised after the list request
-    only, so a misheard track is never downloaded."""
+    requests as the library's own fetch(): list, then one track.
+
+    WO-2029 follow-up: when every track's label is unexpected, the first
+    track (human-made first) is fetched anyway -- the one fetch WO-2005's
+    code made -- and its text decides (looks_like_english()). English text
+    is kept with language "en"; anything else raises UnexpectedCaptionLanguage
+    and the page goes to Whisper. Never more than one track is fetched."""
     from youtube_transcript_api import YouTubeTranscriptApi
 
-    transcript = pick_transcript(
-        YouTubeTranscriptApi().list(video_id), expected_languages
-    ).fetch()
+    return pick_and_fetch(YouTubeTranscriptApi().list(video_id), expected_languages)
+
+
+def pick_and_fetch(transcript_list, expected_languages=frozenset()):
+    """fetch_transcript() after the list request. Split out so tests can
+    drive it with a fake list; makes exactly one `.fetch()` call."""
+    try:
+        track = pick_transcript(transcript_list, expected_languages)
+    except UnexpectedCaptionLanguage as e:
+        if not e.tracks:
+            raise
+        segments = snippets_to_segments(e.tracks[0].fetch().snippets)
+        if looks_like_english(segments):
+            return segments, TARGET_LANGUAGE
+        raise
+    transcript = track.fetch()
     return snippets_to_segments(transcript.snippets), transcript.language_code
 
 
@@ -724,8 +799,8 @@ async def process_one(
             "slug": slug,
             "status": "skipped",
             "detail": (
-                f"captions only in {', '.join(e.languages)}, "
-                f"{UNEXPECTED_LANGUAGE_DETAIL} (gov_id={gov_id}); "
+                f"captions only in {', '.join(e.languages)} and the text is "
+                f"not English, {UNEXPECTED_LANGUAGE_DETAIL} (gov_id={gov_id}); "
                 "left for the audio lane"
             ),
         }

@@ -146,8 +146,7 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (35)
-  [HUMAN] A YouTube caption track's language label can be wrong, and…
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (34)
   [HUMAN] [WAIT] Deploy the Render worker so resting pages with video…
   [HUMAN] [WAIT] Delete the covered stuck YouTube pages only if they…
   [HUMAN] Retry the Drive meetings the direct drip wrongly logged dead…
@@ -951,13 +950,6 @@ sync. History: `BACKLOG_DONE.md` `[Done 2026-08-22]`.
 Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
-
-- **[HUMAN] A YouTube caption track's language label can be wrong, and WO-2029's rule then refuses good captions (2026-12-16).**
-  - **Issue**: WO-2029 decides from the track's language label alone. Two real pages have English text under a "ru" label (meeting-c9c769, Clinton County; rochelle-park-township-nj): 28 and 152 Cyrillic characters in about 34,000, all sound tags such as "[откашливается]" ("clears throat"). And astoria-school-district-1-or (`us:sd:4101620`) is a real Spanish-language message to families. Under WO-2029 all three would now go to Whisper instead.
-  - **Impact**: an audio download (3 a day) is spent where usable captions exist. The two "ru" pages also show the wrong language on the site today.
-  - **Next action**: Ryan decides: (1) correct the two pages' language to `en` with `POST /internal/transcript-version/correct-language` (version 27621 and version 27631); (2) whether a US school district's Spanish track should count as expected.
-  - **Constraint**: reading the text before deciding costs the caption download that WO-2029 avoids. Any change to the rule must keep refusing the 7 misheard tracks (`tests/test_fetch_youtube_transcripts.py`).
-  - **History**: `BACKLOG_DONE.md`, WO-2029 follow-up.
 
 - **[HUMAN] [WAIT] Deploy the Render worker so resting pages with video get their one extra try, then count what came back (WO-2028, 2026-12-16).**
   - **Issue**: the WO-2028 PR lets the batch top-up (`rtr-transcription-worker`, the one with `BULK_TOPUP_ENABLED`) fill its leftover slots with resting pages whose newest job failed and whose stored video Render may fetch: 133 pages on 2026-12-16 (`crud.list_second_chance_candidates()`). It is merged code only until the worker is deployed.
