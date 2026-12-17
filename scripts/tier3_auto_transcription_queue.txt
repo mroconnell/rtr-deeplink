@@ -32,46 +32,6 @@ https://vimeo.com/821090477	https://vimeo.com/821090477	us:sd:1700119	Organizati
 https://vimeo.com/1012214426/a2a3825261	https://vimeo.com/1012214426/a2a3825261	us:sd:0405070	Work Session	2024-09-23	Governing Board
 https://player.vimeo.com/video/944183126	https://www.cityofcombes.com/	us:place:4816204	City Council
 https://vimeo.com/321604076		rtr:us:ca:solano-transportation-authority	STA Board
-https://nv-whitepinecounty2.civicplus.com/DocumentCenter/View/14094/Local-Emergency-Planning-Committee-20260827-Meeting-Recording		us:county:32033
-https://ny-newscotland.civicplus.com/DocumentCenter/View/2013/GMT20240424-230053_Recording_1920x1080		us:cousub:3600150672
-https://oh-bayvillage.civicplus.com/Archive.aspx?ADID=736		us:place:3904416
-https://palisade.colorado.gov/sites/g/files/lrnvjt1146/files/Zoom-Video_Planning-Commission_01.06.2026.mp4	meeting_finder_group4	us:place:0856970
-https://pascocofl.portal.civicclerk.com/event/2982/media		us:county:12101
-https://peoriail.portal.civicclerk.com/event/125/media		us:place:1759000
-https://perrysburgoh.portal.civicclerk.com/event/5067/media		us:place:3962148
-https://pierreville.net/wp/wp-content/uploads/2020/08/Séance-juillet-2020.m4a	https://pierreville.net/proces-verbaux/	ca:csd:2450113	Pierreville (Québec) — Procès-verbaux : Séance juillet 2020 (enregistrement audio)		Conseil municipal
-https://pinecitymn.gov/vertical/sites/%7B6C78F918-835C-4B30-A7AF-EAF471BF7BB3%7D/uploads/6-24-21_City_Council_Audio_(1st_half).mp3	meeting_finder_group4	us:place:2751064
-https://provo.edu/january-13-2026-timpview-high-study-session-video/	https://provo.edu/january-13-2026-timpview-high-study-session-video/	us:sd:4900810
-https://resources.finalsite.net/videos/t_video_h265_480/v1657049483/radnorcom/j7thcdwphk3as7ky1w7x/1657032329.mp4	https://www.rtsd.org/board/board	us:sd:4219920
-https://resources.finalsite.net/videos/t_video_h265_480/v1751035881/smsdorg/apsua5izcf8lnz3nqfot/BOE62325.mp4	https://www.smsd.org/about/board-of-education	us:sd:2011640
-https://resources.finalsite.net/videos/t_video_h265_480/v1755104215/ashlandk12wius/nrc7bsnvqgc8a2c8z4ia/BOEBoardDocsNavigationShortVideo.mp4	https://www.ashland.k12.wi.us/district/board-of-education	us:sd:5500510
-https://resources.finalsite.net/videos/t_video_mp4_1080/v1689791988/sowashcok12mnus/u0304ajau8bsrywi1awa/SchoolBoardGovernanceSouthWashingtonCounty.mp4	https://www.sowashco.org/about-us/school-board	us:sd:2733810
-https://resources.finalsite.net/videos/t_video_mp4_1080/v1746806883/claytonk12gaus/rafcnvp3lwowhbgybtci/GMT20250507-230038_Recording_1920x1080.mp4	https://www.clayton.k12.ga.us/administration/board-of-education	us:sd:1301230	Board of Education
-https://resources.finalsite.net/videos/t_video_mp4_480/v1706618113/npsdk12njus/lirzkodsmjpafzboiwz6/v7fcdf8a2a650e47cf3b1highres_1.mp4	https://www.npsd.k12.nj.us/district12/2022-bond-referendum-information/board-of-education-meeting-presentation-83022	us:sd:3411310	Board of Education Meeting Presentation - 8/30/22
-https://resources.finalsite.net/videos/t_video_mp4_480/v1717521584/puyallupk12waus/ayqpddxsmt7yrizmbhve/BoardMeetingSCUTReport-June32024.mp4	https://www.puyallupsd.org/about-us/departments/capital-projects/community-participation/school-capacity-and-utilization-task-force-scut/school-capacity-and-utilization-task-force-scut-meetings	us:sd:5306960
-https://resources.finalsite.net/videos/t_video_mp4_480/v1719502078/emmettschoolsorg/yamowjpqgias10obyjb8/IMG_5124.mp4	https://www.emmettschools.org/school-board-trustees/school-board	us:sd:1601020
-https://resources.finalsite.net/videos/t_video_mp4_480/v1730496737/district196org/rlguchk5t9b3izostvec/196PolicyGovernanceSchoolBoard.mp4	https://www.district196.org/about/school-board	us:sd:2732390
-https://resources.finalsite.net/videos/t_video_mp4_480/v1733841806/jacksonmiltonk12ohus/xtlkxot28nd3enwicuop/IMG_0005.mp4	https://www.jacksonmilton.k12.oh.us/board-of-education4	us:sd:3904832
-https://resources.finalsite.net/videos/t_video_mp4_480/v1765313769/edenprorg/m1jxn6qredzzqvzavkzv/ALCSchoolBoard.mp4	https://team.edenpr.org/careers	us:sd:2714220	Job Board
-https://resources.finalsite.net/videos/t_video_mp4_480/v1771962907/pontiack12mius/jue27audjzl9gg9agyrj/2026PSD-StateoftheDistrict.mp4	https://www.pontiac.k12.mi.us/about-us/board-of-education	us:sd:2628740
-https://resources.finalsite.net/videos/t_video_mp4_480/v1775142475/monticellok12mnus/f6ucozmpbijav2z5gwnt/2026CitizenCommentVideo_v1.mp4	https://www.monticello.k12.mn.us/school-board	us:sd:2721390
-https://resources.finalsite.net/videos/t_video_mp4_480/v1789427635/omsdnet/lddziheq8qvms1uitgtn/260813FacilitiesMeasureKUpdate.mp4	https://www.omsd.net/board/agendas-minutes	us:sd:0628470
-https://resources.finalsite.net/videos/t_video_mp4_480/v1790345639/cmsdk12paus/ndcixhvtbrdwbz2wo7ol/Untitled-September252026at085304.mp4	https://www.cmsd.k12.pa.us/board-of-education/meeting-dates-and-videos	us:sd:4204890
-https://resources.finalsite.net/videos/t_video_mp4_720/v1752600339/bcscschoolsorg/cxx47vgcrzxtcncpixjw/2025FamilyEngagementVideo.mp4	https://www.bcscschools.org/district-information/school-board	us:sd:1800360
-https://resources.finalsite.net/videos/v1659958224/hitchcockisdorg/qx2w3nfo7tatjtrigdfy/GMT20210210-003725_Head-Start.mp4	https://www.hitchcockisd.org/main-district/board-of-trustees/agendas-minutes	us:sd:4823310
-https://resources.finalsite.net/videos/v1787173310/detroitk12org/qum4h7qglz0c3doy55mi/BoardMemberAppointmentinterviews81926audio.mp3	https://www.detroitk12.org/board-of-education	us:sd:2601103	Board Member Appointment Interviews	2026-08-19	Board of Education
-https://rockymountva.portal.civicclerk.com/event/639/media		us:place:5168496
-https://rushvillein.suiteonemedia.com/event/?id=1084	meeting_finder_group4	us:place:1866438
-https://s3.us-east-1.amazonaws.com/BZA/BZA+2026/August+26%2C+2026+BZA+Recording.MP3	https://browncounty-in.gov/182/County-Council	us:county:18013	County Council
-https://s3.us-east-2.amazonaws.com/city-of-cheboygan/brownfield-redevelopment-20190812.mp3	https	us:place:2615000
-https://sangamonil.gov/Portals/0/TempAudio/SoundFile/County%20Board%20Meeting%2010-14-25%20(2).mp3	https://sangamonil.gov/departments/a-c/county-clerk/vital-records/county-board/audio-minutes/play?AudioId=105	us:county:17167
-https://static1.squarespace.com/static/606342d01f37ad2029c30ca8/t/6909f960f610160cdecb2570/1762261370459/November+3%2C+2025.mp3	https://www.gibsonvillenc.org/mayor-board-of-aldermen	us:place:3725980
-https://taghkanic.gov/zoom/TB/260805 Zoning Review.mp4	https://taghkanic.gov/minutes	us:cousub:3602173077
-https://town.centerville.in.us/wp-content/uploads/2026/09/September-8-2026-Zoom.mp4	https://town.centerville.in.us/town-council/	us:place:1811836
-https://townmeetings.s3.us-east-2.amazonaws.com/Conservation+/2026/09-01-26+CC+Meeting+Recording.mp4	https://ct-canton.civicplus.com/AgendaCenter	us:cousub:0911012270
-https://townofcorningny.gov/public-hearing-january-30th-joint-fire-district-video/	https://townofcorningny.gov/public-hearing-january-30th-joint-fire-district-video/	us:cousub:3610118267
-https://townofcrownpointny.gov/wp-content/uploads/2026/08/Town-Board-meeting-08132026.mp3	https://townofcrownpointny.gov/board-meetings-minutes/	us:cousub:3603119246
-https://townoflakeview.org/wp-content/uploads/2026/04/4-26-2026-Town-Hall-Meeting-Marc-test.mp4	https	us:place:4140700
 https://townofstrattonvt.com/data/BCA Audio 20260713.mp3	https://townofstrattonvt.com/town-meeting-report	us:cousub:5002570750
 https://twp.jerusalem.oh.us/wp-content/uploads/2026/06/06232026162400_DN-700R.mp3	https://twp.jerusalem.oh.us/trustees/	us:cousub:3909539116
 https://tx-llano.civicplus.com/Archive.aspx?ADID=1142		us:place:4843144
