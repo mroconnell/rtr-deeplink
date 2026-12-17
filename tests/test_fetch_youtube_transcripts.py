@@ -5,6 +5,7 @@ script's own docstring) -- and process_one()'s WO-15 (BACKLOG.md,
 2026-08-16) auto-promote step.
 """
 
+import re
 import sys
 from contextlib import contextmanager
 from pathlib import Path
@@ -747,3 +748,133 @@ async def test_page_gov_id_reads_the_backlog_once_and_uses_the_page_first(
     f._gov_id_cache["at"] -= f.GOV_ID_MISS_REFRESH_SECONDS + 1
     assert await lookup(None, {"slug": "new"}) is None
     assert len(reads) == 2
+
+
+# WO-2029 follow-up (2026-12-16): when every track's label is unexpected,
+# read the text of the first track before sending the page to Whisper.
+# The segments are REAL: a 60-segment sample of each of the 10 WO-2029
+# pages' stored captions (see the fixture's "_about"). Only the fake track
+# list around them is synthetic.
+_TEXT_FIXTURE = (
+    Path(__file__).parent
+    / "fixtures"
+    / "youtube_drip"
+    / "wo2029_caption_text_samples.json"
+)
+
+
+def _text_pages():
+    import json
+
+    return json.loads(_TEXT_FIXTURE.read_text())["pages"]
+
+
+@pytest.mark.parametrize("slug", sorted(_text_pages()))
+def test_looks_like_english_matches_what_a_reader_found(slug):
+    from fetch_youtube_transcripts import looks_like_english
+
+    page = _text_pages()[slug]
+    assert looks_like_english(page["segments"]) is page["english"]
+
+
+def test_the_fixture_holds_two_english_pages_and_eight_others():
+    pages = _text_pages()
+    assert len(pages) == 10
+    assert sorted(s for s, p in pages.items() if p["english"]) == [
+        "meeting-c9c769",
+        "rochelle-park-township-nj",
+    ]
+
+
+def test_sound_tags_count_as_no_words():
+    # Real Rochelle Park segments carry tags such as "[откашливается]"
+    # ("clears throat"): a tag adds no word.
+    from fetch_youtube_transcripts import english_word_share
+
+    tagged = [
+        s
+        for s in _text_pages()["rochelle-park-township-nj"]["segments"]
+        if "[" in s["text"]
+    ]
+    assert tagged
+    for seg in tagged:
+        bare = {"text": re.sub(r"\[[^\]]*\]", " ", seg["text"])}
+        assert english_word_share([seg]) == english_word_share([bare])
+
+
+def _snippets(segments):
+    return [
+        SimpleNamespace(
+            text=s["text"], start=s["start"], duration=s["end"] - s["start"]
+        )
+        for s in segments
+    ]
+
+
+class _FetchList(_FakeList):
+    """_FakeList whose tracks can be fetched; records every fetch."""
+
+    def __init__(self, tracks):
+        self.fetches = []
+        self.manual, self.generated = {}, {}
+        for code, generated, segments in tracks:
+
+            def fetch(code=code, segments=segments):
+                self.fetches.append(code)
+                return SimpleNamespace(snippets=_snippets(segments), language_code=code)
+
+            track = SimpleNamespace(
+                language_code=code, is_generated=generated, fetch=fetch
+            )
+            (self.generated if generated else self.manual)[code] = track
+
+
+def _run(slug, label=None, gov_id=None):
+    from fetch_youtube_transcripts import expected_caption_languages, pick_and_fetch
+
+    page = _text_pages()[slug]
+    tl = _FetchList([(label or page["label"], True, page["segments"])])
+    gov = page["gov_id"] if gov_id is None else gov_id
+    return tl, lambda: pick_and_fetch(tl, expected_caption_languages(gov))
+
+
+@pytest.mark.parametrize("slug", ["meeting-c9c769", "rochelle-park-township-nj"])
+def test_english_text_under_a_wrong_label_is_kept_as_english(slug):
+    tl, go = _run(slug)
+    segments, language = go()
+    assert language == "en"
+    assert len(segments) > 50
+    assert tl.fetches == ["ru"]  # one fetch, the same one WO-2005 made
+
+
+@pytest.mark.parametrize(
+    "slug",
+    [
+        "fridley-mn",
+        "reminderville-oh",
+        "north-augusta-sc",
+        "lennox-sd",
+        "meeting-09f1d6",
+        "meeting-e9e55b",
+        "schenectady-county-ny",
+        "astoria-school-district-1-or",
+    ],
+)
+def test_text_that_is_not_english_still_goes_to_whisper(slug):
+    from fetch_youtube_transcripts import UnexpectedCaptionLanguage
+
+    tl, go = _run(slug)
+    with pytest.raises(UnexpectedCaptionLanguage):
+        go()
+    assert len(tl.fetches) == 1
+
+
+def test_an_expected_or_english_label_is_fetched_once_without_a_text_check():
+    # Real Astoria Spanish text under a synthetic Puerto Rico gov_id: the
+    # label is expected there, so it is kept as "es".
+    tl, go = _run("astoria-school-district-1-or", gov_id="us:county:72127")
+    assert go()[1] == "es"
+    assert tl.fetches == ["es"]
+    tl, go = _run("rochelle-park-township-nj", label="en-US")
+    assert go()[1] == "en-US"
+    assert tl.fetches == ["en-US"]

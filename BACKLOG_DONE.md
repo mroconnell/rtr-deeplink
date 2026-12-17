@@ -72658,3 +72658,43 @@ None is misheard English, so nothing was written. The YouTube drip has nothing t
 
 **What it found.** The track's language label can be wrong even when the text is right, and a US school district can publish real Spanish. WO-2029's rule reads only the label. See BACKLOG.md's "language label can be wrong" entry.
 
+## [Done 2026-12-16] WO-2029 follow-up: two wrong "ru" labels corrected, and the captions lane reads the text before refusing a track
+
+**What was done and why.** WO-2029's rule sent every track with an unexpected language label to Whisper. Two real pages showed that YouTube's label can be wrong: meeting-c9c769 (Clinton County) and rochelle-park-township-nj hold readable English under a "ru" label. Ryan decided three things on 2026-12-16:
+
+| Decision | Done |
+|---|---|
+| Correct the two pages' language to `en` | yes, see below |
+| Leave astoria-school-district-1-or (real Spanish) as it is | yes, no change |
+| Read the caption text before sending a page to Whisper | yes, this entry |
+
+**The two corrections.** Each version was re-confirmed as the live default, still labelled "ru", then corrected with `POST /internal/transcript-version/correct-language`, pinned by version id. Before and after sweeps of `/internal/export/pages` (14,807 pages each) differ only here:
+
+| Page | Version | Language before | Language after |
+|---|---|---|---|
+| meeting-c9c769 | 27621 | ru | en |
+| rochelle-park-township-nj | 27631 | ru | en |
+
+**The text check.** When every track's label is unexpected, `pick_and_fetch()` fetches the first track (human-made first). That is the one fetch WO-2005's code always made, so there is no extra YouTube request. `looks_like_english()` drops [bracketed] sound tags, then counts the share of words that are common English function words. It leaves out words other languages share ("a", "no", "in", "is", "de"). English text is kept with language `en`. Anything else goes to Whisper as before.
+
+The Latin-letter ratio was tried first and does not work: Spanish is Latin script too (Astoria scored 0.98). The function-word share separates every real case, measured on each page's full stored track:
+
+| Page | Label | English-word share | Words | Kept as English |
+|---|---|---|---|---|
+| meeting-c9c769 | ru | 0.372 | 6,300 | yes |
+| rochelle-park-township-nj | ru | 0.379 | 6,533 | yes |
+| fridley-mn | nl | 0.155 | 1,317 | no |
+| reminderville-oh | es | 0.002 | 461 | no |
+| north-augusta-sc | es | 0.005 | 222 | no |
+| lennox-sd | es | 0.000 | 430 | no |
+| meeting-09f1d6 | es | 0.000 | 5 | no |
+| meeting-e9e55b | th | 0.000 | 3 | no |
+| schenectady-county-ny | th | 0.000 | 30 | no |
+| astoria-school-district-1-or | es | 0.045 | 377 | no |
+
+The cut-off is 0.25, with at least 50 words. Fridley is the closest case: a Dutch-English mix, so some real English words. Its share is still under half the English pages'. Every 60-segment window of these tracks keeps the same split (English 0.355-0.408, the rest 0.181 at most).
+
+**Checked.** `tests/fixtures/youtube_drip/wo2029_caption_text_samples.json` holds a real 60-segment sample of each of the 10 tracks, plus a few segments with sound tags. Tests in `tests/test_fetch_youtube_transcripts.py` cover each page's verdict, and that exactly one track is fetched.
+
+**Still true.** The YouTube drip needs a restart on this code.
+
