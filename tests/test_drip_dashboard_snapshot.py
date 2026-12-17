@@ -509,13 +509,15 @@ def test_a_block_ends_at_the_next_drip_restart():
     ]
     out = snap.parse_log(lines, "vimeo_drip", since)
     assert out["restarts"] == [datetime(2026, 12, 14, 10, 17, 41)]
-    # 07:50 + 240 min would be 11:50; the new process did not sleep it out
+    # 07:50 + 240 min would be 11:50; the new process did not sleep it out.
+    # WO-2035: a Vimeo block pauses the Vimeo Whisper lane too.
     assert out["blocks"] == [
         (
             datetime(2026, 12, 14, 7, 50, 21),
             datetime(2026, 12, 14, 10, 17, 41),
-            snap.LANE_VIMEO,
+            lane,
         )
+        for lane in (snap.LANE_VIMEO, snap.LANE_VIMEO_AUDIO)
     ]
     now = datetime(2026, 12, 14, 11, 0)
     assert snap.last_restart(out["restarts"], since, now) == out["restarts"][0]
@@ -668,14 +670,19 @@ def test_vimeo_audio_lane_judged_on_its_own_blocks_and_work():
     ]
     out = snap.parse_log(lines, "vimeo_drip", since)
     audio_blocks = [b for b in out["blocks"] if b[2] == snap.LANE_VIMEO_AUDIO]
-    # a Vimeo caption block does not pause the Whisper lane; a whole-process
-    # block does
+    # WO-2035: a Vimeo block pauses the Whisper lane too (it now waits on
+    # vimeo_blocked_until), and so does a whole-process block
     assert audio_blocks == [
+        (
+            datetime(2026, 12, 14, 7, 50, 21),
+            datetime(2026, 12, 14, 11, 50, 21),
+            snap.LANE_VIMEO_AUDIO,
+        ),
         (
             datetime(2026, 12, 14, 8, 0),
             datetime(2026, 12, 14, 8, 15),
             snap.LANE_VIMEO_AUDIO,
-        )
+        ),
     ]
     work_from = snap.vimeo_audio_work_from
     assert work_from(out["turns"], {"gated-a", "gated-b"}, since) == datetime(
@@ -865,3 +872,57 @@ def test_wo2025_too_few_workable_hours_is_gray_not_red():
         full=_window(work_hours=0.4), since_restart=None, restarted_at=None
     )
     assert colour == "red"
+
+
+# ---- WO-2035: the Vimeo audio lane is graded on its gap, not a cap --------
+# Synthetic lines in the shape youtube_drip.py writes since WO-2035 (no live
+# drip has run the new code yet); slugs are real Vimeo-queue pages.
+
+
+def test_wo2035_vimeo_audio_is_not_a_capped_lane():
+    assert snap.LANE_VIMEO_AUDIO not in snap.CAPPED_LANES
+    assert snap.DEFAULT_VIMEO_AUDIO_PER_DAY is None
+
+
+def test_wo2035_gap_waiting_note_is_idle_until_the_gap_ends():
+    line = (
+        "[2026-12-17 05:00:10] waiting  no lane has work -- vimeo: next Vimeo"
+        " turn allowed at 2026-12-17 05:04; vimeo-audio: 20 queued, next Vimeo"
+        " turn allowed at 2026-12-17 05:04 (at least 5 min apart, longer after a"
+        " turn with more requests); checking again every 4 min (next"
+        " 2026-12-17 05:04)"
+    )
+    w = snap.parse_wait_line(line)
+    for word in ("vimeo", "vimeo-audio"):
+        why, until = snap.wait_note_idle(word, w["notes"][word], w)
+        assert why == "gap"
+        assert until >= datetime(2026, 12, 17, 5, 5)
+
+
+def test_wo2035_start_lines_are_parsed_and_graded():
+    since = datetime(2026, 12, 17, 0, 0)
+    lines = [
+        "[2026-12-17 06:00:00] vimeo-audio START    gander-nl-a -- try 1 of 3",
+        "[2026-12-17 06:20:00] vimeo-audio INGESTED gander-nl-a -- 300 segments",
+        "[2026-12-17 06:25:00] vimeo-audio START    easton-ct-b -- try 1 of 3",
+        "[2026-12-17 06:55:00] vimeo-audio FAILED   easton-ct-b -- ffprobe couldn't",
+    ]
+    out = snap.parse_log(lines, "vimeo_drip", since)
+    assert [i for _t, i in out["starts"]] == ["page:gander-nl-a", "page:easton-ct-b"]
+    ends = [(t, i) for t, ln, i in out["downloads"] if ln == snap.LANE_VIMEO_AUDIO]
+    g = snap.gap_grade(
+        starts=out["starts"],
+        ends=ends,
+        gap=300,
+        start=datetime(2026, 12, 17, 6, 0),
+        end=datetime(2026, 12, 17, 7, 0),
+        up_from=datetime(2026, 12, 17, 6, 0),
+        up_to=datetime(2026, 12, 17, 7, 0),
+        blocked=[],
+        not_workable=[],
+        work_waiting=True,
+    )
+    # busy 06:00-06:20 and 06:25-06:55: 50 of the 60 minutes
+    assert g["work_done"] == 2
+    assert g["work_hours"] == 1.0
+    assert g["eff"] == 0.83

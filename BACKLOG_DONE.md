@@ -72699,6 +72699,51 @@ The cut-off is 0.25, with at least 50 words. Fridley is the closest case: a Dutc
 **Still true.** The YouTube drip needs a restart on this code.
 
 
+## [Done 2026-12-17] WO-2035: the Vimeo Whisper lane is paced by a gap, not a daily cap; failed pages get at most 3 tries; covered governments are skipped; a Vimeo refusal is a block
+
+**What was asked and why.** Ryan, 2026-12-17: "let's remove the cap and just make the rate limit one attempt every 5 minutes. Then look into all the suggestions you just made to fix things (like limits on retries of failed videos)". Then: "we only need one meeting per gov and only govs that aren't already in the archive with at least one meeting. If any of our failed vimeo files already have archive coverage, we can just drop them". The lane spent its 6-a-day cap between 00:12 and 00:44 and then sat idle with 21 meetings queued. 3 of the 6 went to Hamburg MI pages that had already failed on 2026-12-14.
+
+**How a failed page came back (from the log and the code at each start).** A process keeps the code it started with.
+
+| Time | Process code | What happened |
+|---|---|---|
+| 2026-12-14 15:26-15:34 | WO-1997 (#2256, started 10:17) | Hamburg's 3 pages failed. The failure path recorded them in `vimeo_audio_done`, removed them from the Whisper queue, and handed them back to the captions lane with a 4-hour set-aside |
+| 2026-12-14 19:30-19:38 | same | The captions lane tried them again. WO-1997's hand-off did not check `vimeo_audio_done`, so it queued all 3 for Whisper again |
+| 2026-12-15 08:49 and 10:08 | WO-2021 (#2267) | WO-2021 added the check at the hand-off, but its pick did not skip pages in `vimeo_audio_done`. The 3 stale queue entries stayed |
+| 2026-12-17 00:19-00:26 | same process (WO-2026's pick filter, #2273, merged 12-16, never ran: no restart) | The pick took the 3 stale entries |
+
+Meriden's test clip was not a repeat: it was first tried at 00:15. The cause was the hand-back plus stale queue entries, not the start-up step: the Vimeo process has no start-up re-queue (`requeue_stuck_audio_on_start()` is YouTube-only).
+
+**Why the failures happened.** "No usable segments": Whisper's VAD filter removed every second of audio (about -63 dB). The audio is silent. "ffprobe couldn't read the media": the headless render gave no media URL, so the script probed the player page itself, an HTML page, twice.
+
+**Live finding during the work (2026-12-17 04:14 and 04:20).** With the cap off, Vimeo challenged the headless browser on Ludington and Gander, the first two turns after a 3.5-hour pause. The drip recorded both as pages failed for good. The coordinator stopped the drip and restored `state.json` from the 04:08 backup.
+
+**What changed.**
+
+| Change | Where |
+|---|---|
+| No daily cap. One Vimeo gate for both Vimeo lanes: at least 5 minutes from a turn's start (`--vimeo-audio-gap-seconds`), plus 100 s per Vimeo request the turn made (`VIMEO_SECONDS_PER_REQUEST`). Kept in `state.json` (`vimeo_next_turn_at`) | `youtube_drip.py` |
+| `--vimeo-audio-per-day` kept as an optional cap (default none), so the running command line still parses | `youtube_drip.py` |
+| A page stays with the Whisper lane until final. Silent audio: final after 1 try. Any other failure: a strike, retried after a day, final after 3 | `_reap_vimeo_audio()` |
+| On start, pages Whisper finished leave the queue and are marked done for the captions lane | `_tidy_vimeo_audio_state()` |
+| A page whose government has another page with a good transcript is dropped; one page per government stays queued, the rest held | `_vimeo_audio_admit()`, `_vimeo_audio_apply_coverage()`, `fetch_covered_gov_pages()` |
+| Media 401/403/429, any 429, or the headless browser challenged on 2 pages in a row is a Vimeo block (the existing ladder); no strike | `_vimeo_refusal()` |
+| Each Vimeo request is recorded per turn | `vimeo.record_vimeo_requests()` |
+| No ffprobe of the player page when there is no media URL | `transcribe_backlog_locally.py` |
+| The dashboard grades the lane on its busy share of the hours it could work; diagnose knows the "gap" wait | `drip_dashboard_snapshot.py`, `drip_diagnose.py` |
+
+**Vimeo requests in one Whisper turn.** Page-level requests only. The headless render also loads the player's own scripts.
+
+| Turn | Before WO-2035 | After |
+|---|---|---|
+| Refused (04:14, 04:20) | 5: oEmbed, plain player page (401), headless render (challenged), ffprobe of the player page twice (401) | 3, then a back-off |
+| Worked (00:12-00:44) | 3 (oEmbed, plain 401, headless) plus the media: 1 ffprobe of the manifest and 1 ffmpeg read per 15-minute chunk, each reading the HLS manifest and its segments | the same |
+
+**Coverage on 2026-12-17 (live Archive, read-only).** 8,932 governments had a page with a good transcript. Of the 21 queued pages, 3 are covered (Washington NC, Beekman NY, Floyd County VA). Hamburg MI is covered by 2 pages. No two queued pages share a government. Ludington's page has the placeholder `rtr:unknown:vimeo.com`, so it is neither dropped nor held.
+
+**Checked.** `tests/test_youtube_drip_wo2035.py` runs the lane through `tick()` with a fake clock: the gap (also across a restart), no cap, a longer gap after a turn with more requests, silent audio final, 3 strikes for ffprobe, no re-queue at start, coverage and duplicates, the coverage list unreadable, media refusal and two headless challenges as blocks, the 429 ladder, and the early wake. The texts come from the real log (`tests/fixtures/youtube_drip/wo2035_vimeo_audio_excerpt.log`).
+
+**Still true.** The Vimeo drip needs a restart on this code. The pace is a starting point: Vimeo's 04:14 challenge came after a 3.5-hour pause, so pace alone may not explain it. See `BACKLOG.md`'s Vimeo Whisper entry.
 ## [Done 2026-12-17] WO-2034: 23 of the last 26 parked lines with no `gov_id` identified from their own pages
 
 **What was done.** WO-2031 left 26 lines in `scripts/tier3_long_meetings_deferred.txt` with no `gov_id`. Each line's own page was fetched once, 4 seconds apart, with `youtube_fetch_guard` installed (no YouTube or Vimeo line was in the set). Evidence came from the meeting page, the host's Granicus RSS feed title, the CivicClerk event API (`<tenant>.api.civicclerk.com/v1/Events/<id>`), Town Hall Streams' `town.php?id=<location>` page, and, for Whiteville, the agenda PDF on the clip itself. Every `gov_id` is the registry's answer for the name and state the evidence gave (`resolve_government()`); none was typed in.

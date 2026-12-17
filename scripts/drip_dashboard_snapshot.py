@@ -43,10 +43,17 @@ handed to Whisper) is useful work, not a repeat. The drip's own "waiting"
 lines (WO-2021) say when the Vimeo lanes had nothing they could do (every
 item left set aside, until the drip's next check after it comes back);
 those stretches are left out of the hours they are graded on. The two
-audio lanes are graded on downloads made against their daily cap: the
+YouTube audio lane is graded on downloads made against its daily cap: the
 hours after the day's cap was used are left out, and a day whose cap was
 used expects only the slots it had left. Each lane row lists the
 stretches left out as "not_workable", which drip_diagnose.py reads.
+
+WO-2035 (the Vimeo audio lane has no daily cap): its limit is a gap of at
+least --vimeo-audio-gap-seconds (default 300) between Vimeo turns, and one
+Whisper job at a time. It is graded on how much of the time it could work
+was spent running a job or waiting out that gap after a start ("vimeo-audio
+START" lines). Time it waited out a longer gap (a turn with many requests),
+a Vimeo block, or an empty queue is left out.
 
 It makes no request to YouTube or Vimeo: it installs
 scripts/youtube_fetch_guard before importing the drip's own line classifier.
@@ -104,7 +111,8 @@ ROBOTS_REL = "scripts/vimeo_robots_disallowed_queue.txt"
 DEFAULT_SPACING = 180.0
 DEFAULT_JITTER = 60.0
 DEFAULT_AUDIO_PER_DAY = 3
-DEFAULT_VIMEO_AUDIO_PER_DAY = 3
+DEFAULT_VIMEO_AUDIO_PER_DAY = None  # WO-2035: no cap; the gap is the limit
+DEFAULT_VIMEO_AUDIO_GAP = 300.0
 
 # WO-2001: the Render workers' capacity, in audio chunks a day. A MEASURED
 # FLOOR, not a limit: the most chunks the two workers finished in one day
@@ -139,6 +147,10 @@ SET_ASIDE_RE = re.compile(
     r" \(first back at (\d{4}-\d{2}-\d{2} \d{2}:\d{2})\)"
 )
 CAP_RE = re.compile(r"daily cap of (\d+) used")
+# WO-2035: "vimeo-audio: 21 queued, next Vimeo turn allowed at 2026-12-17
+# 04:13 (at least 5 min apart, ...)" and the vimeo lane's "next Vimeo turn
+# allowed at ..."
+GAP_RE = re.compile(r"next Vimeo turn allowed at (\d{4}-\d{2}-\d{2} \d{2}:\d{2})")
 # WO-2025: youtube_drip.NO_DOWNLOAD_SKIP_PREFIXES (WO-1992): an audio skip
 # with this detail was dropped before any download, so it used no daily
 # slot. A test keeps the two equal.
@@ -153,8 +165,8 @@ NO_DOWNLOAD_SKIP_PREFIXES = (
 LANE_YT = "YouTube"
 LANE_AUDIO = "YouTube audio downloads"
 LANE_VIMEO = "Vimeo"
-# WO-1997: gated Vimeo videos sent to local Whisper. Its own bottleneck: a
-# daily download budget separate from YouTube's (--vimeo-audio-per-day).
+# WO-1997: gated Vimeo videos sent to local Whisper. Its own bottleneck:
+# since WO-2035 a gap between Vimeo turns and one Whisper job at a time.
 LANE_VIMEO_AUDIO = "Vimeo audio downloads"
 LANE_DIRECT = "Direct files"
 LANE_RENDER = "Render workers"
@@ -171,8 +183,9 @@ LANES = (
 # WO-2025: the lane word in a waiting line -> the dashboard lane whose idle
 # hours it explains (the direct lane has its own reading, WO-2023)
 WAIT_LANES = {"vimeo": LANE_VIMEO, "vimeo-audio": LANE_VIMEO_AUDIO}
-# WO-2025: the lanes whose bottleneck is a daily download cap
-CAPPED_LANES = (LANE_AUDIO, LANE_VIMEO_AUDIO)
+# WO-2025: the lanes whose bottleneck is a daily download cap. WO-2035: the
+# Vimeo audio lane left it (graded by gap_grade() instead).
+CAPPED_LANES = (LANE_AUDIO,)
 
 # ---- queues: (name, lane, unit), in PRECEDENCE order ----------------------
 
@@ -340,9 +353,12 @@ BLOCK_LANE = {
     "direct_drip": {"blocked_until": LANE_DIRECT},
 }
 # WO-2004: a block that also pauses another lane of the same process. The
-# Vimeo Whisper lane (lane_vimeo_audio) never reads vimeo_blocked_until; only
-# the whole-process blocked_until (tick()) stops it.
-BLOCK_ALSO = {("vimeo_drip", "blocked_until"): LANE_VIMEO_AUDIO}
+# Vimeo Whisper lane stops for the whole-process blocked_until (tick()), and
+# since WO-2035 for a Vimeo block (vimeo_blocked_until) too.
+BLOCK_ALSO = {
+    ("vimeo_drip", "blocked_until"): LANE_VIMEO_AUDIO,
+    ("vimeo_drip", "vimeo_blocked_until"): LANE_VIMEO_AUDIO,
+}
 
 
 _URL_RE = re.compile(r"https?://[^\s)'\"]+")
@@ -431,6 +447,7 @@ def parse_log(
     blocks: list[tuple[datetime, datetime, str]] = []
     restarts: list[datetime] = []
     downloads: list[tuple[datetime, str, str]] = []
+    starts: list[tuple[datetime, str]] = []
     waits: list[dict] = []
     pending_fetch: list[int] = []  # second fetches waiting for their verdict
     lead_channels = lead_channels or {}
@@ -470,6 +487,14 @@ def parse_log(
         wait = parse_wait_line(line)
         if wait is not None:
             waits.append(wait)
+            continue
+        if (
+            folder == "vimeo_drip"
+            and m.group(2) == "vimeo-audio"
+            and m.group(3) == "START"
+        ):
+            # WO-2035: when a Vimeo Whisper job (and its download) started
+            starts.append((ts, "page:" + rest.strip().split(" ", 1)[0]))
             continue
         dl = download_event(folder, m.group(2), m.group(3), rest)
         if dl is not None:
@@ -520,6 +545,7 @@ def parse_log(
         "blocks": clipped,
         "restarts": restarts,
         "downloads": downloads,
+        "starts": starts,
         "waits": waits,
     }
 
@@ -599,7 +625,14 @@ def wait_note_idle(word: str, note: str, wait: dict) -> tuple[str, datetime | No
       why "set aside"  every item left was set aside after a try
           "all done"   every wanted page is done
           "empty"      its queue is empty, or every queued item set aside
-          "cap"        the daily download cap is used"""
+          "cap"        the daily download cap is used (optional for Vimeo
+                       since WO-2035)
+          "gap"        waiting out the gap between Vimeo turns (WO-2035)"""
+    gap = GAP_RE.search(note)
+    if word in ("vimeo", "vimeo-audio") and gap:
+        # WO-2035: waiting out the gap between Vimeo turns, until then
+        back = datetime.strptime(gap.group(1), "%Y-%m-%d %H:%M")
+        return "gap", _first_check_after(wait, back + timedelta(minutes=1))
     if word == "vimeo":
         if note.endswith("all done"):
             return "all done", None
@@ -768,6 +801,69 @@ def capped_grade(
     }
 
 
+def gap_grade(
+    *,
+    starts: list[tuple[datetime, str]],
+    ends: list[tuple[datetime, str]],
+    gap: float,
+    start: datetime,
+    end: datetime,
+    up_from: datetime | None,
+    up_to: datetime | None,
+    blocked: list[tuple[datetime, datetime]],
+    not_workable: list[tuple[datetime, datetime]],
+    work_waiting: bool,
+) -> dict:
+    """WO-2035: the measures of the Vimeo audio lane, whose limit is one
+    Whisper job at a time and a gap of `gap` seconds from one Vimeo turn's
+    start to the next. Over [start, end], each job is busy from its START
+    line to its outcome line (or to `end` while it runs), and at least
+    `gap` after its start. The hours it could work are the up, unblocked
+    hours with work waiting, less `not_workable` (an empty queue, a longer
+    gap after a turn with many requests). Efficiency is the busy share of
+    those hours: 100% means it started the next job as soon as the gap and
+    the last job allowed. Work done is the jobs started."""
+    hours, blocked_h = hours_with_work(
+        start=start,
+        end=end,
+        up_from=up_from,
+        up_to=up_to,
+        blocked=blocked,
+        work_waiting=work_waiting,
+        not_workable=not_workable,
+    )
+    busy = []
+    for ts, item in sorted(starts):
+        done_at = next((t for t, i in sorted(ends) if i == item and t >= ts), None)
+        stop = max(done_at or end, ts + timedelta(seconds=gap))
+        busy.append((ts, min(stop, end)))
+    lo = max(start, up_from) if up_from else start
+    hi = min(end, up_to) if up_to else end
+    used_s = 0.0
+    if hi > lo:
+        used_s = _overlap_seconds(busy, lo, hi) - _overlap_seconds(
+            [
+                (max(a, c), min(b, d))
+                for a, b in busy
+                for c, d in list(blocked) + list(not_workable)
+                if min(b, d) > max(a, c)
+            ],
+            lo,
+            hi,
+        )
+    used_h = min(max(0.0, used_s) / 3600, hours)
+    done = sum(1 for ts, _ in starts if start <= ts <= end)
+    eff = round(used_h / hours, 2) if hours >= 1 else None
+    return {
+        "work_hours": round(hours, 1),
+        "blocked_hours": blocked_h,
+        "work_done": done,
+        "expected": round(hours, 1),
+        "busy_hours": round(used_h, 1),
+        "eff": eff,
+    }
+
+
 def parse_log_lines(
     lines, folder: str, since: datetime, lead_channels: dict | None = None
 ) -> tuple[
@@ -810,7 +906,14 @@ def useful_work(
 def read_log(folder: str, since: datetime) -> dict:
     path = STATE_ROOT / folder / "drip.log"
     if not path.exists():
-        return {"turns": [], "blocks": [], "restarts": [], "downloads": [], "waits": []}
+        return {
+            "turns": [],
+            "blocks": [],
+            "restarts": [],
+            "downloads": [],
+            "starts": [],
+            "waits": [],
+        }
     channels = (
         load_lead_channels(STATE_ROOT / folder / "leads_results.jsonl")
         if folder == "youtube_drip"
@@ -876,6 +979,7 @@ def parse_process_line(line: str) -> tuple[list[str], dict]:
         "spacing": _flag(line, "spacing-seconds"),
         "audio_per_day": _flag(line, "audio-per-day"),
         "vimeo_audio_per_day": _flag(line, "vimeo-audio-per-day"),
+        "vimeo_audio_gap": _flag(line, "vimeo-audio-gap-seconds"),
     }
 
 
@@ -1751,14 +1855,15 @@ def main() -> int:
     spacing_default = getattr(drip_mod, "SPACING_SECONDS", DEFAULT_SPACING)
     jitter = getattr(drip_mod, "SPACING_JITTER_SECONDS", DEFAULT_JITTER)
     audio_per_day = getattr(drip_mod, "AUDIO_DOWNLOADS_PER_DAY", DEFAULT_AUDIO_PER_DAY)
-    vimeo_audio_per_day = getattr(
-        drip_mod, "VIMEO_AUDIO_DOWNLOADS_PER_DAY", DEFAULT_VIMEO_AUDIO_PER_DAY
+    vimeo_audio_gap = getattr(
+        drip_mod, "VIMEO_AUDIO_MIN_GAP_SECONDS", DEFAULT_VIMEO_AUDIO_GAP
     )
 
     all_turns: list[tuple[datetime, str, str, str, str]] = []
     blocks: list[tuple[datetime, datetime, str]] = []
     restarted: dict[str, datetime | None] = {}
     downloads: dict[str, list[tuple[datetime, str]]] = {}
+    vimeo_starts: list[tuple[datetime, str]] = []
     not_workable: dict[str, list[tuple[datetime, datetime, str]]] = {}
     for folder in ("youtube_drip", "vimeo_drip", "direct_drip"):
         parsed = read_log(folder, since)
@@ -1767,6 +1872,8 @@ def main() -> int:
         restarted[folder] = last_restart(parsed["restarts"], since, now)
         for ts, lane, item in parsed["downloads"]:
             downloads.setdefault(lane, []).append((ts, item))
+        if folder == "vimeo_drip":
+            vimeo_starts += parsed.get("starts") or []
         # WO-2025: what the drip's own "waiting" lines say about idle hours
         for lane, spans in wait_idle_intervals(
             parsed["waits"], parsed["turns"], parsed["restarts"], now
@@ -2068,7 +2175,9 @@ def main() -> int:
     # WO-2004: the running process's own flags, else the drip's constants
     yt_spacing = proc("captions").get("spacing") or spacing_default
     audio_cap = proc("audio").get("audio_per_day") or audio_per_day
-    vimeo_audio_cap = proc("vimeo").get("vimeo_audio_per_day") or vimeo_audio_per_day
+    # WO-2035: the Vimeo audio lane's limit is its gap; a cap is optional
+    vimeo_gap = proc("vimeo").get("vimeo_audio_gap") or vimeo_audio_gap
+    vimeo_audio_cap = proc("vimeo").get("vimeo_audio_per_day")
 
     # lane -> (process word, log folder, state, state block keys, bottleneck,
     #          unit)
@@ -2102,10 +2211,16 @@ def main() -> int:
             "vimeo",
             "vimeo_drip",
             vimeo_state,
-            # WO-2004: lane_vimeo_audio never reads vimeo_blocked_until
-            ("blocked_until",),
-            f"At most {vimeo_audio_cap:.0f} Vimeo audio downloads a day "
-            "(its own budget, not YouTube's)",
+            # WO-2035: a Vimeo block pauses it too
+            ("vimeo_blocked_until", "blocked_until"),
+            "One Vimeo Whisper job at a time, with at least "
+            f"{vimeo_gap / 60:.0f} minutes from one Vimeo turn's start to the "
+            "next (longer after a turn with many requests); "
+            + (
+                f"also at most {vimeo_audio_cap:.0f} a day"
+                if vimeo_audio_cap
+                else "no daily cap"
+            ),
             "audio downloads",
         ),
         LANE_DIRECT: (
@@ -2122,7 +2237,7 @@ def main() -> int:
         LANE_YT: {LANE_YT},
         LANE_AUDIO: {LANE_YT, LANE_AUDIO},  # a YouTube block pauses audio too
         LANE_VIMEO: {LANE_VIMEO},
-        # WO-2004: only a whole-process block (BLOCK_ALSO) pauses it
+        # WO-2004/WO-2035: a whole-process or Vimeo block (BLOCK_ALSO)
         LANE_VIMEO_AUDIO: {LANE_VIMEO_AUDIO},
         LANE_DIRECT: {LANE_DIRECT},
     }
@@ -2186,7 +2301,9 @@ def main() -> int:
             if lane == LANE_AUDIO:
                 capacity: float | None = float(audio_cap)
             elif lane == LANE_VIMEO_AUDIO:
-                capacity = float(vimeo_audio_cap)
+                # WO-2035: the most jobs the gap allows a day (a ceiling;
+                # Whisper's own time is the usual limit)
+                capacity = round(86400 / vimeo_gap, 1)
             else:
                 capacity = turns_capacity(word)
             # WO-2023: the direct lane too. Its hours with no turn at all
@@ -2247,6 +2364,7 @@ def main() -> int:
                     "set aside": "every item left was set aside after a try",
                     "all done": "every wanted page was done",
                     "empty": "its queue was empty or all set aside",
+                    "gap": "it was waiting out a longer gap between Vimeo turns",
                     "cap": "",
                 }
                 whys += [words[k] for k in sorted(kinds) if words.get(k)]
@@ -2266,6 +2384,42 @@ def main() -> int:
                 if late:
                     lo = work_from  # WO-2004: no work was waiting before it
                 out_h, note = left_out(lo)
+                if lane == LANE_VIMEO_AUDIO and lo is not None:
+                    gg = gap_grade(
+                        starts=vimeo_starts,
+                        ends=downloads.get(lane, []),
+                        gap=vimeo_gap,
+                        start=lo,
+                        end=now,
+                        up_from=lo,
+                        up_to=up_to,
+                        blocked=lane_blocks,
+                        not_workable=out_spans,
+                        work_waiting=work_waiting,
+                    )
+                    if gg["busy_hours"]:
+                        note += (
+                            f" Busy (a Whisper job, or the gap after a start) for"
+                            f" {gg['busy_hours']:.1f} of {gg['work_hours']:.1f}"
+                            " hours it could work."
+                        )
+                    return {
+                        "hours": round((now - start).total_seconds() / 3600, 1),
+                        "work_hours": gg["work_hours"],
+                        "blocked_hours": gg["blocked_hours"],
+                        "idle": 0,
+                        "turns": raw,
+                        "work_done": gg["work_done"],
+                        "expected": gg["expected"],
+                        "eff": gg["eff"],
+                        "capacity_per_day": capacity,
+                        "waiting": waiting_for_light,
+                        "running": is_running,
+                        "unit": unit,
+                        "work_from": work_from if late else None,
+                        "left_out_hours": round(out_h, 1),
+                        "note": note.strip(),
+                    }
                 if lane in CAPPED_LANES and lo is not None:
                     cg = capped_grade(
                         downloads=downloads.get(lane, []),

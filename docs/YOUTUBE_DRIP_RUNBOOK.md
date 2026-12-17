@@ -15,7 +15,7 @@ all three jobs, slowly and steadily, so YouTube never sees a burst:
 | captions | pages on the site waiting for a transcript | asks YouTube for the video's captions and puts them on the page; if the channel disabled captions, marks the page so nobody asks again | one page every 3–4 minutes |
 | feed | the YouTube lines in `scripts/tier3_auto_transcription_queue.txt` (the GitHub feed leaves these alone, WO-1064) | turns each into a site page (same checks as the GitHub feed). The transcript comes in the same step when YouTube has one (and then there is no length check, WO-1991); the captions lane catches the ones that missed | same budget |
 | audio | readers' "Request Transcript from Audio" presses on YouTube meetings first (WO-1969), then pages whose video plays but whose captions could not be used (WO-2005: captions disabled or an empty track; not a removed/private video, a live event that has not started, or a timeout). The captions lane takes an English track first (any variant, such as en-US), else a track in a language the government meets in: French for Quebec, New Brunswick and French-majority Ontario, Spanish for Puerto Rico (WO-2029, read from the page's `gov_id`). When every track's label is unexpected, the lane fetches the first track anyway (the one fetch it always made) and reads the text: if it is plainly English (`looks_like_english()`), it is kept with language `en`, because YouTube's label can be wrong (two real pages had English text labelled `ru`). Otherwise the video comes here: on 2026-12-14 the old any-language rule saved 7 English meetings whose YouTube auto-captions had misheard them as Dutch, Spanish or Thai. On start the drip also queues a page whose saved captions were in such a language and that the Archive wants again (marked garbled). On every start the drip queues pages the captions lane already tried for a Whisper reason, and gives pages that failed only for lack of English captions back to the captions lane once. It reads the Archive and its own logs for this, with no YouTube request; two start lines in `drip.log` give the counts | downloads the audio and transcribes it with Whisper on this Mac | at most 3 downloads a day (raise only after a week without a block); at most 1 of the 3 goes to reader requests. A page skipped before any download (no media found) does not use a slot (WO-1992). When a page's own source has no media, the lane uses the page's stored YouTube video instead. On start the drip also gives each page skipped that way before 2026-12-11 one more try, once (WO-2010; `audio_prefix_retried` in the state file; a `drip.log` start line names the pages) |
-| vimeo | pages on the site waiting for a transcript, `video_format=vimeo` (WO-1147, 2026-09-27, **opt-in — not in the default `--lanes`**) | resolves the video locally through the Vimeo adapter, the same way a real browser would, and either puts the real captions on the page or records a permanent "no captions" marker. **WO-1997**: Vimeo's human check on one video no longer pauses the lane (only an HTTP 429 does). That video is checked against robots.txt first; if every path is disallowed it goes to `scripts/vimeo_robots_disallowed_queue.txt`; captions the headless browser reads are kept; with none, it goes to the Vimeo Whisper lane (`vimeo-audio` in the log), whose budget is `--vimeo-audio-per-day` (default 3), separate from YouTube's `--audio-per-day` | its own process and its own gap (default 180s) |
+| vimeo | pages on the site waiting for a transcript, `video_format=vimeo` (WO-1147, 2026-09-27, **opt-in — not in the default `--lanes`**) | resolves the video locally through the Vimeo adapter, the same way a real browser would, and either puts the real captions on the page or records a permanent "no captions" marker. **WO-1997**: Vimeo's human check on one video no longer pauses the lane (only an HTTP 429 does). That video is checked against robots.txt first; if every path is disallowed it goes to `scripts/vimeo_robots_disallowed_queue.txt`; captions the headless browser reads are kept; with none, it goes to the Vimeo Whisper lane (`vimeo-audio` in the log). See "The Vimeo Whisper lane (WO-2035)" below for its pace, its retry limits and its one-page-per-government rule | its own process and its own gap (default 180s); both Vimeo lanes share one Vimeo gate (below) |
 | direct | the non-YouTube, non-Vimeo lines in `scripts/tier3_auto_transcription_queue.txt` (WO-1168, 2026-09-29, **opt-in — not in the default `--lanes`**) | turns each into a site page the same way the `feed` lane does, straight from this Mac's office connection — only while the cloud workers have fewer than `--direct-low-water` (default 10) non-YouTube, non-Vimeo pages still waiting for a transcript | its own process and gap (default 180s, as before); makes no YouTube request |
 
 ## One gate, three processes (WO-1990)
@@ -153,10 +153,11 @@ It keeps its memory in `~/.rtr/youtube_drip/`:
 | File | What it is |
 |---|---|
 | `drip.log` | every page, every block, timestamped |
-| `state.json` | what is done, what is queued, current block; survives restarts — now also holds the vimeo lane's own `vimeo_done`/`vimeo_blocked_until`/`vimeo_block_level` keys, kept entirely separate from the YouTube-family ones, and (WO-1997) `vimeo_audio_queue`/`vimeo_audio_done` for the Vimeo Whisper lane; a `vimeo_done` value of `robots_disallowed` or `needs_audio` says where that video went |
+| `state.json` | what is done, what is queued, current block; survives restarts — now also holds the vimeo lane's own `vimeo_done`/`vimeo_blocked_until`/`vimeo_block_level` keys, kept entirely separate from the YouTube-family ones, and (WO-1997) `vimeo_audio_queue`/`vimeo_audio_done` for the Vimeo Whisper lane; a `vimeo_done` value of `robots_disallowed` or `needs_audio` says where that video went. WO-2035 adds `vimeo_next_turn_at`, `vimeo_audio_last_start_at`, `vimeo_headless_challenge_streak`, `vimeo_audio_held` and `vimeo_audio_dropped` (see below) |
 | `daily_status.csv` | one line per day: captions ingested / marked / failed, fed ok / skipped / needing identity review, dead videos, audio done / failed, blocks, and (WO-1147) vimeo ingested / marked / failed / blocks in their own columns — a Vimeo challenge bumps `vimeo_blocks`, never the shared `blocks` column |
 | `fed_pages.csv` | one row per page the feed lane created, with the government the Archive keyed it to and whether a human should check it |
 | `dead_videos.csv` | one row per removed video with the channel's newest streams, for a human to pick a replacement meeting from |
+| `vimeo_coverage.json` | Vimeo process only (WO-2035): which governments the Archive already covers, read at most every 12 hours |
 | `lock` | stops a second copy starting on this Mac |
 
 Stop it with Ctrl-C; start it again the same way. It resumes.
@@ -341,6 +342,78 @@ with the backlog, and the daily total is still 3. The page tells the reader
 no date. `drip.log` marks these jobs `audio-req`. If the Archive does not
 answer that list, the lane logs a warning and works the backlog as before.
 
+## The Vimeo Whisper lane (WO-2035)
+
+Ryan, 2026-12-17: "remove the cap and just make the rate limit one attempt
+every 5 minutes". The lane had a daily cap. On 2026-12-17 it spent all 6
+slots between 00:12 and 00:44, then sat idle with 21 meetings queued.
+
+**Pace: one Vimeo gate.** Both Vimeo lanes (`vimeo` captions and
+`vimeo-audio`) wait on the same gate. A turn starts at least 5 minutes
+after the previous Vimeo turn started (`--vimeo-audio-gap-seconds`,
+default 300), whatever its outcome. A turn that made more Vimeo requests
+waits longer: 100 seconds per request from the turn's start
+(`VIMEO_SECONDS_PER_REQUEST`). The usual Whisper turn makes 3 page
+requests (oEmbed, the plain player page, the headless render), which
+comes to the same 5 minutes. The media download itself happens inside
+the job, and only one job runs at a time. The gate is in `state.json`
+(`vimeo_next_turn_at`), so a restart keeps it. There is no daily cap;
+`--vimeo-audio-per-day` still sets one if you want it.
+
+**A Vimeo refusal is a block, not a failed page.** The drip backs off on
+the Vimeo ladder (15 minutes, then 30, 1 hour, 2, 4) when:
+
+- the media download gets HTTP 401, 403 or 429;
+- any Vimeo request gets HTTP 429;
+- the headless browser is challenged on 2 pages in a row (either lane).
+
+A page caught in one of these keeps its place and gets no strike. One
+headless challenge alone is not a block (Vimeo challenges single videos),
+and the page waits for another day. The plain player page answering 401 is
+not a signal at all: it does that on nearly every page, also when the
+headless render works. Before WO-2035, a challenge on 2026-12-17 04:14 and
+04:20 was recorded as two pages failed for good.
+
+**No probe of the player page.** Vimeo's media URL only comes from the
+headless render. Without it, the Whisper script used to run ffprobe on the
+player page (an HTML page), twice; that can never work. It now stops
+there (`VIMEO_NO_MEDIA_URL_REASON` in `transcribe_backlog_locally.py`).
+
+**Retry limits.** A page stays with the Whisper lane until its result is
+final, and is never handed back to the captions lane:
+
+| Result | What happens |
+|---|---|
+| Ingested | done |
+| Whisper found no speech in any chunk ("no usable segments") | failed for good after this one try: the audio is silent |
+| Any other failure (ffprobe, no media URL, a timeout, a raised job) | a strike; tried again after a day; failed for good after 3 |
+| A Vimeo refusal (above) | no strike; the drip backs off |
+
+On every start the drip removes from the Whisper queue any page Whisper
+already finished, and marks it done for the captions lane, so the
+`/internal/transcript-wanted` list cannot send it round again. A `drip.log`
+line, `vimeo-audio start: ...`, gives the counts.
+
+**One page per government, none for a covered one.** Ryan: "we only need
+one meeting per gov and only govs that aren't already in the archive with
+at least one meeting". Before a page is queued or picked for Whisper, the
+drip checks its `gov_id` against the Archive: if another page of that
+government has a good transcript, the page is dropped
+(`vimeo_audio_dropped`, `vimeo-audio DROPPED` in the log). "Good" is the
+Archive's own rule (`_has_good_transcript()`: real content, no garbled,
+hallucination, sparse or truncation warning). Only one page per government
+stays queued; the others wait in `vimeo_audio_held` until that one ends.
+A page with no `gov_id`, or an `rtr:unknown:<host>` placeholder, names no
+government (`COVERAGE_HANDOVER.md`), so it is never dropped or held. The
+coverage list is read from `GET /internal/export/pages?has_transcript=true`
+at most every 12 hours. If the Archive does not answer and there is no
+earlier list, the lane waits rather than spend a download.
+
+**Log lines.** `vimeo-audio START` (a job starts, with its try number),
+`INGESTED`, `FAILED` (with "try n of 3"), `REFUSED`, `DROPPED`, `HELD`,
+`QUEUED`. The dashboard grades the lane on how much of the time it could
+work it spent running a job or waiting out the gap after a start.
+
 **The feed lane skips Vimeo queue lines when the `vimeo` lane is off (WO-1961).** Fed Vimeo pages can only get captions from the `vimeo` lane, so without it the feed lane leaves those queue lines alone instead of creating pages that sit waiting. Add `vimeo` to `--lanes` and the feed lane takes them again.
 
 ## When to tell Ryan
@@ -363,6 +436,8 @@ answer that list, the lane logs a warning and works the backlog as before.
 --lanes captions,feed,audio,leads          run a subset (vimeo and direct are separate processes, see above)
 --spacing-seconds 180                      gap between turns (do not lower); the same for all three processes
 --audio-per-day 3                          audio downloads per day
+--vimeo-audio-gap-seconds 300              Vimeo process: at least this long between Vimeo turns (WO-2035)
+--vimeo-audio-per-day N                    Vimeo process: an optional daily cap on Vimeo Whisper jobs (default: none)
 --direct-low-water 10                      direct lane: feed while fewer than this many non-YouTube/non-Vimeo pages are waiting
 --model-size small                         Whisper model for the audio lane (default: sized from RAM)
 --dry-run                                  do everything except write to the site

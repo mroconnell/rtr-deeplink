@@ -74,8 +74,12 @@ tick retried five minutes later; the process never exits on one.
             path to which is disallowed goes to
             scripts/vimeo_robots_disallowed_queue.txt, its own lane),
             captions the headless browser read are kept, and a gated video
-            with no captions goes to the Vimeo Whisper path below, whose
-            daily budget (--vimeo-audio-per-day) is separate from YouTube's.
+            with no captions goes to the Vimeo Whisper path below
+            (`vimeo-audio` in the log). WO-2035: that path starts at most
+            one download every 5 minutes (--vimeo-audio-gap-seconds), with
+            no daily cap, skips a government the Archive already covers,
+            and gives a failed page at most 3 tries (1 when the audio was
+            silent).
             See BACKLOG.md's "Vimeo blocks Render" entry for why this
             exists at all: as of 2026-09-26, Render's own cloud IP gets a
             challenge page on every Vimeo caption fetch, the same
@@ -234,7 +238,44 @@ LOCAL_ROBOTS_DISALLOWED_BUFFER = (
 )
 # WO-1997: Whisper jobs a day for Vimeo videos behind the human check. Its
 # own counter (`vimeo_audio_downloads`), never YouTube's `audio_downloads`.
-VIMEO_AUDIO_DOWNLOADS_PER_DAY = 3
+# WO-2035 (Ryan, 2026-12-17): no daily cap any more. None means no cap;
+# --vimeo-audio-per-day still sets one, so an existing command line keeps
+# working. The limiter is the gap below.
+VIMEO_AUDIO_DOWNLOADS_PER_DAY: Optional[int] = None
+# WO-2035: at least this long between two Vimeo media download attempts,
+# measured from the previous attempt's start whatever its outcome. Kept in
+# state.json (`vimeo_audio_last_start_at`), so a restart keeps it. On
+# 2026-12-17 the 6-a-day cap was spent between 00:12 and 00:44 and the lane
+# then sat idle for 23 hours with 21 meetings queued.
+VIMEO_AUDIO_MIN_GAP_SECONDS = 300.0
+# WO-2035: a turn that makes more Vimeo requests waits longer. Each request
+# the turn made (oEmbed, the plain player page, the headless render, a
+# caption file; see vimeo.record_vimeo_requests()) pushes the next Vimeo
+# turn of either Vimeo lane this far past the turn's start. 3 requests, the
+# usual Whisper turn, come to the 5-minute gap. At midnight on 2026-12-17,
+# 6 turns in 32 minutes (about 18 such requests) drew no refusal.
+VIMEO_SECONDS_PER_REQUEST = 100.0
+# WO-2035: the headless browser challenged on this many Vimeo pages in a row
+# (either Vimeo lane) is a Vimeo block, not a fault of those pages. One
+# challenge alone is not: Vimeo challenges single videos (WO-1997).
+VIMEO_HEADLESS_CHALLENGES_FOR_BLOCK = 2
+_VIMEO_MEDIA_REFUSAL_RE = re.compile(r"(?:Server returned|HTTP error) (401|403|429)")
+# WO-2035: a Vimeo Whisper job that fails for a reason that may pass (ffprobe
+# could not read the media, a timeout, a raised job) is tried again, at most
+# once a day, and recorded as failed after this many tries. Whisper finding
+# no speech in any chunk ("no usable segments") is final at once: the audio
+# is silent and will not change. The same 3 as YouTube's AUDIO_MAX_STRIKES.
+VIMEO_AUDIO_MAX_STRIKES = 3
+VIMEO_AUDIO_RETRY_SECONDS = 24 * 3600.0
+VIMEO_AUDIO_SILENT_TEXT = "transcription produced no usable segments"
+# WO-2035 (Ryan): "we only need one meeting per gov and only govs that
+# aren't already in the archive with at least one meeting". Which
+# governments already have a page with a good transcript, read from the
+# Archive (GET /internal/export/pages?has_transcript=true, about 20 light
+# requests) and trusted this long. A failed read is retried after
+# VIMEO_COVERAGE_RETRY_SECONDS; meanwhile the last good read is used.
+VIMEO_COVERAGE_CACHE_SECONDS = 12 * 3600.0
+VIMEO_COVERAGE_RETRY_SECONDS = 900.0
 # WO-2021: a Vimeo video the lane sets aside is not asked for again the same
 # day: on 2026-12-14/15 the lane asked for the same challenged videos every
 # 4-8 hours, and every ask was challenged again.
@@ -1316,6 +1357,17 @@ def _empty_state() -> dict:
         # WO-1997: gated Vimeo videos waiting for Whisper, and their results.
         "vimeo_audio_queue": [],
         "vimeo_audio_done": {},
+        # WO-2035: when the last Vimeo media download attempt started (the
+        # 5-minute gap is measured from it); pages held back because another
+        # page of the same government is queued; pages dropped because the
+        # Archive already covers their government ({slug: reason}).
+        "vimeo_audio_last_start_at": 0.0,
+        # WO-2035: the one Vimeo gate both Vimeo lanes wait on (see
+        # VIMEO_SECONDS_PER_REQUEST), and the headless challenges in a row.
+        "vimeo_next_turn_at": 0.0,
+        "vimeo_headless_challenge_streak": 0,
+        "vimeo_audio_held": [],
+        "vimeo_audio_dropped": {},
         # WO-2026: audio-lane keys ("audio|slug", "vimeo-audio|slug") picked
         # today, so one page never takes two of the day's slots. Emptied at
         # rollover.
@@ -1453,10 +1505,28 @@ class Drip:
         cpu_threads: Optional[int],
         direct_low_water: int = DEFAULT_DIRECT_LOW_WATER,
         jitter: float = SPACING_JITTER_SECONDS,
-        vimeo_audio_per_day: int = VIMEO_AUDIO_DOWNLOADS_PER_DAY,
+        vimeo_audio_per_day: Optional[int] = VIMEO_AUDIO_DOWNLOADS_PER_DAY,
+        vimeo_audio_gap: float = VIMEO_AUDIO_MIN_GAP_SECONDS,
     ):
         self.state = state
         self.vimeo_audio_per_day = vimeo_audio_per_day
+        # WO-2035: the Vimeo Whisper lane's limiter (see the constant).
+        self.vimeo_audio_gap = vimeo_audio_gap
+        # WO-2035: {gov_id: [slugs of pages with a good transcript]} and when
+        # it was read; vimeo_coverage_path (set by run()) keeps it across a
+        # restart, so a restart does not walk the Archive again.
+        self._vimeo_coverage: Optional[Tuple[float, Dict[str, List[str]]]] = None
+        self._vimeo_coverage_failed_at = 0.0
+        self.vimeo_coverage_path: Optional[Path] = None
+        self._vimeo_tidied = False
+        # WO-2035: times a lane said it could work again (the Vimeo gap), so
+        # an idle tick sleeps until then rather than the full 15 minutes.
+        self._wake_at: List[float] = []
+        # WO-2035: set by sleep() when a Vimeo Whisper job ended before the
+        # turn was due; that tick runs only the Vimeo Whisper lane.
+        self._turn_due_at: Optional[float] = None
+        # WO-2035: a Vimeo refusal block is not the item's fault (no strike).
+        self._block_is_not_the_items = False
         self.jitter = jitter
         # WO-1990: one audio job at a time, running in the background after
         # its YouTube download. (page, source) of the running job.
@@ -1660,8 +1730,28 @@ class Drip:
         Vimeo page jumping this lane's own queue quickly is exactly the
         same win the feed lane already gets for YouTube, at zero extra
         bookkeeping cost."""
+        from app.platforms.vimeo import record_vimeo_requests
         from scripts import fetch_vimeo_transcripts as vimeo_fetch
 
+        # WO-2035: one Vimeo gate for both Vimeo lanes, and a Vimeo block
+        # (vimeo_blocked_until) holds this lane too, also across a restart.
+        d = self.state.data
+        now = time.time()
+        wait_until = max(
+            float(d.get("vimeo_next_turn_at") or 0),
+            float(d.get("vimeo_blocked_until") or 0),
+        )
+        if wait_until > now:
+            self._wait_notes["vimeo"] = (
+                f"next Vimeo turn allowed at {_clock(wait_until)}"
+                + (
+                    " (Vimeo refused a request)"
+                    if float(d.get("vimeo_blocked_until") or 0) > now
+                    else ""
+                )
+            )
+            self._wake_at.append(wait_until)
+            return False, None
         wanted = await vimeo_fetch._get_wanted(session)
         pages = [
             p for p in wanted if not self.state.is_deferred(f"vimeo|{p.get('slug')}")
@@ -1676,18 +1766,37 @@ class Drip:
             return False, None
         slug = page["slug"]
         self.current_item = f"vimeo|{slug}"
-        try:
-            result = await vimeo_fetch.process_one(session, page, dry_run=self.dry_run)
-        except Exception as e:
-            result = {
-                "slug": slug,
-                "status": "failed",
-                "detail": f"{type(e).__name__}: {e}",
-            }
+        self._vimeo_turn_started(now)
+        with record_vimeo_requests() as requests:
+            try:
+                result = await vimeo_fetch.process_one(
+                    session, page, dry_run=self.dry_run
+                )
+            except Exception as e:
+                result = {
+                    "slug": slug,
+                    "status": "failed",
+                    "detail": f"{type(e).__name__}: {e}",
+                }
+        self._vimeo_turn_counted(now, requests)
         status, detail = (
             result["status"],
             " ".join(str(result.get("detail") or "").split()),
         )
+        if status != "blocked":
+            # WO-2035: the headless browser challenged on two pages in a row
+            # (or a 429) is Vimeo refusing, not this page: the page is left
+            # as it was, to be tried after the back-off.
+            block = self._vimeo_refusal(requests, [])
+            if block:
+                self.current_item = None
+                self._block_is_not_the_items = True
+                return True, self._block(
+                    "vimeo_blocked_until",
+                    "vimeo_block_level",
+                    f"{slug}: {block}",
+                    counter_key="vimeo_blocks",
+                )
         if status == "blocked":
             # WO-1997: only a lane-wide signal (HTTP 429) reaches here now.
             return True, self._block(
@@ -1701,7 +1810,6 @@ class Drip:
             self.state.bump("vimeo_robots_disallowed")
             label = "ROBOTS"
         elif status == "needs_audio":
-            queue = self.state.data.setdefault("vimeo_audio_queue", [])
             whisper_done = self.state.data.setdefault("vimeo_audio_done", {})
             self.state.bump("vimeo_gated")
             label = "GATED"
@@ -1713,16 +1821,23 @@ class Drip:
                     f" ({whisper_done[slug]}); not tried again -- {detail}"
                 )
             else:
-                if not any(p.get("slug") == slug for p in queue):
-                    item = vimeo_audio_item(page)
-                    if result.get("gated_routes") == "both" or (
-                        "human check on both" in detail
-                    ):
-                        # WO-2021: no caption route is left, so a failed
-                        # Whisper try is final (see _reap_vimeo_audio).
-                        item["whisper_only"] = True
-                    queue.append(item)
-                detail = f"sent to the Vimeo Whisper path -- {detail}"
+                item = vimeo_audio_item(page)
+                if result.get("gated_routes") == "both" or (
+                    "human check on both" in detail
+                ):
+                    # WO-2021: no caption route is left. Since WO-2035 a
+                    # failed Whisper try stays with the Whisper lane either
+                    # way (see _reap_vimeo_audio); the flag is kept as a
+                    # record.
+                    item["whisper_only"] = True
+                # WO-2035: not queued if the government is covered, and
+                # held if another page of it is queued already.
+                why = await self._vimeo_audio_admit(session, item)
+                detail = (
+                    f"not sent to the Vimeo Whisper path ({why}) -- {detail}"
+                    if why
+                    else f"sent to the Vimeo Whisper path -- {detail}"
+                )
         elif status == "retry_later":
             # WO-1997: no polite route today (since WO-2021 only robots.txt
             # allowing a page nothing reads yet). Not "done": deferred at
@@ -1784,22 +1899,55 @@ class Drip:
         chose to serve reads the player's own HLS manifest
         (vimeo.capture_media_url()), and scripts/transcribe_backlog_locally
         .process_one() transcribes it, the same path the YouTube audio lane
-        uses. Its budget is its own (`vimeo_audio_downloads`, at most
-        --vimeo-audio-per-day), never YouTube's 3-a-day slots. Whisper runs
-        in the background as for YouTube; one job at a time."""
+        uses. Whisper runs in the background as for YouTube; one job at a
+        time.
+
+        WO-2035 (Ryan, 2026-12-17): "remove the cap and just make the rate
+        limit one attempt every 5 minutes". A download starts at least
+        `vimeo_audio_gap` seconds after the previous one started, whatever
+        that one's outcome; there is no daily cap unless
+        --vimeo-audio-per-day sets one. A Vimeo refusal (the vimeo lane's
+        block ladder) pauses this lane too. Before a pick, a page whose
+        government already has a page with a good transcript is dropped,
+        and only one page per government stays queued
+        (_vimeo_audio_apply_coverage)."""
         d = self.state.data
         queue = d.setdefault("vimeo_audio_queue", [])
+        now = time.time()
         if self._audio_task is not None:
             self._wait_notes["vimeo-audio"] = (
                 f"{len(queue)} queued, a Whisper job is running"
             )
             return False, None
-        if d["today"].get("vimeo_audio_downloads", 0) >= self.vimeo_audio_per_day:
+        if float(d.get("vimeo_blocked_until") or 0) > now:
             self._wait_notes["vimeo-audio"] = (
-                f"{len(queue)} queued, daily cap of {self.vimeo_audio_per_day}"
-                " used (resets at midnight)"
+                f"{len(queue)} queued, Vimeo refused a request; paused until"
+                f" {_clock(d['vimeo_blocked_until'])}"
             )
             return False, None
+        cap = self.vimeo_audio_per_day
+        if cap is not None and d["today"].get("vimeo_audio_downloads", 0) >= cap:
+            self._wait_notes["vimeo-audio"] = (
+                f"{len(queue)} queued, daily cap of {cap} used (resets at midnight)"
+            )
+            return False, None
+        next_at = float(d.get("vimeo_next_turn_at") or 0)
+        if queue and next_at > now:
+            self._wait_notes["vimeo-audio"] = (
+                f"{len(queue)} queued, next Vimeo turn allowed at"
+                f" {_clock(next_at)} (at least {_span(self.vimeo_audio_gap)}"
+                " apart, longer after a turn with more requests)"
+            )
+            self._wake_at.append(next_at)
+            return False, None
+        if queue or d.get("vimeo_audio_held"):
+            if not await self._vimeo_audio_apply_coverage(session):
+                self._wait_notes["vimeo-audio"] = (
+                    f"{len(queue)} queued, the Archive's coverage list could"
+                    " not be read (tried again in 15 min)"
+                )
+                return False, None
+            queue = d["vimeo_audio_queue"]  # apply_coverage rebuilt it
         picked = d.setdefault("audio_picked_today", [])
         whisper_done = d.setdefault("vimeo_audio_done", {})
         page = next(
@@ -1817,29 +1965,54 @@ class Drip:
                 f"{len(queue)} queued, all set aside" if queue else "queue empty"
             )
             return False, None
-        from app.platforms.vimeo import capture_media_url
+        from app.platforms.vimeo import capture_media_url, record_vimeo_requests
         from scripts import transcribe_backlog_locally as tbl
 
         self.current_item = f"vimeo-audio|{page['slug']}"
         self.state.bump("vimeo_audio_downloads")
         picked.append(self.current_item)
+        d["vimeo_audio_last_start_at"] = now
+        self._vimeo_turn_started(now)
+        tries = d.get("strikes", {}).get(self.current_item, 0)
+        logger.info(
+            "vimeo-audio START    %s -- try %d of %d",
+            page["slug"],
+            tries + 1,
+            VIMEO_AUDIO_MAX_STRIKES,
+        )
+
+        started = now
 
         async def job():
-            with capture_media_url():
-                try:
-                    return await asyncio.wait_for(
-                        tbl.process_one(
-                            session,
-                            self._get_engine(),
-                            page,
-                            dry_run=self.dry_run,
-                            chunk_seconds_override=None,
-                            promote=True,
-                        ),
-                        timeout=self.audio_job_timeout,
-                    )
-                except asyncio.TimeoutError:
-                    return None
+            # WO-2035: the job returns (result or None on timeout or the
+            # exception it raised, the Vimeo requests it made, the media
+            # refusals ffprobe/ffmpeg logged), so _reap_vimeo_audio can tell
+            # a Vimeo refusal from a fault of the page.
+            refused: List[str] = []
+            handler = _VimeoMediaRefusals(refused)
+            root = logging.getLogger()
+            root.addHandler(handler)
+            try:
+                with capture_media_url(), record_vimeo_requests() as requests:
+                    try:
+                        out: object = await asyncio.wait_for(
+                            tbl.process_one(
+                                session,
+                                self._get_engine(),
+                                page,
+                                dry_run=self.dry_run,
+                                chunk_seconds_override=None,
+                                promote=True,
+                            ),
+                            timeout=self.audio_job_timeout,
+                        )
+                    except asyncio.TimeoutError:
+                        out = None
+                    except Exception as e:
+                        out = e
+                    return _VimeoJobOutcome(out, list(requests), refused, started)
+            finally:
+                root.removeHandler(handler)
 
         self._audio_task = asyncio.create_task(job())
         self._audio_job = (page, "vimeo")
@@ -1850,50 +2023,348 @@ class Drip:
         # Vimeo item, and tick() records the job once it finishes.
         return True, None
 
-    def _reap_vimeo_audio(self, task: "asyncio.Task", page: dict) -> None:
-        """Records a finished Vimeo Whisper job (WO-1997). Success leaves the
-        queue for good; anything else is "skip this item, try later": the
-        caption lane may pick the page up again once its deferral ends."""
+    def _reap_vimeo_audio(self, task: "asyncio.Task", page: dict) -> Optional[float]:
+        """Records a finished Vimeo Whisper job (WO-1997).
+
+        WO-2035: the page stays with the Whisper lane until its result is
+        final, and is never handed back to the caption lane (before, a
+        failed page was, and a WO-1997 build queued it for Whisper again
+        4 hours later). Final: ingested; silent audio (Whisper found no
+        speech in any chunk, VIMEO_AUDIO_SILENT_TEXT); or a third failure
+        of any other kind (VIMEO_AUDIO_MAX_STRIKES). Before that, a failure
+        is a strike and the page is set aside for a day.
+
+        A Vimeo refusal is never the page's fault and never a strike: a
+        401/403/429 on the media download, or the headless browser
+        challenged on VIMEO_HEADLESS_CHALLENGES_FOR_BLOCK pages in a row,
+        backs the whole Vimeo process off on the Vimeo block ladder (the
+        returned sleep); a single headless challenge leaves the page queued
+        for another day. On 2026-12-17 04:14 and 04:20 both were recorded
+        as final ffprobe failures of two pages."""
         d = self.state.data
         slug = page["slug"]
-        d["vimeo_audio_queue"] = [
-            p for p in d.get("vimeo_audio_queue", []) if p.get("slug") != slug
-        ]
+        key = f"vimeo-audio|{slug}"
         if task.cancelled():
-            return
+            return None
         exc = task.exception()
-        result = task.result() if exc is None else None
-        if exc is not None:
-            status, detail = "failed", f"{type(exc).__name__}: {exc}"
+        outcome = task.result() if exc is None else None
+        if isinstance(outcome, _VimeoJobOutcome):
+            result, requests, refused = (
+                outcome.result,
+                outcome.requests,
+                outcome.refused,
+            )
+            self._vimeo_turn_counted(outcome.started, requests)
+        else:  # a test's job, or a job that broke outside process_one()
+            result, requests, refused = (exc if exc is not None else outcome), [], []
+        if isinstance(result, BaseException):
+            status, detail = "failed", f"{type(result).__name__}: {result}"
         elif result is None:
             hours = self.audio_job_timeout / 3600
             status, detail = "failed", f"timed out after {hours:.0f}h"
         else:
             status = result["status"]
             detail = " ".join(str(result.get("detail") or "").split())
-        d.setdefault("vimeo_audio_done", {})[slug] = status
+        if status != "ingested":
+            block = self._vimeo_refusal(requests, refused)
+            if block:
+                self.state.bump("vimeo_audio_refused")
+                logger.info(
+                    "vimeo-audio REFUSED  %s -- %s; not counted against the page",
+                    slug,
+                    block,
+                )
+                return self._block(
+                    "vimeo_blocked_until",
+                    "vimeo_block_level",
+                    f"{slug}: {block}",
+                    counter_key="vimeo_blocks",
+                )
+            if ("player-headless", "challenge") in requests:
+                self.state.bump("vimeo_audio_refused")
+                logger.info(
+                    "vimeo-audio REFUSED  %s -- Vimeo challenged the headless browser"
+                    " (1 page so far); not counted against the page, tried another"
+                    " day",
+                    slug,
+                )
+                return None
+        else:
+            self._vimeo_refusal(requests, refused)  # resets the streak
+        final = None
         if status == "ingested":
+            final = "ingested"
             self.state.bump("vimeo_audio_ingested")
-        elif page.get("whisper_only"):
-            # WO-2021: both caption routes had the human check, and this
-            # was the one Whisper try. Nothing polite is left: the page
-            # stays done (vimeo_done "needs_audio") and is not retried.
-            self.state.bump("vimeo_audio_failed")
-            detail = (
-                f"{detail} (not tried again: both caption routes had the human check)"
-            )
+            self.state.clear_strikes(key)
+            # WO-2035: its government is covered now; other pages of it
+            # still held or queued are dropped at the next pick.
+            if self._vimeo_coverage is not None and page.get("gov_id"):
+                self._vimeo_coverage[1].setdefault(page["gov_id"], []).append(slug)
+        elif detail.startswith(VIMEO_AUDIO_SILENT_TEXT):
+            final = "silent"
+            detail += " (silent audio: not tried again)"
+        elif detail.startswith("[dry-run]"):
+            final = status
+        else:
+            n, _retry = self.state.add_strike(key, VIMEO_AUDIO_MAX_STRIKES + 1)
+            if n >= VIMEO_AUDIO_MAX_STRIKES:
+                final = "failed"
+                detail += f" (try {n} of {n}: recorded as failed, not tried again)"
+            else:
+                retry_at = time.time() + VIMEO_AUDIO_RETRY_SECONDS
+                d.setdefault("deferred_until", {})[key] = retry_at
+                detail += (
+                    f" (try {n} of {VIMEO_AUDIO_MAX_STRIKES}; next try after"
+                    f" {_clock(retry_at)})"
+                )
+        if final is not None:
+            d["vimeo_audio_queue"] = [
+                p for p in d.get("vimeo_audio_queue", []) if p.get("slug") != slug
+            ]
+            d.setdefault("vimeo_audio_done", {})[slug] = final
+            # The caption lane already tried it (needs_audio); it must not
+            # pick it up again from /internal/transcript-wanted.
+            d["vimeo_done"].setdefault(slug, "needs_audio")
+            if final != "ingested":
+                self.state.bump("vimeo_audio_failed")
         else:
             self.state.bump("vimeo_audio_failed")
-            # Try later: hand the page back to the caption lane, deferred.
-            # If its captions are gated again, lane_vimeo sees it in
-            # vimeo_audio_done and does not send it to Whisper twice.
-            d["vimeo_done"].pop(slug, None)
-            self._vimeo_try_later(slug)
         logger.info(
             "vimeo-audio %-8s %s -- %s",
             "INGESTED" if status == "ingested" else "FAILED",
             slug,
-            detail[:140],
+            detail[:200],
+        )
+        return None
+
+    # -- WO-2035: one Vimeo gate, and Vimeo's refusals read as blocks
+    def _vimeo_turn_started(self, now: float) -> None:
+        """A Vimeo turn starts: the next one (either Vimeo lane) waits at
+        least vimeo_audio_gap from now."""
+        d = self.state.data
+        d["vimeo_next_turn_at"] = max(
+            float(d.get("vimeo_next_turn_at") or 0), now + self.vimeo_audio_gap
+        )
+
+    def _vimeo_turn_counted(self, started: float, requests: list) -> None:
+        """The turn that started at `started` made `requests`: the next
+        Vimeo turn waits VIMEO_SECONDS_PER_REQUEST per request from that
+        start, if that is later than the gap."""
+        d = self.state.data
+        self.state.bump("vimeo_requests", len(requests))
+        d["vimeo_next_turn_at"] = max(
+            float(d.get("vimeo_next_turn_at") or 0),
+            started + len(requests) * VIMEO_SECONDS_PER_REQUEST,
+        )
+
+    def _vimeo_refusal(self, requests: list, refused: List[str]) -> str:
+        """The Vimeo block signal in one turn's requests, or "": a
+        401/403/429 on the media download (`refused`, from ffprobe/ffmpeg's
+        own log lines), an HTTP 429 on any Vimeo request, or the headless
+        browser challenged on VIMEO_HEADLESS_CHALLENGES_FOR_BLOCK pages in a
+        row. A plain-fetch 401 alone is not one: Vimeo answers that on
+        nearly every page, also when the headless render then works
+        (00:12-00:44 on 2026-12-17). Updates the challenge streak."""
+        d = self.state.data
+        if ("player-headless", "challenge") in requests:
+            d["vimeo_headless_challenge_streak"] = (
+                int(d.get("vimeo_headless_challenge_streak") or 0) + 1
+            )
+        elif ("player-headless", "ok") in requests:
+            d["vimeo_headless_challenge_streak"] = 0
+        if refused:
+            return f"Vimeo refused the media download (HTTP {refused[0]})"
+        if any(r == 429 for _route, r in requests):
+            return "Vimeo answered HTTP 429 (too many requests)"
+        streak = int(d.get("vimeo_headless_challenge_streak") or 0)
+        if streak >= VIMEO_HEADLESS_CHALLENGES_FOR_BLOCK:
+            return f"Vimeo challenged the headless browser on {streak} pages in a row"
+        return ""
+
+    # -- WO-2035: one Whisper page per government, none for a covered one
+    async def _vimeo_coverage_map(
+        self, session: aiohttp.ClientSession
+    ) -> Optional[Dict[str, List[str]]]:
+        """{gov_id: [slugs of its pages with a good transcript]}, from
+        fetch_covered_gov_pages(), cached VIMEO_COVERAGE_CACHE_SECONDS in
+        memory and in vimeo_coverage_path. None only when it has never been
+        read and the Archive does not answer now."""
+        now = time.time()
+        if self._vimeo_coverage is None and self.vimeo_coverage_path is not None:
+            try:
+                raw = json.loads(self.vimeo_coverage_path.read_text())
+                self._vimeo_coverage = (float(raw["read_at"]), raw["govs"])
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+        cached = self._vimeo_coverage
+        if cached is not None and now - cached[0] < VIMEO_COVERAGE_CACHE_SECONDS:
+            return cached[1]
+        if now - self._vimeo_coverage_failed_at < VIMEO_COVERAGE_RETRY_SECONDS:
+            return cached[1] if cached else None
+        try:
+            govs = await fetch_covered_gov_pages(session)
+        except Exception as e:
+            self._vimeo_coverage_failed_at = now
+            logger.warning(
+                "vimeo-audio could not read the Archive's coverage list (%s: %s)%s",
+                type(e).__name__,
+                str(e)[:160],
+                "; using the last one" if cached else "",
+            )
+            return cached[1] if cached else None
+        self._vimeo_coverage = (now, govs)
+        logger.info(
+            "vimeo-audio coverage: %d governments have a page with a good transcript",
+            len(govs),
+        )
+        if self.vimeo_coverage_path is not None:
+            try:
+                self.vimeo_coverage_path.write_text(
+                    json.dumps({"read_at": now, "govs": govs})
+                )
+            except OSError:
+                pass
+        return govs
+
+    @staticmethod
+    def _real_gov_id(item: dict) -> Optional[str]:
+        """The page's gov_id when it names a government. A blank one or an
+        `rtr:unknown:<host>` placeholder (COVERAGE_HANDOVER.md: "not
+        governments") names none: such a page is never dropped as covered
+        nor held as a duplicate, since nothing says which government it is."""
+        gov = (item.get("gov_id") or "").strip()
+        return gov if gov and not gov.startswith("rtr:unknown:") else None
+
+    @staticmethod
+    def _covered_by(coverage: Dict[str, List[str]], gov: str, slug: str) -> str:
+        return next((s for s in coverage.get(gov, []) if s != slug), "")
+
+    async def _vimeo_audio_admit(
+        self, session: aiohttp.ClientSession, item: dict
+    ) -> str:
+        """Puts a gated page into the Whisper queue, or says why not: its
+        government is covered (dropped), or another page of it is queued
+        (held until that one ends). "" when queued. A coverage list that
+        cannot be read queues it; the pick checks again."""
+        d = self.state.data
+        queue = d.setdefault("vimeo_audio_queue", [])
+        held = d.setdefault("vimeo_audio_held", [])
+        slug = item["slug"]
+        if any(p.get("slug") == slug for p in queue + held):
+            return ""
+        gov = self._real_gov_id(item)
+        if gov is not None:
+            coverage = await self._vimeo_coverage_map(session)
+            by = self._covered_by(coverage or {}, gov, slug)
+            if by:
+                d.setdefault("vimeo_audio_dropped", {})[slug] = f"covered by {by}"
+                self.state.bump("vimeo_audio_dropped")
+                return f"its government is covered by /m/{by}"
+            other = next(
+                (p["slug"] for p in queue if self._real_gov_id(p) == gov), None
+            )
+            if other:
+                held.append(item)
+                return f"held: /m/{other} of the same government is queued"
+        queue.append(item)
+        return ""
+
+    async def _vimeo_audio_apply_coverage(self, session: aiohttp.ClientSession) -> bool:
+        """Before a pick: drops queued or held pages whose government is now
+        covered, keeps one queued page per government (the rest held), and
+        queues a held page once its government has none queued. Also drops
+        queue entries Whisper already finished. False when the coverage
+        list cannot be read at all: the lane then waits rather than spend a
+        download on a government that may be covered."""
+        coverage = await self._vimeo_coverage_map(session)
+        if coverage is None:
+            return False
+        d = self.state.data
+        done = d.setdefault("vimeo_audio_done", {})
+        dropped = d.setdefault("vimeo_audio_dropped", {})
+        queued_govs: Dict[str, str] = {}
+        keep_q: List[dict] = []
+        held = list(d.get("vimeo_audio_held") or [])
+        for p in d.get("vimeo_audio_queue") or []:
+            slug = p.get("slug")
+            if slug in done or any(q.get("slug") == slug for q in keep_q):
+                continue
+            gov = self._real_gov_id(p)
+            by = self._covered_by(coverage, gov, slug) if gov else ""
+            if by:
+                dropped[slug] = f"covered by {by}"
+                self.state.bump("vimeo_audio_dropped")
+                logger.info(
+                    "vimeo-audio DROPPED  %s -- its government (%s) is covered by /m/%s",
+                    slug,
+                    gov,
+                    by,
+                )
+            elif gov and gov in queued_govs:
+                held.append(p)
+                logger.info(
+                    "vimeo-audio HELD     %s -- /m/%s of the same government is queued",
+                    slug,
+                    queued_govs[gov],
+                )
+            else:
+                if gov:
+                    queued_govs[gov] = slug
+                keep_q.append(p)
+        keep_h: List[dict] = []
+        for p in held:
+            slug = p.get("slug")
+            if slug in done or any(q.get("slug") == slug for q in keep_q + keep_h):
+                continue
+            gov = self._real_gov_id(p)
+            by = self._covered_by(coverage, gov, slug) if gov else ""
+            if by:
+                dropped[slug] = f"covered by {by}"
+                self.state.bump("vimeo_audio_dropped")
+                logger.info(
+                    "vimeo-audio DROPPED  %s -- its government (%s) is covered by /m/%s",
+                    slug,
+                    gov,
+                    by,
+                )
+            elif gov and gov not in queued_govs:
+                queued_govs[gov] = slug
+                keep_q.append(p)
+                logger.info(
+                    "vimeo-audio QUEUED   %s -- no other page of its government is queued now",
+                    slug,
+                )
+            else:
+                keep_h.append(p)
+        d["vimeo_audio_queue"] = keep_q
+        d["vimeo_audio_held"] = keep_h
+        return True
+
+    def _tidy_vimeo_audio_state(self) -> None:
+        """WO-2035, once per start: a page Whisper already finished leaves
+        the Whisper queue, and is marked done for the caption lane, so
+        neither the queue nor the /internal/transcript-wanted list can send
+        it to Whisper again. Up to WO-2026 a failed page went back to the
+        caption lane, and a build without WO-2021's check queued it again
+        (Hamburg MI, 2026-12-14 15:26 -> 19:30)."""
+        d = self.state.data
+        done = d.setdefault("vimeo_audio_done", {})
+        queue = d.setdefault("vimeo_audio_queue", [])
+        stale = [p for p in queue if p.get("slug") in done]
+        d["vimeo_audio_queue"] = [p for p in queue if p.get("slug") not in done]
+        marked = 0
+        for slug in done:
+            if slug not in d["vimeo_done"]:
+                d["vimeo_done"][slug] = "needs_audio"
+                marked += 1
+            # the caption lane's own set-aside no longer matters
+            self.state.clear_strikes(f"vimeo|{slug}")
+        logger.info(
+            "vimeo-audio start: %d queue entr%s Whisper already finished removed;"
+            " %d finished page(s) marked done for the caption lane",
+            len(stale),
+            "y" if len(stale) == 1 else "ies",
+            marked,
         )
 
     def _retry_later(self, key: str, detail: str) -> None:
@@ -2435,8 +2906,7 @@ class Drip:
         self._audio_task = None
         self._audio_job = None
         if source == "vimeo":
-            self._reap_vimeo_audio(task, page)
-            return None
+            return self._reap_vimeo_audio(task, page)
         d = self.state.data
         self.current_item = f"audio|{page['slug']}"
         if task.cancelled():
@@ -2631,9 +3101,28 @@ class Drip:
             self.state.save()
         if override is not None:
             return override
+        if "vimeo" in self.lanes and not self._vimeo_tidied:
+            self._vimeo_tidied = True
+            self._tidy_vimeo_audio_state()
         now = time.time()
         if self.state.data["blocked_until"] > now:
             return self.state.data["blocked_until"] - now
+        # WO-2035: sleep() woke this tick early because a Vimeo Whisper job
+        # ended. Only the Vimeo Whisper lane runs (its own 5-minute gap paces
+        # it); every other lane waits for the turn that was due.
+        due, self._turn_due_at = self._turn_due_at, None
+        if due is not None and due > now and "vimeo" in self.lanes:
+            self._wake_at = []
+            self._wait_notes = {}
+            try:
+                touched, _ = await self.lane_vimeo_audio(session)
+            finally:
+                self.state.save()
+            wake = min(self._wake_at, default=due)
+            if not touched and wake < due:
+                self._turn_due_at = due
+                return max(1.0, wake - now)
+            return max(1.0, due - now)
         order: List[Callable] = []
         if "captions" in self.lanes:
             order.append(self.lane_captions)
@@ -2661,9 +3150,11 @@ class Drip:
             order.append(self.lane_leads)
         lane_error: Optional[Exception] = None
         self._wait_notes = {}
+        self._wake_at = []
         try:
             for lane in order:
                 self.current_item = None
+                self._block_is_not_the_items = False
                 try:
                     touched, override = await lane(session)
                 except Exception as e:
@@ -2692,11 +3183,12 @@ class Drip:
                     )
                     continue
                 if override is not None:
-                    self._item_failed(
-                        f"{lane.__name__} blocked",
-                        "block signature",
-                        STRIKE_DEFER_AFTER_BLOCKS,
-                    )
+                    if not self._block_is_not_the_items:
+                        self._item_failed(
+                            f"{lane.__name__} blocked",
+                            "block signature",
+                            STRIKE_DEFER_AFTER_BLOCKS,
+                        )
                     return override
                 if touched:
                     if self.current_item:
@@ -2708,8 +3200,35 @@ class Drip:
                 raise lane_error
         finally:
             self.state.save()
-        self._log_wait(IDLE_SLEEP_SECONDS)
-        return IDLE_SLEEP_SECONDS
+        # WO-2035: wake when a lane said it can work again (the Vimeo gap),
+        # if that is sooner than the usual idle check.
+        sleep_for = IDLE_SLEEP_SECONDS
+        if self._wake_at:
+            sleep_for = min(sleep_for, max(1.0, min(self._wake_at) - time.time()))
+        self._log_wait(sleep_for)
+        return sleep_for
+
+    async def sleep(self, seconds: float) -> None:
+        """WO-2035: the run loop's wait between ticks. In the Vimeo process
+        it ends early when the running Vimeo Whisper job finishes, so the
+        next job can start once the 5-minute gap allows rather than at the
+        next turn (up to 15 minutes later when the drip is idle); the tick
+        that follows runs only the Vimeo Whisper lane (see tick())."""
+        task = self._audio_task
+        job = self._audio_job
+        if (
+            task is None
+            or task.done()
+            or job is None
+            or job[1] != "vimeo"
+            or "vimeo" not in self.lanes
+        ):
+            await asyncio.sleep(seconds)
+            return
+        due = time.time() + seconds
+        await asyncio.wait({task}, timeout=seconds)
+        if task.done() and time.time() < due - 1:
+            self._turn_due_at = due
 
     def _log_wait(self, sleep_for: float) -> None:
         """WO-2021: one line when the drip starts waiting with no lane to
@@ -2935,6 +3454,42 @@ async def requeue_stuck_audio_on_start(
     return added, retry
 
 
+class _VimeoJobOutcome:
+    """WO-2035: what one Vimeo Whisper job returns: process_one()'s result
+    (None on a timeout, the exception if it raised), the Vimeo requests it
+    made (vimeo.record_vimeo_requests()), the media refusals logged during
+    it, and when it started."""
+
+    def __init__(self, result, requests: list, refused: List[str], started: float):
+        self.result = result
+        self.requests = requests
+        self.refused = refused
+        self.started = started
+
+
+class _VimeoMediaRefusals(logging.Handler):
+    """WO-2035: collects the HTTP status of each Vimeo media request that
+    ffprobe or ffmpeg logged as refused ("Server returned 401 Unauthorized",
+    the 2026-12-17 04:14 text, or "HTTP error 403"). Only lines naming a
+    Vimeo URL count, so another host's refusal in the same process does
+    not."""
+
+    def __init__(self, out: List[str]):
+        super().__init__(level=logging.DEBUG)
+        self.out = out
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            msg = record.getMessage()
+        except Exception:
+            return
+        if "vimeo" not in msg.lower():
+            return
+        m = _VIMEO_MEDIA_REFUSAL_RE.search(msg)
+        if m:
+            self.out.append(m.group(1))
+
+
 def vimeo_audio_item(page: dict) -> dict:
     """The fields transcribe_backlog_locally.process_one() and its ingest
     need (WO-1997), gov_id included when the Archive sent one."""
@@ -2949,6 +3504,56 @@ def vimeo_audio_item(page: dict) -> dict:
     if page.get("gov_id"):
         item["gov_id"] = page["gov_id"]
     return item
+
+
+async def fetch_covered_gov_pages(
+    session: aiohttp.ClientSession, *, page_size: int = 500
+) -> Dict[str, List[str]]:
+    """WO-2035: {gov_id: up to 2 slugs} for every government with at least
+    one Archive page whose default transcript is good. "Good" is the
+    Archive's own rule, reused, not a new one: the default version has
+    content (GET /internal/export/pages?has_transcript=true, the same filter
+    crud.list_pages_for_export() applies) and none of the not-good warning
+    markers (crud._has_real_warning_free_transcript(), the check
+    _has_good_transcript() and the Render workers' candidate search make).
+    Two slugs per government are enough to say "covered by another page"
+    for any one page. Light rows only (no segments); about 20 requests on
+    2026-12-17. Raises on any failed request; the caller keeps its last
+    read."""
+    from archive.db.crud import _has_real_warning_free_transcript
+    from scripts import fetch_youtube_transcripts as fetch
+
+    govs: Dict[str, List[str]] = {}
+    after = 0
+    while True:
+        async with session.get(
+            f"{fetch._base_url()}/internal/export/pages",
+            params={"after_id": after, "limit": page_size, "has_transcript": "true"},
+            headers=fetch._headers(),
+            timeout=aiohttp.ClientTimeout(total=120),
+        ) as r:
+            r.raise_for_status()
+            body = await r.json()
+        for p in body.get("pages") or []:
+            gov = p.get("gov_id")
+            default = next(
+                (v for v in p.get("versions") or [] if v.get("is_default")), None
+            )
+            if (
+                not gov
+                or default is None
+                or not (default.get("segment_count") or 0)
+                or not _has_real_warning_free_transcript(
+                    default.get("transcript_warnings")
+                )
+            ):
+                continue
+            slugs = govs.setdefault(gov, [])
+            if len(slugs) < 2:
+                slugs.append(p["slug"])
+        after = body.get("next_after_id")
+        if not after:
+            return govs
 
 
 def fold_queue_buffer(local_path: Path, tracked_path: Path) -> Optional[int]:
@@ -3114,7 +3719,9 @@ async def run(args) -> None:
         cpu_threads=args.cpu_threads,
         direct_low_water=args.direct_low_water,
         vimeo_audio_per_day=args.vimeo_audio_per_day,
+        vimeo_audio_gap=args.vimeo_audio_gap_seconds,
     )
+    drip.vimeo_coverage_path = state_dir / "vimeo_coverage.json"
     drip.fed_pages_csv = state_dir / "fed_pages.csv"
     drip.dead_videos_csv = state_dir / "dead_videos.csv"
     drip.alerts_path = state_dir / "alerts.log"
@@ -3150,19 +3757,25 @@ async def run(args) -> None:
                     e,
                 )
         logger.info(
-            "drip start: lanes=%s spacing=%.0fs audio/day=%d dry_run=%s state=%s",
+            "drip start: lanes=%s spacing=%.0fs audio/day=%d dry_run=%s state=%s%s",
             ",".join(lanes),
             spacing,
             args.audio_per_day,
             args.dry_run,
             state_dir,
+            (
+                f" vimeo-audio gap={args.vimeo_audio_gap_seconds:.0f}s"
+                f" cap={args.vimeo_audio_per_day or 'none'}"
+            )
+            if "vimeo" in lanes
+            else "",
         )
         while True:
             sleep_for = await drip.safe_tick(session, status_csv, reraise=args.once)
             if args.once:
                 await drip.drain()
                 return
-            await asyncio.sleep(sleep_for)
+            await drip.sleep(sleep_for)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -3216,12 +3829,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--audio-per-day", type=int, default=AUDIO_DOWNLOADS_PER_DAY)
     p.add_argument(
+        "--vimeo-audio-gap-seconds",
+        type=float,
+        default=VIMEO_AUDIO_MIN_GAP_SECONDS,
+        help=(
+            "vimeo lane only (WO-2035): at least this long between two Vimeo "
+            "media download attempts, from the previous attempt's start "
+            f"(default {VIMEO_AUDIO_MIN_GAP_SECONDS:.0f}s)"
+        ),
+    )
+    p.add_argument(
         "--vimeo-audio-per-day",
         type=int,
         default=VIMEO_AUDIO_DOWNLOADS_PER_DAY,
         help=(
-            "vimeo lane only (WO-1997): Whisper jobs a day for Vimeo videos "
-            "behind the human check -- separate from --audio-per-day"
+            "vimeo lane only (WO-1997): an optional daily cap on Vimeo Whisper "
+            "jobs, separate from --audio-per-day. Default since WO-2035: no "
+            "cap (the gap above is the limit)"
         ),
     )
     p.add_argument(

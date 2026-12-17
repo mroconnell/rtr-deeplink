@@ -363,6 +363,8 @@ WAIT_WHY = {
     "all done": "every wanted page is done",
     "empty": "its queue is empty or all set aside",
     "cap": "the daily download cap is used (resets at midnight)",
+    # WO-2035: the Vimeo lanes waiting out the gap between Vimeo turns
+    "gap": "it is waiting out the gap between Vimeo turns",
 }
 
 

@@ -14,6 +14,7 @@ lane_audio() directly and so never saw it."""
 import asyncio
 import re
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -59,6 +60,7 @@ def _drip(tmp_path):
     drip.jitter = 0.0
     drip.audio_request_slots = 0  # no reader-request list (no network here)
     drip._get_engine = lambda: None
+    drip._vimeo_coverage = (time.time(), {})  # WO-2035: no Archive here
     return drip
 
 
@@ -238,11 +240,13 @@ def test_vimeo_audio_takes_a_page_once_even_if_queued_twice(tmp_path, monkeypatc
     monkeypatch.setattr(vimeo, "capture_media_url", _null_capture)
     _run_day(drip, tmp_path, monkeypatch, "2026-12-16")
     assert calls == ["salisbury-gated"]
-    assert d["vimeo_audio_queue"] == []
-    assert d["vimeo_audio_done"]["salisbury-gated"] == "failed"
+    # WO-2035: a raised job is try 1 of 3; the page stays queued once (the
+    # duplicate line is gone) and is set aside for a day.
+    assert d["vimeo_audio_queue"] == [dict(_VIMEO)]
+    assert d["strikes"]["vimeo-audio|salisbury-gated"] == 1
+    assert "salisbury-gated" not in d["vimeo_audio_done"]
 
-    # Even if it were queued again, a page Whisper already tried is skipped.
-    d["vimeo_audio_queue"] = [dict(_VIMEO)]
+    # The next calendar day, within 24 hours of the try: still set aside.
     _run_day(drip, tmp_path, monkeypatch, "2026-12-17")
     assert calls == ["salisbury-gated"]
 

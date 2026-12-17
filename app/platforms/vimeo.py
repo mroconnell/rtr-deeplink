@@ -599,6 +599,36 @@ _MEDIA_CAPTURE: "contextvars.ContextVar[Optional[Dict[str, str]]]" = (
 )
 
 
+# WO-2035: every Vimeo request made inside `record_vimeo_requests()`, as
+# (route, result) pairs -- route "fetch" (oEmbed, a video page's title, a
+# signed caption file), "player-plain" (the plain GET of the player page) or
+# "player-headless" (the headless render); result the HTTP status, or for
+# the headless render "challenge" / "ok" / "error". The drip counts these
+# per turn for its Vimeo pacing and reads its block signals from them.
+# Opt-in like capture_media_url(): nothing records outside the block.
+_REQUEST_LOG: "contextvars.ContextVar[Optional[List[Tuple[str, object]]]]" = (
+    contextvars.ContextVar("vimeo_request_log", default=None)
+)
+
+
+def _note_request(route: str, result: object) -> None:
+    log = _REQUEST_LOG.get()
+    if log is not None:
+        log.append((route, result))
+
+
+@contextlib.contextmanager
+def record_vimeo_requests() -> Iterator[List[Tuple[str, object]]]:
+    """Within this block, each Vimeo request this module makes is appended
+    to the yielded list (see _REQUEST_LOG). WO-2035."""
+    log: List[Tuple[str, object]] = []
+    token = _REQUEST_LOG.set(log)
+    try:
+        yield log
+    finally:
+        _REQUEST_LOG.reset(token)
+
+
 @contextlib.contextmanager
 def capture_media_url() -> Iterator[Dict[str, str]]:
     """Within this block, a headless render of a Vimeo player page records
@@ -683,9 +713,11 @@ async def _fetch_player_page_directly(
                 session, url, timeout=aiohttp.ClientTimeout(total=20)
             ) as response:
                 status = response.status
+                _note_request("player-plain", status)
                 body = await read_capped_text(response)
                 return body, status
     except Exception as exc:
+        _note_request("player-plain", None)
         _log_caption_fallback(
             video_id,
             f"plain-fetch route: request raised {type(exc).__name__}: {exc}",
@@ -1002,6 +1034,7 @@ class VimeoAssetFinder(AssetFinder):
             _log_caption_fallback(video_id, "no headless browser available")
             return None, None
         except asyncio.TimeoutError:
+            _note_request("player-headless", "error")
             # `fetch_via_browser()`'s own `page.goto()` already has a 20s
             # timeout, but that only bounds page navigation -- the shared
             # module-level browser launch/reuse in headless_browser.py has
@@ -1013,6 +1046,7 @@ class VimeoAssetFinder(AssetFinder):
             _log_caption_fallback(video_id, "headless browser fetch timed out")
             return None, None
         except Exception as exc:
+            _note_request("player-headless", "error")
             _log_caption_fallback(
                 video_id,
                 f"headless route: fetch raised {type(exc).__name__}: {exc}",
@@ -1022,6 +1056,9 @@ class VimeoAssetFinder(AssetFinder):
             )
             return None, None
 
+        _note_request(
+            "player-headless", "challenge" if _looks_like_challenge_page(html) else "ok"
+        )
         if _looks_like_challenge_page(html):
             # WO-1997: the headless render got the human check too. Said
             # plainly (this used to read as "no <track>", see
@@ -1255,6 +1292,7 @@ class VimeoAssetFinder(AssetFinder):
                     timeout=aiohttp.ClientTimeout(total=20),
                     headers=extra_headers,
                 ) as response:
+                    _note_request("fetch", response.status)
                     if response.status != 200:
                         logger.warning(
                             "Vimeo fetch got HTTP %s for %s", response.status, url
@@ -1262,6 +1300,7 @@ class VimeoAssetFinder(AssetFinder):
                         return None
                     return await read_capped_text(response)
         except Exception:
+            _note_request("fetch", None)
             logger.warning("Vimeo fetch failed for %s", url, exc_info=True)
             return None
 

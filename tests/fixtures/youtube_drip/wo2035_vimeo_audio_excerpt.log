@@ -1,0 +1,10 @@
+[2026-12-14 15:26:38] vimeo-audio FAILED   hamburg-mi-2026-09-16-09-16-2026-planning-commission -- transcription produced no usable segments
+[2026-12-14 15:34:07] vimeo-audio FAILED   hamburg-mi-2026-09-09-09-09-2026-zoning-board-of-appeals -- ffprobe couldn't read the media (unreachable, or not real media)
+[2026-12-14 19:30:58] vimeo    GATED    hamburg-mi-2026-09-16-09-16-2026-planning-commission -- sent to the Vimeo Whisper path -- human check on the plain fetch, no captions read: vimeo captions fallback: plain-fetch route: player page 
+[2026-12-17 00:15:53] vimeo-audio FAILED   meriden-ct-2026-10-09-wms-audio-test -- transcription produced no usable segments
+[2026-12-17 00:19:43] vimeo-audio FAILED   hamburg-mi-2026-09-16-09-16-2026-planning-commission -- transcription produced no usable segments
+[2026-12-17 00:22:54] vimeo-audio FAILED   hamburg-mi-2026-09-15-09-15-2026-board-of-trustees-regular-meeting -- transcription produced no usable segments
+[2026-12-17 00:23:01] ffprobe failed (1) for https://player.vimeo.com/video/1221762781: https://player.vimeo.com/video/1221762781: Input/output error
+[2026-12-17 00:23:01] ffprobe of https://player.vimeo.com/video/1221762781 failed (attempt 1/2): ffprobe read nothing -- retrying in 8s (this is an automatic retry, not the process hanging)
+[2026-12-17 00:23:09] ffprobe failed (1) for https://player.vimeo.com/video/1221762781: https://player.vimeo.com/video/1221762781: Input/output error
+[2026-12-17 00:26:02] vimeo-audio FAILED   hamburg-mi-2026-09-09-09-09-2026-zoning-board-of-appeals -- ffprobe couldn't read the media (unreachable, or not real media)
