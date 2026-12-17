@@ -389,7 +389,7 @@ def test_state_rollover_records_vimeo_activity_in_its_own_columns(tmp_path):
 
 def _drip(tmp_path, lanes=("captions", "feed", "audio")):
     state = yd.State(tmp_path / "state.json")
-    return yd.Drip(
+    drip = yd.Drip(
         state,
         dry_run=True,
         lanes=lanes,
@@ -398,6 +398,9 @@ def _drip(tmp_path, lanes=("captions", "feed", "audio")):
         model_size=None,
         cpu_threads=None,
     )
+    # WO-2035: no Archive here; an empty coverage list (nothing covered).
+    drip._vimeo_coverage = (time.time(), {})
+    return drip
 
 
 def test_tick_runs_first_lane_with_work_and_paces(tmp_path, monkeypatch):
@@ -1595,7 +1598,9 @@ def test_vimeo_audio_uses_its_own_budget_not_youtubes(tmp_path, monkeypatch):
     assert asyncio.run(drip.lane_vimeo_audio(None)) == (False, None)
 
 
-def test_vimeo_audio_failure_is_skip_and_try_later(tmp_path, monkeypatch):
+def test_vimeo_audio_failure_stays_with_whisper_and_waits_a_day(tmp_path, monkeypatch):
+    # WO-2035: before, a failed page went back to the caption lane, which is
+    # how Hamburg MI was queued for Whisper again 4 hours later.
     drip = _drip(tmp_path, lanes=("vimeo",))
     d = drip.state.data
     d["vimeo_audio_queue"] = [yd.vimeo_audio_item(_GATED_PAGE)]
@@ -1606,9 +1611,10 @@ def test_vimeo_audio_failure_is_skip_and_try_later(tmp_path, monkeypatch):
         monkeypatch,
         {"slug": "salisbury-gated", "status": "skipped", "detail": "no usable audio"},
     )
-    assert d["vimeo_audio_queue"] == []
-    assert "salisbury-gated" not in d["vimeo_done"]  # the caption lane may retry
-    assert drip.state.is_deferred("vimeo|salisbury-gated")  # ...but later
+    assert [p["slug"] for p in d["vimeo_audio_queue"]] == ["salisbury-gated"]
+    assert d["vimeo_done"]["salisbury-gated"] == "needs_audio"  # not handed back
+    assert drip.state.is_deferred("vimeo-audio|salisbury-gated")
+    assert d["strikes"]["vimeo-audio|salisbury-gated"] == 1
     assert d["vimeo_blocked_until"] == 0  # the lane itself is not paused
 
 
@@ -1691,7 +1697,9 @@ def test_lane_vimeo_does_not_send_a_video_to_whisper_twice(tmp_path, monkeypatch
     assert d["vimeo_done"]["salisbury-gated"] == "needs_audio"
 
 
-def test_whisper_only_failure_is_final_not_handed_back(tmp_path, monkeypatch):
+def test_whisper_only_ffprobe_failure_is_a_strike_not_handed_back(
+    tmp_path, monkeypatch
+):
     drip = _drip(tmp_path, lanes=("vimeo",))
     d = drip.state.data
     item = yd.vimeo_audio_item(_GATED_PAGE)
@@ -1709,9 +1717,12 @@ def test_whisper_only_failure_is_final_not_handed_back(tmp_path, monkeypatch):
             " media)",
         },
     )
-    assert d["vimeo_audio_queue"] == []
-    assert d["vimeo_done"]["salisbury-gated"] == "needs_audio"  # not retried
-    assert d["vimeo_audio_done"] == {"salisbury-gated": "failed"}
+    # WO-2035: an ffprobe failure is try 1 of 3 even when both caption
+    # routes were gated; it stays with the Whisper lane, set aside a day.
+    assert [p["slug"] for p in d["vimeo_audio_queue"]] == ["salisbury-gated"]
+    assert d["vimeo_done"]["salisbury-gated"] == "needs_audio"  # not handed back
+    assert "salisbury-gated" not in d["vimeo_audio_done"]
+    assert drip.state.is_deferred("vimeo-audio|salisbury-gated")
     assert not drip.state.is_deferred("vimeo|salisbury-gated")
 
 
@@ -1728,6 +1739,7 @@ def test_idle_drip_logs_one_waiting_line_until_reasons_change(
     d["deferred_until"] = {"vimeo|salisbury-gated": soon}
     d["day"] = time.strftime("%Y-%m-%d")  # so rollover() keeps today's count
     d["today"]["vimeo_audio_downloads"] = 3
+    drip.vimeo_audio_per_day = 3  # WO-2035: an optional cap, off by default
 
     async def fake_get_wanted(session):
         return [dict(_GATED_PAGE), dict(_GATED_PAGE, slug="done-one")]

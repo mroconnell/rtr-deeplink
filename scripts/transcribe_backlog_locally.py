@@ -1007,6 +1007,14 @@ def _yt_dlp_download_best_audio(
     return matches[0], None
 
 
+# WO-2035: the reason process_one() gives when a Vimeo page has no media URL
+# (see transcribe_meeting()); youtube_drip's Vimeo audio lane reads it.
+VIMEO_NO_MEDIA_URL_REASON = (
+    "no Vimeo media URL: the headless player page gave none, and the player"
+    " page itself is not media, so it was not probed"
+)
+
+
 async def transcribe_meeting(
     engine,
     source_url: str,
@@ -1131,6 +1139,13 @@ async def transcribe_meeting(
         # A resolve that *succeeded* and found no video is a real answer
         # about this meeting, not a transient failure -- no retry.
         return {"ok": False, "reason": "no usable audio/video source on re-resolve"}
+    if result.video_format == "vimeo" and not getattr(result, "server_media_url", None):
+        # WO-2035: Vimeo's media URL only comes from the headless render of
+        # the player page (vimeo.capture_media_url()). Without it,
+        # source_media_url is the player page itself (HTML), which ffprobe
+        # can never read: on 2026-12-17 04:14 and 04:20 that probe was two
+        # more requests per page, each answered "401 Unauthorized".
+        return {"ok": False, "reason": VIMEO_NO_MEDIA_URL_REASON}
 
     # WO-136 (2026-09-09): a YouTube-backed video used to be rejected
     # outright here -- ffprobe/ffmpeg can't read a youtube.com/embed/

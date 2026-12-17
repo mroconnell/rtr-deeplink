@@ -2887,24 +2887,31 @@ actionability sections above.
 
 ### [NEEDS-AUDIT] Vimeo Whisper audio: runs on the drip Mac (WO-1997), 4 of its first 6 jobs failed, not tried from Render
 
-- **Issue**: `lane_vimeo_audio` (WO-1997) has run full meetings on the
-  drip Mac. Its first 6 jobs (`~/.rtr/vimeo_drip/drip.log`,
-  2026-12-14/15): 2 ingested (Hardeeville SC, 474 segments; Evangeline
-  Parish LA, 7 segments in French), 2 "transcription produced no usable
-  segments" (Hamburg MI), 2 "ffprobe couldn't read the media" (Hamburg
-  MI, Charlotte MI). Why the 4 failed is not known. Not tried from
-  Render (Render gets the 401 plus no `<track>`, CLAUDE.md's Vimeo
-  tier-2 note). Since WO-2021, videos challenged on both routes also go
-  to this lane once, so its failure rate matters more.
+- **Issue**: `lane_vimeo_audio` (WO-1997) runs full meetings on the
+  drip Mac. WO-2035 (2026-12-17) read why its failures happened:
+  "no usable segments" is silent audio (Whisper's VAD filter removed
+  every second; ffmpeg measured about -63 dB on Hamburg MI and the
+  Meriden CT test clip). "ffprobe couldn't read the media" was the drip
+  probing the player page itself (HTML), because the headless render
+  gave no media URL (a challenge page, or no `window.playerConfig`).
+  WO-2035 stops that probe and treats the challenge as a Vimeo block.
+  Not tried from Render (Render gets the 401 plus no `<track>`,
+  CLAUDE.md's Vimeo tier-2 note).
 - **Impact**: captionless Vimeo meetings whose Whisper job fails stay
-  video-only; the cloud worker still cannot do Vimeo.
-- **Next action**: for one "ffprobe couldn't read" and one "no usable
-  segments" page, check whether the headless render captured a media
-  URL at all (a challenge page gives none) before changing any code.
+  video-only; the cloud worker still cannot do Vimeo. Vimeo started
+  challenging the headless browser on 2026-12-17 04:14, on the first
+  turn after a 3.5-hour pause, so pace alone may not explain it.
+- **Next action**: after the Vimeo drip runs WO-2035's code for a few
+  days, count `vimeo-audio REFUSED` and `BLOCK (vimeo_blocked_until)`
+  lines against turns per hour, and set `VIMEO_SECONDS_PER_REQUEST` /
+  `--vimeo-audio-gap-seconds` from that, not from a guess.
 - **Constraint**: never attempt to auto-solve a Cloudflare challenge
-  (see Standing decisions, including the WO-1997 entry).
-- **History**: `BACKLOG_DONE.md` (residual of WO-29; WO-1997 and WO-2021 entries);
-  captions half closed by PR #643 (2026-08-31).
+  (see Standing decisions, including the WO-1997 entry). The plain
+  player page's own `window.playerConfig` may also carry the media URL
+  (it carries `text_tracks`), which would save the headless render; it
+  is unverified, so do not use it before checking a real 200 response.
+- **History**: `BACKLOG_DONE.md` (residual of WO-29; WO-1997, WO-2021
+  and WO-2035 entries); captions half closed by PR #643 (2026-08-31).
 
 ### [JUST-DO-IT] City-YouTube-channel fallback: duplicate-posted meetings decline instead of resolving
 
