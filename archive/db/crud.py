@@ -11202,10 +11202,18 @@ def _cooldown_active(jobs_newest_first: list[tuple], now: datetime) -> bool:
     if consecutive_failures == 0:
         return False
 
-    cooldown = min(
-        AUTO_TRANSCRIPTION_BASE_COOLDOWN * (2 ** (consecutive_failures - 1)),
-        AUTO_TRANSCRIPTION_MAX_COOLDOWN,
-    )
+    # WO-2036: double only until the cap. Computing the full
+    # BASE * 2 ** (failures - 1) first and clamping after overflows
+    # timedelta at 31 or more consecutive failures (from 32 on, the error
+    # reads "Python int too large to convert to C int"). Portage MI's
+    # duplicate page carried that many from the WO-1981 crash loop, so
+    # every try that landed on it raised.
+    cooldown = AUTO_TRANSCRIPTION_BASE_COOLDOWN
+    for _ in range(consecutive_failures - 1):
+        if cooldown >= AUTO_TRANSCRIPTION_MAX_COOLDOWN:
+            break
+        cooldown *= 2
+    cooldown = min(cooldown, AUTO_TRANSCRIPTION_MAX_COOLDOWN)
     return now < _aware(most_recent_failed_at) + cooldown
 
 

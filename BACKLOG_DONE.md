@@ -72760,3 +72760,15 @@ Meriden's test clip was not a repeat: it was first tried at 00:15. The cause was
 **Checked.** Every moved line parses with `parse_queue_entry()`, carries the right `gov_id`, and passes `has_owner()`. `resolve_government()` now returns the pinned id for every pinned line, and a near-miss path (`/videos/1695690`, `location_id=470`) still blanks.
 
 **Still parked.** The 4 non-meetings sit under a WO-2034 comment at the end of the deferred file: a 12-minute history talk (Salem NH), a 2019 "Interupting Aging" program (Old Orchard Beach ME), a clip titled "Post Meeting Steps" with no agenda or documents (Humboldt County NV), and a "Test Meeting" recording (Yazoo City MS). Ryan decides whether to queue or drop them. The 3 Utah districts (Lake Mountain, Aspen Peaks, Timpanogos) need a mint call; see `BACKLOG.md`. The ladder's wrong-state mint for two of them is filed as its own `BACKLOG.md` bug.
+
+## [Done 2026-12-17] WO-2036: the failure backoff no longer overflows on a page with a long failure streak
+
+**What was seen.** The Render worker's WO-2028 second-chance pass logged "Second-chance try (WO-2028) hit an error: Python int too large to convert to C int" on one resting page. `/internal/transcription-backlog?include_resting=true` named it: page 1683, `2026-08-11-city-council-meeting-8-11-2026` (Portage, MI, Cablecast), newest job 2026-12-17 12:57 UTC, 7 failed jobs in a row.
+
+**Cause.** `crud._cooldown_active()` computed `AUTO_TRANSCRIPTION_BASE_COOLDOWN * 2 ** (failures - 1)` in full and only then capped it at 30 days. A `timedelta` cannot hold 2 ** 30 days or more, so 31 failures in a row raise, and from 32 on the error text is exactly the one logged. Page 1683 has only 7, so the history that raised was another page's: the re-resolve lands on the duplicate page for the same meeting (`BACKLOG.md`'s Portage entry, WO-1981), and `create_transcription_job()` reads that page's history. The WO-1981 crash loop left it with that many failures. A local re-run of the re-resolve and the duration probe (no database, YouTube guard on) succeeded: `vod.mp4`, 4,009 s. So the probe was not the cause.
+
+**Fix.** The cooldown doubles only until it reaches the 30-day cap. Same results for every streak of 30 or fewer.
+
+**Tests.** `tests/test_auto_job_other_page.py`: streaks of 30, 31, 32, 40 and 200 failures return a cooldown inside 30 days and none past it; 3 failures is still 4 days; and a landed-on page with 40 failures in a row makes the candidate cool down (WO-1981's path) instead of raising. The first and third fail on the old code.
+
+**Needs a worker deploy** (both `rtr-transcription-worker` services) to take effect. Nothing is urgent: the failed job the pass recorded used up page 1683's one extra try, and its ordinary cooldown is 30 days. Until the deploy, any try that lands on the duplicate page raises the same error.

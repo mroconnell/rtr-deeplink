@@ -1313,6 +1313,7 @@ of human step they need.
 - **[NEEDS-AUDIT] Two pages for one Portage MI meeting: auto-generation's re-resolve lands on a different page than its candidate (found 2026-11-12, WO-1981).**
   - **Issue**: the candidate search kept offering `2026-08-11-city-council-meeting-8-11-2026` while job 12555 was live, so job 12555 sits on another page (the search skips a page with a live job). `_find_existing_page()` matches by URL alias, then `platform`+`external_id`, then `source_url_normalized`; one of those sends the re-resolve to the second page. Not checked which, or which page is the right one.
   - **Impact**: a duplicate page in the Archive; WO-1981 stops it from looping the workers, but the candidate page still never gets a transcript.
+  - **Finding (WO-2036, 2026-12-17)**: the Archive export has a second page with the same `video_url`: page 4787, `portage-2026-08-11-city-council-meeting-8-11-2026`, with a good transcript (864 segments, no warnings). Page 1683's default transcript carries the hallucination warning. So the meeting is already covered; 1683 is the one to alias. The WO-2028 second-chance try on 1683 raised an overflow, which means the landed-on page holds 32 or more failed jobs in a row (fixed in `_cooldown_active()`, WO-2036).
   - **Next action**: from the Render shell, read job 12555's `meeting_page_id` and both pages' `external_id`, `source_url_normalized` and `platform`; then merge or alias the duplicate.
   - **Constraint**: needs the Render shell or the Archive token.
   - **History**: `BACKLOG_DONE.md` WO-1981.
