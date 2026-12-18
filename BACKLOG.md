@@ -291,7 +291,8 @@ Reliability, ops & cost  (9)
   `/coverage` as a QA surface
   Re-test the origin lock now that the apex goes through our Cloudflare…
 
-Trust, safety & data quality  (13)
+Trust, safety & data quality  (14)
+  WO-2039 leftovers: one misfiled Town Hall Streams page, three resting…
   Two Viebit pages use a city AgendaCenter listing as their source_url…
   Shade the stretches of a Whisper transcript where Whisper itself was…
   Known wrong names in Whisper transcripts are not fixed yet…
@@ -2222,6 +2223,14 @@ actionability sections above.
 - **History**: `BACKLOG_DONE.md`, "Singapore scraper"; README "Cloudflare and the origin lock"; PRs #2169, #2170, #2172.
 
 ## Trust, safety & data quality
+
+### WO-2039 leftovers: one misfiled Town Hall Streams page, three resting pages with no government id, two shared hosts not on the list `[NEEDS-AUDIT]`
+
+- **Issue**: WO-2039 (2026-12-18) gave 49 of 56 resting "group D" pages a government id. Left over: (1) page 13792 `bowdoin-me-2026-07-28-select-board-meeting` is filed under Bowdoin, ME (`us:cousub:2302306260`), but its `location_id=52` listing (`townhallstreams.com/town.php?id=52`) reads "Bowdoinham, ME" and its file sits under `bowdoinham_zoom/`; Bowdoinham is `us:cousub:2302306365`. (2) Osage Nation (`osage.granicus.com`, page 5458, a real Osage Congress session) has no registry row, so it has no id to set. (3) Pages 3449 (Vimeo channel 1360338, "City of Lakeland") and 5293 (`ebps.novusagenda.com`, connection refused twice) have no evidence that names one government. (4) `video.ibm.com` and `archive-video.granicus.com` serve many governments but are not in `MULTI_GOV_HOSTS`, so the override endpoint drafted blank-match rules for them on the Archive machine.
+- **Impact**: (1) a Bowdoinham meeting shows on Bowdoin's hub. (4) a blank-match rule on either host, if copied into `tenant_overrides.csv`, would file every other government's videos there under one government.
+- **Next action**: (1) rekey 13792 to `us:cousub:2302306365` via `scripts/repair_wrong_pages.py`. (2) Ryan decides whether Osage Nation gets a curated row (WO-201 rule). (3) a person checks Lakeland's Vimeo channel by hand. (4) add both hosts to `MULTI_GOV_HOSTS`; never commit the drafted `video.ibm.com,,` or `archive-video.granicus.com,,` lines.
+- **Constraint**: no Vimeo or YouTube requests off the drip Mac.
+- **History**: WO-2039 report; group D list from WO-2038.
 
 ### Two Viebit pages use a city AgendaCenter listing as their source_url `[NEEDS-AUDIT]`
 
