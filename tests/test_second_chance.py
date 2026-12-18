@@ -179,7 +179,7 @@ def _enable(monkeypatch, backlog=(), second=()):
         worker.main, "AUTO_TRANSCRIPTION_REQUESTER_EMAIL", "auto@example.com"
     )
 
-    async def _backlog(limit):
+    async def _backlog(limit, **kw):
         return list(backlog)
 
     async def _second(limit):
@@ -276,3 +276,148 @@ async def test_second_chance_not_reached_when_main_pass_is_capped(monkeypatch):
     monkeypatch.setattr(worker.main, "_generate_one_candidate", _generate)
     assert await worker.main.maybe_generate_batch_auto_jobs() == 0
     assert tried == ["main-100"]
+
+
+# --- WO-2041: every worker pick path skips media Render can never read ----
+#
+# Synthetic pages, same payload shape as _page() above. The hosts are the
+# real embed hosts each platform uses (player.vimeo.com, *.viebit.com,
+# youtube.com/embed); nothing is fetched.
+
+_UNREADABLE = {
+    "vimeo": {
+        "platform": "vimeo",
+        "video_url": "https://player.vimeo.com/video/2041",
+        "video_format": "vimeo",
+    },
+    "viebit": {
+        "platform": "viebit",
+        "video_url": "https://delano.viebit.com/embed/vod?v=2041",
+        "video_format": "viebit",
+    },
+    "youtube": {
+        "platform": "primegov",
+        "video_url": "https://www.youtube.com/embed/wo2041",
+        "video_format": "youtube",
+    },
+}
+
+
+def test_render_may_fetch_rules():
+    ok = crud.render_may_fetch
+    assert ok("granicus", "m3u8", "https://archive-stream.granicus.com/a.m3u8")
+    # no stored video: the re-resolve may still find a file
+    assert ok("escribe", None, None)
+    # a PDF page may later gain a video; only the extra try skips it
+    assert ok("hyland", "pdf", "https://example.org/a.pdf")
+    for kind in _UNREADABLE.values():
+        assert not ok(kind["platform"], kind["video_format"], kind["video_url"])
+    # the embed alone is enough, whatever the platform/format say
+    assert not ok("legistar", "mp4", "https://youtu.be/x")
+    assert not ok("unknown", "", "https://acpl.viebit.com/embed/vod?v=1")
+
+
+async def _ingest_unreadable() -> dict:
+    return {
+        name: await _ingest(_page(f"wo2041-{name}", **over))
+        for name, over in _UNREADABLE.items()
+    }
+
+
+async def test_backlog_list_drops_unreadable_only_when_asked():
+    ids = await _ingest_unreadable()
+    readable = await _ingest(_page("wo2041-readable"))
+    for_worker = {
+        c["meeting_page_id"]
+        for c in await crud.list_transcription_backlog_candidates(
+            render_fetchable_only=True
+        )
+    }
+    assert readable in for_worker
+    assert not for_worker & set(ids.values())
+    # the drip lanes and the local script still see every one of them
+    default = {
+        c["meeting_page_id"] for c in await crud.list_transcription_backlog_candidates()
+    }
+    assert set(ids.values()) | {readable} <= default
+
+
+async def test_ordinary_finder_skips_what_render_may_not_fetch(monkeypatch):
+    """Wiring test: with the helper turning down every page but one, the
+    finder must return that one. The helper's own rules are covered by
+    test_render_may_fetch_rules()."""
+    await _ingest_unreadable()
+    readable_url = "https://archive-stream.example.com/wo2041-only.mp4"
+    readable = await _ingest(_page("wo2041-only", video_url=readable_url))
+    real = crud.render_may_fetch
+    seen = []
+
+    def _only_mine(platform, video_format, video_url):
+        seen.append(video_url)
+        return video_url == readable_url and real(platform, video_format, video_url)
+
+    monkeypatch.setattr(crud, "render_may_fetch", _only_mine)
+    cand = await crud.find_auto_transcription_candidate()
+    assert cand is not None and cand["meeting_page_id"] == readable
+    assert all(u != readable_url for u in seen[:-1])
+
+
+async def test_batch_topup_asks_for_fetchable_pool_and_skips_unreadable(
+    monkeypatch,
+):
+    rows = [
+        {
+            "meeting_page_id": i,
+            "slug": name,
+            "source_url_normalized": f"https://example.com/{name}",
+            "gov_id": None,
+            **over,
+        }
+        for i, (name, over) in enumerate(_UNREADABLE.items())
+    ]
+    rows.append(
+        {
+            "meeting_page_id": 99,
+            "slug": "readable",
+            "source_url_normalized": "https://example.com/readable",
+            "platform": "granicus",
+            "video_url": "https://archive-stream.example.com/r.mp4",
+            "video_format": "mp4",
+            "gov_id": None,
+        }
+    )
+    monkeypatch.setattr(worker.main, "BULK_TOPUP_ENABLED", True)
+    monkeypatch.setattr(
+        worker.main, "AUTO_TRANSCRIPTION_REQUESTER_EMAIL", "auto@example.com"
+    )
+    asked = {}
+
+    async def _backlog(limit, **kw):
+        asked.update(kw)
+        return rows
+
+    async def _second(limit):
+        return []
+
+    monkeypatch.setattr(
+        worker.main.crud, "list_transcription_backlog_candidates", _backlog
+    )
+    monkeypatch.setattr(worker.main.crud, "list_second_chance_candidates", _second)
+    tried = []
+
+    async def _generate(candidate):
+        tried.append(candidate["slug"])
+        return worker.main._RESULT_CREATED
+
+    monkeypatch.setattr(worker.main, "_generate_one_candidate", _generate)
+    await worker.main.maybe_generate_batch_auto_jobs()
+    assert asked.get("render_fetchable_only") is True
+    assert tried == ["readable"]
+
+
+async def test_second_chance_still_skips_unreadable(monkeypatch):
+    monkeypatch.setattr(crud, "SECOND_CHANCE_CUTOFF", NOW + timedelta(days=1))
+    ids = await _ingest_unreadable()
+    for pid in ids.values():
+        await _job(pid, "failed", NOW - timedelta(days=5), NOW - timedelta(hours=1))
+    assert not await _candidate_ids() & set(ids.values())

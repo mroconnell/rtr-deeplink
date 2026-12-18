@@ -663,7 +663,7 @@ async def test_batch_topup_skips_youtube_backed_candidates(monkeypatch):
     # the drip Mac), never a direct ffprobe from here.
     _enable_batch_topup(monkeypatch)
 
-    async def _candidates(limit):
+    async def _candidates(limit, **kw):
         return [
             {
                 "meeting_page_id": 1,
@@ -691,7 +691,7 @@ async def test_batch_topup_stops_at_job_limit(monkeypatch):
     _enable_batch_topup(monkeypatch)
     monkeypatch.setattr(worker.main, "BULK_TOPUP_JOB_LIMIT", 2)
 
-    async def _candidates(limit):
+    async def _candidates(limit, **kw):
         return [
             {
                 "meeting_page_id": i,
@@ -725,7 +725,7 @@ async def test_batch_topup_stops_at_job_limit(monkeypatch):
 async def test_batch_topup_stops_immediately_on_capped(monkeypatch):
     _enable_batch_topup(monkeypatch)
 
-    async def _candidates(limit):
+    async def _candidates(limit, **kw):
         return [
             {
                 "meeting_page_id": i,
@@ -763,7 +763,7 @@ async def test_batch_topup_does_not_count_failed_or_ingested_toward_limit(monkey
     _enable_batch_topup(monkeypatch)
     monkeypatch.setattr(worker.main, "BULK_TOPUP_JOB_LIMIT", 1)
 
-    async def _candidates(limit):
+    async def _candidates(limit, **kw):
         return [
             {
                 "meeting_page_id": i,
@@ -802,7 +802,7 @@ async def test_batch_topup_does_not_count_failed_or_ingested_toward_limit(monkey
 async def test_batch_topup_no_candidates_is_a_no_op(monkeypatch):
     _enable_batch_topup(monkeypatch)
 
-    async def _candidates(limit):
+    async def _candidates(limit, **kw):
         return []
 
     monkeypatch.setattr(

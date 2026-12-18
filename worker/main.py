@@ -506,22 +506,21 @@ async def maybe_generate_batch_auto_jobs() -> int:
     if not (BULK_TOPUP_ENABLED and AUTO_TRANSCRIPTION_REQUESTER_EMAIL):
         return 0
 
+    # WO-2041: render_fetchable_only drops YouTube (drip Mac only, see
+    # docs/YOUTUBE_DRIP_RUNBOOK.md), Vimeo (challenges Render; the Mac's
+    # Vimeo lane) and Viebit (robots.txt forbids us) before the pool is
+    # counted, so they never cost a re-resolve or a recorded "failure".
     candidates = await crud.list_transcription_backlog_candidates(
-        limit=BULK_TOPUP_POOL_SIZE
+        limit=BULK_TOPUP_POOL_SIZE, render_fetchable_only=True
     )
     created = 0
     for row in candidates:
         if created >= BULK_TOPUP_JOB_LIMIT:
             break
-        # Same cheap pre-filter scripts/bulk_queue_transcription_backlog.py's
-        # _check_feasible() applies: a YouTube-backed page's video_url isn't
-        # ffprobe-readable directly -- it needs
-        # scripts/fetch_youtube_transcripts.py's caption-fetch path instead,
-        # run from the drip Mac, never from here (see docs/YOUTUBE_DRIP_
-        # RUNBOOK.md). Skipping up front avoids both a wasted re-resolve and
-        # a wrongly-recorded probe "failure" for a page that was never a
-        # Whisper candidate in the first place.
-        if (row.get("video_format") or "") == "youtube":
+        # Belt and braces for the filter above, same helper.
+        if not crud.render_may_fetch(
+            row.get("platform"), row.get("video_format"), row.get("video_url")
+        ):
             continue
         candidate = {
             "meeting_page_id": row["meeting_page_id"],
