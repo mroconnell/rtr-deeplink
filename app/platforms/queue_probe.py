@@ -87,6 +87,7 @@ from .base import (
 )
 from .champds import vod2_stream_for_download_url
 from .direct_file import (
+    DRIVE_NOT_FOUND_WARNING,
     drive_download_form_url,
     drive_page_title,
     follow_with_cookies,
@@ -378,14 +379,16 @@ def probe_from_known_duration(
     )
 
 
-def _aiohttp_headers(source_page_url: Optional[str]) -> dict:
-    if not source_page_url:
-        return {"User-Agent": _POLITE_UA}
-    parsed = urlparse(source_page_url)
-    origin = f"{parsed.scheme}://{parsed.netloc}" if parsed.netloc else None
+def _aiohttp_headers(
+    source_page_url: Optional[str], media_url: Optional[str] = None
+) -> dict:
+    """User-Agent plus a Referer: the source page's origin, or Drive's own
+    address when `media_url` is a Google Drive file (WO-2043, see
+    media_probe.DRIVE_REFERER)."""
     headers = {"User-Agent": _POLITE_UA}
-    if origin:
-        headers["Referer"] = f"{origin}/"
+    referer = media_probe.referer_for(source_page_url, media_url)
+    if referer:
+        headers["Referer"] = referer
     return headers
 
 
@@ -989,7 +992,7 @@ async def _probe_direct_file(
     method = "head+ffprobe"
     size_bytes = None
     date = None
-    headers = _aiohttp_headers(source_page_url)
+    headers = _aiohttp_headers(source_page_url, video_url)
     laserfiche = is_laserfiche_url(video_url)
     skip_head = laserfiche or is_dropbox_url(video_url)
     sharepoint = is_sharepoint_share_url(video_url)
@@ -1089,18 +1092,18 @@ async def _probe_direct_file(
             )
 
     drive = is_drive_file_url(video_url)
+    drive_first_bytes = ""
     if drive:
         # WO-1993: see _check_drive_media().
-        video_url, page_title = await _check_drive_media(video_url, headers)
-        if video_url is None:
+        check = await _check_drive_media(video_url, headers)
+        if check.not_found:
+            return _dead(url, platform, method, start, DRIVE_NOT_FOUND_WARNING)
+        if check.probe_url is None:
             return _dead(
-                url,
-                platform,
-                method,
-                start,
-                f"{DRIVE_RETRY_MARKER}: it served a page "
-                f"({page_title or 'no title'!r}) instead of the file",
+                url, platform, method, start, f"{DRIVE_RETRY_MARKER}: {check.refusal}"
             )
+        video_url = check.probe_url
+        drive_first_bytes = check.first_bytes
 
     duration = await media_probe.probe_duration(
         video_url, source_page_url=source_page_url or url
@@ -1111,7 +1114,7 @@ async def _probe_direct_file(
             platform,
             method,
             start,
-            f"{DRIVE_RETRY_MARKER}: it served the file's first bytes but "
+            f"{DRIVE_RETRY_MARKER}: {drive_first_bytes} but "
             "ffprobe could not read a duration"
             if drive
             else "ffprobe could not read a duration from the media file",
@@ -1133,42 +1136,82 @@ DRIVE_RETRY_MARKER = "Google Drive did not serve the file"
 _DRIVE_CHECK_BYTES = 4096
 
 
-async def _check_drive_media(
-    video_url: str, headers: dict
-) -> tuple[Optional[str], Optional[str]]:
-    """`(url_to_probe, None)` when Drive serves media, or `(None, title)`
-    when it serves a page we can't get past. One ranged GET of the first
-    4 KB, the check BACKLOG.md's WO-352 entry asked for.
+class _DriveCheck(NamedTuple):
+    """What one look at a Drive file's first bytes found.
+
+    `probe_url`: the URL ffprobe should read, or None when Drive refused
+    (then `refusal` says how, in plain words). `first_bytes`: what the
+    first request got, for the ffprobe-failure message (WO-2043: it used
+    to say "served the file's first bytes" even when that request had
+    failed). `not_found`: Drive answered 404, so the file is gone."""
+
+    probe_url: Optional[str]
+    refusal: Optional[str] = None
+    first_bytes: str = ""
+    not_found: bool = False
+
+
+async def _check_drive_media(video_url: str, headers: dict) -> _DriveCheck:
+    """One ranged GET of the first 4 KB, the check BACKLOG.md's WO-352
+    entry asked for.
 
     Drive's virus-scan warning page (a large file without `confirm=t`, or
     one Drive still wants confirmed) carries a "Download anyway" form; its
     URL -- with the per-request `uuid` the form adds -- is probed instead.
     Any other page (a quota or sign-in page) is reported by title and not
-    bypassed."""
+    bypassed. An HTTP error or timeout on the first request is not a
+    refusal: ffprobe still runs, and its message says what this request
+    got. A 404 means the file is gone (WO-2043)."""
     try:
         async with aiohttp.ClientSession(headers=headers) as session:
-            first = await _drive_first_bytes(session, video_url)
-            if first is None:
-                return video_url, None  # let ffprobe report the failure
-            content_type, body = first
+            status, content_type, body = await _drive_first_bytes(session, video_url)
+            if status == 404:
+                return _DriveCheck(None, not_found=True)
+            if body is None:
+                return _DriveCheck(
+                    video_url,
+                    first_bytes=(
+                        f"its request for the file's first bytes returned HTTP {status}"
+                    ),
+                )
             if not _looks_like_html(content_type, body):
-                return video_url, None
+                return _DriveCheck(
+                    video_url, first_bytes="it served the file's first bytes"
+                )
             html = body.decode("utf-8", errors="replace")
             form_url = drive_download_form_url(html)
             if form_url:
-                second = await _drive_first_bytes(session, form_url)
-                if second and not _looks_like_html(*second):
-                    return form_url, None
-                if second:
-                    html = second[1].decode("utf-8", errors="replace")
-            return None, drive_page_title(html)
+                status, content_type, body = await _drive_first_bytes(session, form_url)
+                if body is None:
+                    return _DriveCheck(
+                        None,
+                        refusal=(
+                            "the 'Download anyway' link on its virus-scan page "
+                            f"returned HTTP {status}"
+                        ),
+                    )
+                if not _looks_like_html(content_type, body):
+                    return _DriveCheck(
+                        form_url, first_bytes="it served the file's first bytes"
+                    )
+                html = body.decode("utf-8", errors="replace")
+            title = drive_page_title(html)
+            return _DriveCheck(
+                None,
+                refusal=f"it served a page ({title or 'no title'!r}) instead of the file",
+            )
     except (asyncio.TimeoutError, aiohttp.ClientError):
-        return video_url, None
+        return _DriveCheck(
+            video_url,
+            first_bytes="its request for the file's first bytes got no answer",
+        )
 
 
 async def _drive_first_bytes(
     session: aiohttp.ClientSession, url: str
-) -> Optional[tuple[str, bytes]]:
+) -> tuple[int, str, Optional[bytes]]:
+    """`(status, content_type, first_bytes)`; `first_bytes` is None for an
+    HTTP error status."""
     async with session.get(
         url,
         allow_redirects=True,
@@ -1178,10 +1221,12 @@ async def _drive_first_bytes(
         },
         timeout=aiohttp.ClientTimeout(total=20),
     ) as response:
+        content_type = response.headers.get("Content-Type", "")
         if response.status >= 400:
-            return None
+            return response.status, content_type, None
         return (
-            response.headers.get("Content-Type", ""),
+            response.status,
+            content_type,
             await response.content.read(_DRIVE_CHECK_BYTES),
         )
 
