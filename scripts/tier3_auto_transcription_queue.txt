@@ -34,46 +34,6 @@ https://player.vimeo.com/video/944183126	https://www.cityofcombes.com/	us:place:
 https://vimeo.com/321604076		rtr:us:ca:solano-transportation-authority	STA Board
 https://vimeo.com/1253767107	https://www.espmediasn.com/columbia-township	us:cousub:3906116882
 https://vimeo.com/1243086369	https://www.espmediasn.com/city-of-reading	us:place:3965732
-https://www.utah.gov/pmn/sitemap/notice/1095231.html		rtr:us:ut:department-of-financial-institutions	MEETING OF THE BOARD OF FINANCIAL INSTITUTIONS
-https://www.utah.gov/pmn/sitemap/notice/1065055.html		rtr:us:ut:state-board-of-education	Utah State Board of Education Meeting
-https://www.utah.gov/pmn/sitemap/notice/1067421.html		rtr:us:ut:colorado-river-authority-of-utah	Colorado River Authority of Utah Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1065915.html		rtr:us:ut:spring-lake	Notice of Planning Commission Meeting
-https://www.utah.gov/pmn/sitemap/notice/1068627.html		rtr:us:ut:gunlock-special-service-district	April Public meeting
-https://www.utah.gov/pmn/sitemap/notice/1074091.html		rtr:us:ut:intermountain-power-agency	Intermountain Power Agency Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1064987.html		rtr:us:ut:lone-peak-public-safety-district	Lone Peak Public Safety District Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1065923.html		rtr:us:ut:north-tooele-fire-protection-service-district	Board Workshop
-https://www.utah.gov/pmn/sitemap/notice/1065953.html		rtr:us:ut:san-juan-county-transportation-district	San Juan County Transportation District Meeting
-https://www.utah.gov/pmn/sitemap/notice/1068391.html		rtr:us:ut:southeast-utah-health-department	Southeast Utah Board of Health Meeting
-https://www.utah.gov/pmn/sitemap/notice/1053403.html		rtr:us:ut:tricounty-health	Board of Health Meeting
-https://www.utah.gov/pmn/sitemap/notice/1074791.html		rtr:us:ut:north-view-fire-agency	Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1087761.html		rtr:us:ut:shambip-soil-conservation-district	Shambip Soil Conservation Meeting
-https://www.utah.gov/pmn/sitemap/notice/1088515.html		rtr:us:ut:willard-precinct-cemetery-maintenance-district	Cemetery Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1073251.html		rtr:us:ut:timpanogos-academy	School Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1066719.html		rtr:us:ut:early-light-academy-at-daybreak	ELA Board of Directors Meeting
-https://www.utah.gov/pmn/sitemap/notice/1068535.html		rtr:us:ut:scholar-academy	Scholar Academy Board of Directors Meeting
-https://www.utah.gov/pmn/sitemap/notice/1064549.html		us:sd:4900060	Board Meeting March 10, 2026
-https://www.utah.gov/pmn/sitemap/notice/1066677.html		rtr:us:ut:dairy-commission	Joint Meeting Notice Regular Meeting of the Idaho Dairy Products Commission, Oregon Dairy Products Commission, Utah Dairy Commission, Washington Dairy Products Commission, and the Dairy West Board of Directors
-https://comptoncity.granicus.com/MediaPlayer.php?view_id=2&clip_id=2264		us:place:0615044
-https://anaheim.granicus.com/MediaPlayer.php?view_id=2&clip_id=3665		us:place:0602000
-https://stjosephmo.portal.civicclerk.com/event/1310/media		us:place:2964550	One Time Event
-https://crd.ca.granicus.com/MediaPlayer.php?view_id=1&clip_id=3676		ca:cd:5917	Capital Regional District Board on 2026-09-09 12:10 PM COPY
-https://samtrans.granicus.com/MediaPlayer.php?view_id=1&clip_id=1532		rtr:us:ca:san-mateo-county-transit-district
-https://pub-twpec.escribemeetings.com/Meeting.aspx?Agenda=Agenda&Id=82262d5f-c7dc-4dc0-ad6a-aec952969cf9&lang=English	https://calendar.twpec.ca/meetings	ca:csd:3507004
-https://lmctvny.new.swagit.com/videos/169569	https://larchmontny.gov	us:cousub:3611944842
-https://reflect-brunswick-me.cablecast.tv/internetchannel/show/6559?site=1		us:cousub:2300508430
-https://townhallstreams.com/stream.php?location_id=108&id=35970		us:cousub:3301150740
-https://townhallstreams.com/stream.php?location_id=47&id=76243		us:cousub:2303155085
-https://townhallstreams.com/stream.php?location_id=108&id=76123		us:cousub:3301150740
-https://grantconm.portal.civicclerk.com/event/704/media		us:county:35017
-https://hobbsnm.portal.civicclerk.com/event/212/media		us:place:3532520
-https://kenmorewa.portal.civicclerk.com/event/1802/media		us:place:5335170
-https://northwoodoh.portal.civicclerk.com/event/309/media		us:place:3957190
-https://saratogaspringsny.new.swagit.com/videos/306992		us:place:3665255
-https://whiteville.granicus.com/player/clip/388?view_id=1&redirect=true		us:place:3773660
-https://winterhaven-fl.granicus.com/MediaPlayer.php?clip_id=616&view_id=1		us:place:1278275
-https://www.townofcarberry.ca/media/oembed?url=https%3A//youtu.be/fU0Ig60bTM0&max_width=0&max_height=0&hash=xrj9a-fulnsQc7odoVg_rvR1SPFw5bWrSLkdXz178uU		ca:csd:4607068
-https://drive.google.com/file/d/1rcQtDdmm7h_by0Ibv4ElXLU5dOqqQBV9/view?usp=drive_link	https://camcosd.org/332010_2	us:sd:4204830	School Board
-https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
 https://drive.google.com/file/d/10KnJjMtSLxrqStAtxFa_uvKlB9B76EzL/view?usp=sharing	https://www.nekoosasd.net/district/board-of-education.cfm	us:sd:5510380	Board of Education
 https://drive.google.com/file/d/10nrjv7irK00ws47c18DbwdiDFwMpR6Ud/view?usp=drive_link	https://bethel.k12.or.us/52367_3	us:sd:4102040
 https://drive.google.com/file/d/10xgZaCXbx5zD0lm90-Q7mAlzsHlzkNto/view?usp=drive_link	https://www.sharonsd.org/page/board-of-education	us:sd:4221330	Board of Education
@@ -153,3 +113,13 @@ https://drive.google.com/file/d/1wYclgIBiyB0dQvejnRL5XAHffDaVjEwg/view?usp=shari
 https://drive.google.com/file/d/1wvWIi8kOctSiwmnP7apzHRihVKr8VKG5/view?usp=sharing	https://www.richfieldcsd.org/boe-transcriptions-and-recordings	us:sd:3624570
 https://drive.google.com/file/d/1yAPtthEiWLIQ8GlzKFtHKPlmycD1OIg8/view?usp=drive_link	https://islelamotte.us/selectboard/	us:cousub:5001335875
 https://drive.google.com/file/d/1yrxEhvjnBBNdI8dzewIz6T3Z3El9uzYY/view?usp=sharing	https://www.maplelake.k12.mn.us/about-us/school-board/maple-lake-school-board	us:sd:2718810	School Board
+https://www.townofcarberry.ca/media/oembed?url=https%3A//youtu.be/fU0Ig60bTM0&max_width=0&max_height=0&hash=xrj9a-fulnsQc7odoVg_rvR1SPFw5bWrSLkdXz178uU		ca:csd:4607068
+https://comptoncity.granicus.com/MediaPlayer.php?view_id=2&clip_id=2264		us:place:0615044
+https://anaheim.granicus.com/MediaPlayer.php?view_id=2&clip_id=3665		us:place:0602000
+https://crd.ca.granicus.com/MediaPlayer.php?view_id=1&clip_id=3676		ca:cd:5917	Capital Regional District Board on 2026-09-09 12:10 PM COPY
+https://lmctvny.new.swagit.com/videos/169569	https://larchmontny.gov	us:cousub:3611944842
+https://saratogaspringsny.new.swagit.com/videos/306992		us:place:3665255
+https://whiteville.granicus.com/player/clip/388?view_id=1&redirect=true		us:place:3773660
+https://winterhaven-fl.granicus.com/MediaPlayer.php?clip_id=616&view_id=1		us:place:1278275
+https://drive.google.com/file/d/1rcQtDdmm7h_by0Ibv4ElXLU5dOqqQBV9/view?usp=drive_link	https://camcosd.org/332010_2	us:sd:4204830	School Board
+https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
