@@ -12,6 +12,7 @@ start of the detail."""
 
 import asyncio
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -123,7 +124,7 @@ def test_requeue_keeps_gov_id_and_accepts_wanted_pages_without_video_format():
 
 
 def _drip(tmp_path, lanes=("captions", "audio")):
-    return yd.Drip(
+    drip = yd.Drip(
         yd.State(tmp_path / "state.json"),
         dry_run=True,
         lanes=lanes,
@@ -132,6 +133,8 @@ def _drip(tmp_path, lanes=("captions", "audio")):
         model_size=None,
         cpu_threads=None,
     )
+    drip._audio_coverage = (time.time(), {}, {})  # WO-2037: no Archive here
+    return drip
 
 
 def _run_captions(tmp_path, monkeypatch, result, lanes=("captions", "audio")):

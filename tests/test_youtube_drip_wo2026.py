@@ -61,6 +61,7 @@ def _drip(tmp_path):
     drip.audio_request_slots = 0  # no reader-request list (no network here)
     drip._get_engine = lambda: None
     drip._vimeo_coverage = (time.time(), {})  # WO-2035: no Archive here
+    drip._audio_coverage = (time.time(), {}, {})  # WO-2037: no Archive here
     return drip
 
 

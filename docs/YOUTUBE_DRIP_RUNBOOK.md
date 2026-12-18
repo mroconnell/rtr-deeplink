@@ -158,6 +158,7 @@ It keeps its memory in `~/.rtr/youtube_drip/`:
 | `fed_pages.csv` | one row per page the feed lane created, with the government the Archive keyed it to and whether a human should check it |
 | `dead_videos.csv` | one row per removed video with the channel's newest streams, for a human to pick a replacement meeting from |
 | `vimeo_coverage.json` | Vimeo process only (WO-2035): which governments the Archive already covers, read at most every 12 hours |
+| `audio_coverage.json` | YouTube process only (WO-2037): the same list, plus each Archive page's `gov_id`, for the YouTube audio lane; read at most every 12 hours |
 | `lock` | stops a second copy starting on this Mac |
 
 Stop it with Ctrl-C; start it again the same way. It resumes.
@@ -332,6 +333,38 @@ a result (WO-2026; before that, the next pick wiped them). A page is picked
 at most once a day (`audio_picked_today`), in both audio lanes, so one page
 never takes two of the day's slots. A page Whisper already tried (anything
 in `audio_done`) is never queued again.
+
+**`audio_done` values.** `ingested`, `skipped` and `failed` are Whisper
+results. `dropped-covered` (WO-2037, `AUDIO_DROPPED_COVERED`) is not: the
+page was dropped before any download because its government is already
+covered (next section). Every requeue skips it like any other value. The
+dashboard leaves it out of "YouTube pages stuck" and out of "already tried
+by Whisper", and the diagnosis reports it on its own line: "N dropped
+because the government is already covered".
+
+**One page per government, none for a covered one, in the YouTube audio
+lane too (WO-2037).** Ryan's rule (see the Vimeo section below) now applies
+to the YouTube audio queue in code, with WO-2035's own helper
+(`fetch_covered_gov_pages()`) and its definition of "good". It is checked
+when the captions lane hands a page over, after the start-up requeue, and
+before each pick:
+
+- a page whose government has another page with a good transcript leaves
+  the queue: `audio_done` = `dropped-covered`, `audio DROPPED` in the log;
+- only one page per government stays in `audio_queue`; the others wait in
+  `audio_held` (`audio HELD`) and go back to the queue once that one ends
+  (`audio QUEUED`), or are dropped if it was ingested;
+- the government is the Archive's `gov_id` for the page, not the queue
+  entry's: on 2026-12-17 only 19 of 102 entries carried one (WO-2036). The
+  drip reads it from the same export list (a second walk, of pages with no
+  transcript);
+- a page with no `gov_id`, or an `rtr:unknown:<host>` one, is never dropped
+  or held;
+- a reader's request is not checked: a reader asked for that meeting, so a
+  dropped page they request is still downloaded;
+- it calls only the Archive, never YouTube. If the Archive does not answer
+  and there is no earlier list, the backlog waits (reader requests still
+  run).
 
 **Reader requests come first in the audio lane (WO-1969).** When a reader
 presses "Request Transcript from Audio" on a YouTube meeting, the site only

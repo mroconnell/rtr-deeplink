@@ -160,6 +160,13 @@ NO_DOWNLOAD_SKIP_PREFIXES = (
     "unsupported platform",
 )
 
+# WO-2037: youtube_drip.AUDIO_DROPPED_COVERED, the audio_done value of a
+# page dropped on purpose because its government already has a page with a
+# good transcript. Whisper never tried it, and it is not stuck: it is left
+# out of every queue and counted apart (the stuck row's "dropped_covered").
+# A test keeps the two equal.
+AUDIO_DROPPED_COVERED = "dropped-covered"
+
 # ---- lanes ----------------------------------------------------------------
 
 LANE_YT = "YouTube"
@@ -1097,8 +1104,13 @@ def classify_backlog_page(
     captions_tried: dict,
     vimeo_tried: dict,
     in_vimeo_audio: set = frozenset(),
-) -> str:
+    dropped: set = frozenset(),
+) -> str | None:
     """Which queue an Archive page waiting for a transcript sits in.
+
+    WO-2037: None for a YouTube page whose captions were tried and that the
+    audio lane dropped because its government is covered (`dropped`): it
+    waits in no queue, on purpose, so it is neither stuck nor Whisper's.
 
     By video_format, the field both the drip's captions lanes
     (/internal/transcript-wanted filters on it) and the Render worker
@@ -1112,6 +1124,8 @@ def classify_backlog_page(
     if vf == "youtube":
         if slug in in_audio:
             return Q_AUDIO
+        if slug in captions_tried and slug in dropped:
+            return None
         return Q_YT_STUCK if slug in captions_tried else Q_YT_NEW
     if vf == "vimeo" and slug in in_vimeo_audio:
         return Q_VIMEO_AUDIO
@@ -1130,7 +1144,8 @@ def attribute_wanted(
     in_audio: set,
     captions_tried: dict,
     vimeo_tried: dict,
-) -> list[tuple[str, str, str]]:
+    dropped: set = frozenset(),
+) -> list[tuple[str | None, str | None, str]]:
     """WO-2001: (queue, identity, slug) for the pages of
     GET /internal/transcript-wanted (?platform=vimeo for Vimeo) that no
     earlier source already counted. These lists ignore the cooldown the
@@ -1143,7 +1158,10 @@ def attribute_wanted(
     queue; tried (captions_done) and not in the audio queue -> "stuck".
     Vimeo: not yet tried (vimeo_done) -> "Vimeo pages waiting for
     captions"; a tried one is left out (no lane takes it; it stays in the
-    remainder row)."""
+    remainder row).
+
+    WO-2037: a YouTube page tried for captions and dropped as covered
+    (`dropped`) comes back as (None, None, slug): named, in no queue."""
     out = []
     for p in pages:
         slug = p.get("slug")
@@ -1153,6 +1171,9 @@ def attribute_wanted(
             if slug in vimeo_tried:
                 continue
             q = Q_VIMEO_PAGES
+        elif slug in captions_tried and slug in dropped:
+            out.append((None, None, slug))
+            continue
         else:
             q = Q_YT_STUCK if slug in captions_tried else Q_YT_NEW
         out.append((q, page_identity(slug), slug))
@@ -1523,6 +1544,7 @@ def stuck_reasons(
     reads both the same way on start).
 
     Keys: whisper_already_tried (in audio_done, never queued twice),
+    dropped_covered (WO-2037: audio_done says AUDIO_DROPPED_COVERED),
     whisper_fixable_not_queued (a reason Whisper can fix, yet not queued:
     a gap), the classifier's own reason for the rest (video_gone,
     video_unplayable, other_language_captions, other), and
@@ -1531,6 +1553,11 @@ def stuck_reasons(
     audio_done = yt_state.get("audio_done") or {}
     details = yt_state.get("captions_detail") or {}
     for slug in slugs:
+        if audio_done.get(slug) == AUDIO_DROPPED_COVERED:
+            # WO-2037: main() keeps these out of the stuck row; if one is
+            # passed anyway it is not counted as tried by Whisper.
+            out["dropped_covered"] += 1
+            continue
         if slug in audio_done:
             out["whisper_already_tried"] += 1
             continue
@@ -1921,9 +1948,16 @@ def main() -> int:
     named_pages: set[str] = set()
 
     audio_done = yt_state.get("audio_done") or {}
+    # WO-2037: a page held behind a queued page of the same government is
+    # still the audio lane's work.
     audio_queue = [
-        a for a in yt_state.get("audio_queue") or [] if a.get("slug") not in audio_done
+        a
+        for a in (yt_state.get("audio_queue") or [])
+        + (yt_state.get("audio_held") or [])
+        if a.get("slug") not in audio_done
     ]
+    dropped_covered = {s for s, v in audio_done.items() if v == AUDIO_DROPPED_COVERED}
+    dropped_listed: set[str] = set()
     in_audio = {a.get("slug") for a in audio_queue}
     for a in audio_queue:
         slug = a.get("slug")
@@ -1962,7 +1996,13 @@ def main() -> int:
                 captions_tried=yt_state.get("captions_done") or {},
                 vimeo_tried=vimeo_state.get("vimeo_done") or {},
                 in_vimeo_audio=in_vimeo_audio,
+                dropped=dropped_covered,
             )
+            if q is None:  # WO-2037: dropped as covered, in no queue
+                if slug:
+                    named_pages.add(slug)
+                    dropped_listed.add(slug)
+                continue
             if p.get("resting"):
                 resting_rules[str(p["resting"].get("rule") or "?")] += 1
                 if q == Q_RENDER:  # the Render workers skip a resting page
@@ -1984,9 +2024,13 @@ def main() -> int:
             in_audio=in_audio,
             captions_tried=yt_state.get("captions_done") or {},
             vimeo_tried=vimeo_state.get("vimeo_done") or {},
+            dropped=dropped_covered,
         ):
-            members.append((q, ident, slug))
             named_pages.add(slug)
+            if q is None:  # WO-2037: dropped as covered, in no queue
+                dropped_listed.add(slug)
+                continue
+            members.append((q, ident, slug))
 
     git_fetch_main()
     from app.platforms.queue_probe import parse_queue_entry
@@ -2112,6 +2156,13 @@ def main() -> int:
         }
         if q == Q_UNLISTED:
             row["note"] = unlisted_note(bool(resting_rules))
+        if q == Q_YT_STUCK:
+            # WO-2037: pages the Archive still lists that the audio lane
+            # dropped because their government is covered. Not in this
+            # row's count, and not among its reasons.
+            row["dropped_covered"] = (
+                len(dropped_listed) if backlog is not None else None
+            )
         if q == Q_YT_STUCK and n:
             row["reasons"] = stuck_reasons(
                 assigned["kept"].get(Q_YT_STUCK, []),

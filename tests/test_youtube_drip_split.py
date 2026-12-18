@@ -6,6 +6,7 @@ count, each pausing every lane for five minutes)."""
 
 import asyncio
 import json
+import time
 
 import pytest
 
@@ -17,7 +18,7 @@ import scripts.youtube_leads_fetch as leads
 
 def _drip(tmp_path, lanes=("captions", "feed", "audio", "leads"), spacing=0.0):
     state = yd.State(tmp_path / "state.json")
-    return yd.Drip(
+    drip = yd.Drip(
         state,
         dry_run=False,
         lanes=lanes,
@@ -27,6 +28,8 @@ def _drip(tmp_path, lanes=("captions", "feed", "audio", "leads"), spacing=0.0):
         cpu_threads=None,
         jitter=0.0,
     )
+    drip._audio_coverage = (time.time(), {}, {})  # WO-2037: no Archive here
+    return drip
 
 
 def _lane(calls, name, result=(False, None), error=None):
