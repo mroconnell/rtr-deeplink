@@ -1048,6 +1048,7 @@ STUCK_WHY = {
     " in the audio queue yet",
     "whisper_already_tried": "were already tried by Whisper (audio_done; a"
     " page is never queued twice)",
+    "dropped_covered": "dropped because the government is already covered",
     "video_gone": "are gone videos",
     "video_unplayable": "are live events not started yet",
     "other_language_captions": "have captions only in another language"
@@ -1057,6 +1058,36 @@ STUCK_WHY = {
 }
 
 
+def check_youtube_dropped_covered(row, findings):
+    """WO-2037: YouTube pages the audio lane dropped on purpose because
+    their government already has a page with a good transcript (Ryan's
+    coverage rule; audio_done "dropped-covered"). The snapshot leaves them
+    out of the stuck row and counts them in its "dropped_covered" field, so
+    they are reported here, apart from the stuck pages and from the pages
+    Whisper tried."""
+    n = row.get("dropped_covered") or 0
+    if not n:
+        return
+    findings.append(
+        finding(
+            snap.LANE_NONE,
+            "YouTube pages dropped as covered",
+            snap.Q_YT_STUCK,
+            queue=snap.Q_YT_STUCK,
+            severity="yellow",
+            kind="reporting",
+            numbers={"dropped_covered": n},
+            action=(
+                f"{n} dropped because the government is already covered."
+                " Ryan's rule: one meeting per government, and none for a"
+                " government the Archive already has a good transcript for."
+                " They are not stuck and Whisper never tried them. Nothing"
+                " to do."
+            ),
+        )
+    )
+
+
 def check_youtube_stuck(queues, findings):
     """YouTube pages whose captions were tried, did not ingest, and are in
     no queue. WO-2005 (PR #2261) sends every reason Whisper can fix to the
@@ -1064,6 +1095,7 @@ def check_youtube_stuck(queues, findings):
     snapshot counts the reasons (the queue row's "reasons"); this finding
     reports them and asks for work only where there is some."""
     row = next((q for q in queues if q["queue"] == snap.Q_YT_STUCK), None) or {}
+    check_youtube_dropped_covered(row, findings)
     n = row.get("waiting_now") or 0
     if not n:
         return

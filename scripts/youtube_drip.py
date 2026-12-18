@@ -356,6 +356,13 @@ TRANSIENT_ERROR_SLEEP_SECONDS = 300.0
 # recorded in audio_done as "failed" and never tried again.
 AUDIO_MAX_STRIKES = 3
 
+# WO-2037: the audio_done value of a page dropped on purpose because its
+# government already has a page with a good transcript (Ryan's coverage
+# rule, WO-2035/WO-2036). Whisper never tried it. Like every audio_done
+# value it keeps the page out of every requeue; the dashboard counts it
+# apart from the pages Whisper tried (drip_dashboard_snapshot mirrors it).
+AUDIO_DROPPED_COVERED = "dropped-covered"
+
 # WO-1992: skip reasons that mean the page was dropped before any download.
 NO_DOWNLOAD_SKIP_PREFIXES = (
     "no usable audio/video source",
@@ -923,6 +930,106 @@ def caption_details_from_logs(paths: List[Path]) -> Dict[str, str]:
     return out
 
 
+def audio_known_slugs(data: dict) -> set:
+    """Slugs the audio lane already has: queued, held behind another page
+    of the same government (WO-2037), or in audio_done (tried by Whisper,
+    or AUDIO_DROPPED_COVERED). No requeue adds one of these again."""
+    have = {p.get("slug") for p in data.get("audio_queue") or []}
+    have |= {p.get("slug") for p in data.get("audio_held") or []}
+    have |= set(data.get("audio_done") or {})
+    return have
+
+
+def real_gov_id(gov: Optional[str]) -> Optional[str]:
+    """`gov` when it names a government. A blank one or an
+    `rtr:unknown:<host>` placeholder (COVERAGE_HANDOVER.md: "not
+    governments") names none: such a page is never dropped as covered nor
+    held as a duplicate, since nothing says which government it is."""
+    gov = (gov or "").strip()
+    return gov if gov and not gov.startswith("rtr:unknown:") else None
+
+
+def apply_audio_coverage(
+    data: dict, covered: Dict[str, List[str]], gov_of: Dict[str, str]
+) -> dict:
+    """WO-2037: Ryan's coverage rule for the YouTube audio lane, as
+    WO-2035 applies it to the Vimeo Whisper lane: "we only need one meeting
+    per gov and only govs that aren't already in the archive with at least
+    one meeting". No request at all: `covered` and `gov_of` come from
+    fetch_covered_gov_pages() (the Archive).
+
+    The government of a page is the Archive's gov_id for its slug
+    (`gov_of`), else the queue entry's own: on 2026-12-17 only 19 of 102
+    queue entries carried one (WO-2036). A page with no real gov_id
+    (real_gov_id()) is never dropped or held.
+
+      - A queued or held page whose government has another page with a good
+        transcript leaves the lane: audio_done[slug] = AUDIO_DROPPED_COVERED.
+      - Only one page per government stays in audio_queue; the others wait
+        in audio_held, in order, until that one ends.
+      - A held page goes back to the end of the queue once no page of its
+        government is queued.
+      - A queue entry already in audio_done leaves the queue.
+
+    Returns {"dropped": [(slug, gov, covering slug)], "held": [(slug,
+    queued slug)], "released": [slug]} for the log."""
+    done = data.setdefault("audio_done", {})
+    out: dict = {"dropped": [], "held": [], "released": []}
+
+    def gov_for(p: dict) -> Optional[str]:
+        return real_gov_id(gov_of.get(p.get("slug")) or p.get("gov_id"))
+
+    def covering(gov: str, slug: str) -> str:
+        return next((s for s in covered.get(gov, []) if s != slug), "")
+
+    seen: set = set()
+    queued_govs: Dict[str, str] = {}
+    keep_q: List[dict] = []
+    newly_held: List[dict] = []
+    for p in data.get("audio_queue") or []:
+        slug = p.get("slug")
+        if not slug or slug in done or slug in seen:
+            continue
+        seen.add(slug)
+        gov = gov_for(p)
+        by = covering(gov, slug) if gov else ""
+        if by:
+            done[slug] = AUDIO_DROPPED_COVERED
+            out["dropped"].append((slug, gov, by))
+        elif gov and gov in queued_govs:
+            newly_held.append(p)
+            out["held"].append((slug, queued_govs[gov]))
+        else:
+            if gov:
+                queued_govs[gov] = slug
+            keep_q.append(p)
+    # Pages held before this pass waited longer, so they come first.
+    held = [p for p in data.get("audio_held") or [] if p.get("slug") not in seen]
+    held += newly_held
+    keep_h: List[dict] = []
+    seen_h: set = set()
+    for p in held:
+        slug = p.get("slug")
+        if not slug or slug in done or slug in seen_h:
+            continue
+        seen_h.add(slug)
+        gov = gov_for(p)
+        by = covering(gov, slug) if gov else ""
+        if by:
+            done[slug] = AUDIO_DROPPED_COVERED
+            out["dropped"].append((slug, gov, by))
+        elif not gov or gov not in queued_govs:
+            if gov:
+                queued_govs[gov] = slug
+            keep_q.append(p)
+            out["released"].append(slug)
+        else:
+            keep_h.append(p)
+    data["audio_queue"] = keep_q
+    data["audio_held"] = keep_h
+    return out
+
+
 def requeue_stuck_for_audio(
     data: dict, pages: List[dict], details: Dict[str, str]
 ) -> List[Tuple[str, str]]:
@@ -935,8 +1042,7 @@ def requeue_stuck_for_audio(
     neither audio_queue nor audio_done (a page Whisper already tried is
     never queued again). Returns [(slug, reason)] for what was added."""
     done = data.get("captions_done") or {}
-    have = {p.get("slug") for p in data.get("audio_queue") or []}
-    have |= set(data.get("audio_done") or {})
+    have = audio_known_slugs(data)
     added: List[Tuple[str, str]] = []
     for page in pages:
         slug = page.get("slug")
@@ -980,8 +1086,7 @@ def requeue_misheard_for_audio(
     from scripts import fetch_youtube_transcripts as fetch
 
     done = data.get("captions_done") or {}
-    have = {p.get("slug") for p in data.get("audio_queue") or []}
-    have |= set(data.get("audio_done") or {})
+    have = audio_known_slugs(data)
     added: List[Tuple[str, str]] = []
     front: List[dict] = []
     for page in pages:
@@ -1073,6 +1178,7 @@ def reset_for_audio_retry(
     retried = data.setdefault("audio_prefix_retried", [])
     seen = set(retried)
     have = {p.get("slug") for p in data.get("audio_queue") or []}
+    have |= {p.get("slug") for p in data.get("audio_held") or []}
     by_slug = {p.get("slug"): p for p in pages if p.get("slug")}
     reset: List[str] = []
     front: List[dict] = []
@@ -1120,7 +1226,8 @@ def pick_audio_page(
       3. Otherwise the backlog, as before. When there are no requests, the
          backlog may use every slot.
     A page already tried (in `audio_done`) or pushed back (`is_deferred`)
-    is skipped in both lists, and so is a page already picked today
+    is skipped in both lists (WO-2037: except a reader's request for a page
+    dropped as AUDIO_DROPPED_COVERED), and so is a page already picked today
     (`picked_today`, keys "audio|slug"; WO-2026): one page never takes two
     of the day's slots.
     """
@@ -1132,7 +1239,9 @@ def pick_audio_page(
             key = f"audio|{slug}"
             if (
                 slug
-                and slug not in audio_done
+                # WO-2037: a page dropped as covered is still taken when a
+                # reader asks for it.
+                and audio_done.get(slug) in (None, AUDIO_DROPPED_COVERED)
                 and key not in picked_today
                 and not is_deferred(key)
             ):
@@ -1335,6 +1444,9 @@ def _empty_state() -> dict:
         "fed": {},
         "prefer": [],
         "audio_queue": [],
+        # WO-2037: pages waiting behind a queued page of the same government
+        # (one queued page per government; see apply_audio_coverage()).
+        "audio_held": [],
         "audio_done": {},
         # WO-2005: the captions lane's last result detail per slug (the
         # reason a page was skipped or failed; captions_done keeps only
@@ -1518,6 +1630,14 @@ class Drip:
         self._vimeo_coverage: Optional[Tuple[float, Dict[str, List[str]]]] = None
         self._vimeo_coverage_failed_at = 0.0
         self.vimeo_coverage_path: Optional[Path] = None
+        # WO-2037: the same coverage read for the YouTube audio lane, plus
+        # {slug: Archive gov_id}: (read_at, covered, gov_of). Kept across a
+        # restart in audio_coverage_path (set by run()).
+        self._audio_coverage: Optional[
+            Tuple[float, Dict[str, List[str]], Dict[str, str]]
+        ] = None
+        self._audio_coverage_failed_at = 0.0
+        self.audio_coverage_path: Optional[Path] = None
         self._vimeo_tidied = False
         # WO-2035: times a lane said it could work again (the Vimeo gap), so
         # an idle tick sleeps until then rather than the full 15 minutes.
@@ -1701,7 +1821,10 @@ class Drip:
         if status != "ingested" and "audio" in self.lanes:
             # WO-2005: every reason Whisper can fix, not only "captions
             # are disabled" (see CAPTION_REASON_RULES).
-            requeue_stuck_for_audio(self.state.data, [page], {slug: detail})
+            if requeue_stuck_for_audio(self.state.data, [page], {slug: detail}):
+                # WO-2037: a covered government's page leaves at once. An
+                # unreadable list keeps it queued; the pick checks again.
+                await self._audio_apply_coverage(session)
         if slug in self.state.data["prefer"]:
             self.state.data["prefer"].remove(slug)
         self.state.data["block_level"] = 0
@@ -2228,12 +2351,95 @@ class Drip:
 
     @staticmethod
     def _real_gov_id(item: dict) -> Optional[str]:
-        """The page's gov_id when it names a government. A blank one or an
-        `rtr:unknown:<host>` placeholder (COVERAGE_HANDOVER.md: "not
-        governments") names none: such a page is never dropped as covered
-        nor held as a duplicate, since nothing says which government it is."""
-        gov = (item.get("gov_id") or "").strip()
-        return gov if gov and not gov.startswith("rtr:unknown:") else None
+        """The page's gov_id when it names a government (real_gov_id())."""
+        return real_gov_id(item.get("gov_id"))
+
+    # -- WO-2037: the same rule for the YouTube audio lane
+    async def _audio_coverage_index(
+        self, session: aiohttp.ClientSession
+    ) -> Optional[Tuple[Dict[str, List[str]], Dict[str, str]]]:
+        """(covered, gov_of) from fetch_covered_gov_pages(gov_of=...), the
+        Archive only (no YouTube request). Cached as the Vimeo list is
+        (VIMEO_COVERAGE_CACHE_SECONDS, in memory and in audio_coverage_path;
+        a failed read is retried after VIMEO_COVERAGE_RETRY_SECONDS). None
+        only when it has never been read and the Archive does not answer."""
+        now = time.time()
+        if self._audio_coverage is None and self.audio_coverage_path is not None:
+            try:
+                raw = json.loads(self.audio_coverage_path.read_text())
+                self._audio_coverage = (
+                    float(raw["read_at"]),
+                    raw["govs"],
+                    raw["gov_of"],
+                )
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+        cached = self._audio_coverage
+        if cached is not None and now - cached[0] < VIMEO_COVERAGE_CACHE_SECONDS:
+            return cached[1], cached[2]
+        if now - self._audio_coverage_failed_at < VIMEO_COVERAGE_RETRY_SECONDS:
+            return (cached[1], cached[2]) if cached else None
+        gov_of: Dict[str, str] = {}
+        try:
+            govs = await fetch_covered_gov_pages(session, gov_of=gov_of)
+        except Exception as e:
+            self._audio_coverage_failed_at = now
+            logger.warning(
+                "audio could not read the Archive's coverage list (%s: %s)%s",
+                type(e).__name__,
+                str(e)[:160],
+                "; using the last one" if cached else "",
+            )
+            return (cached[1], cached[2]) if cached else None
+        self._audio_coverage = (now, govs, gov_of)
+        logger.info(
+            "audio coverage: %d governments have a page with a good transcript"
+            " (%d pages with a gov_id read)",
+            len(govs),
+            len(gov_of),
+        )
+        if self.audio_coverage_path is not None:
+            try:
+                self.audio_coverage_path.write_text(
+                    json.dumps({"read_at": now, "govs": govs, "gov_of": gov_of})
+                )
+            except OSError:
+                pass
+        return govs, gov_of
+
+    async def _audio_apply_coverage(self, session: aiohttp.ClientSession) -> bool:
+        """WO-2037: apply_audio_coverage() to the YouTube audio queue, with
+        the Archive's coverage list. Runs at the captions lane's hand-off,
+        after the start-up requeue, and before each pick. False when the
+        list cannot be read at all: the backlog then waits rather than
+        spend a download on a government that may be covered."""
+        d = self.state.data
+        if not d.get("audio_queue") and not d.get("audio_held"):
+            return True
+        index = await self._audio_coverage_index(session)
+        if index is None:
+            return False
+        out = apply_audio_coverage(d, *index)
+        for slug, gov, by in out["dropped"]:
+            self.state.bump("audio_dropped_covered")
+            logger.info(
+                "audio DROPPED  %s -- its government (%s) is covered by /m/%s",
+                slug,
+                gov,
+                by,
+            )
+        for slug, other in out["held"]:
+            logger.info(
+                "audio HELD     %s -- /m/%s of the same government is queued",
+                slug,
+                other,
+            )
+        for slug in out["released"]:
+            logger.info(
+                "audio QUEUED   %s -- no other page of its government is queued now",
+                slug,
+            )
+        return True
 
     @staticmethod
     def _covered_by(coverage: Dict[str, List[str]], gov: str, slug: str) -> str:
@@ -2816,9 +3022,18 @@ class Drip:
         requests: List[dict] = []
         if d["today"].get("audio_request_downloads", 0) < self.audio_request_slots:
             requests = await self._audio_requests(session)
+        # WO-2037: no download for a government the Archive already covers,
+        # and one queued page per government. A reader's request is not
+        # checked: a reader asked for that meeting.
+        backlog_ok = await self._audio_apply_coverage(session)
+        if not backlog_ok:
+            self._wait_notes["audio"] = (
+                f"{len(d['audio_queue'])} queued, the Archive's coverage list"
+                " could not be read (tried again in 15 min)"
+            )
         page, source = pick_audio_page(
             requests,
-            d["audio_queue"],
+            d["audio_queue"] if backlog_ok else [],
             today=d["today"],
             audio_per_day=self.audio_per_day,
             request_slots=self.audio_request_slots,
@@ -2941,7 +3156,18 @@ class Drip:
         # A reader request may also sit in the backlog queue; drop it there
         # too so it is not downloaded twice.
         d["audio_queue"] = [p for p in d["audio_queue"] if p["slug"] != page["slug"]]
+        d["audio_held"] = [
+            p for p in d.get("audio_held") or [] if p.get("slug") != page["slug"]
+        ]
         d["audio_done"][page["slug"]] = status
+        if status == "ingested" and self._audio_coverage is not None:
+            # WO-2037: its government is covered now; its other pages still
+            # held or queued are dropped at the next pick.
+            gov = real_gov_id(
+                self._audio_coverage[2].get(page["slug"]) or page.get("gov_id")
+            )
+            if gov:
+                self._audio_coverage[1].setdefault(gov, []).append(page["slug"])
         d["audio_block_level"] = 0
         self.state.clear_strikes(f"audio|{page['slug']}")
         if status == "skipped" and detail.startswith(NO_DOWNLOAD_SKIP_PREFIXES):
@@ -3382,9 +3608,7 @@ async def seed_audio_from_site(session: aiohttp.ClientSession, state: State) -> 
     marker, from GET /internal/export/pages (paged, no YouTube calls)."""
     from scripts import fetch_youtube_transcripts as fetch
 
-    have = {p["slug"] for p in state.data["audio_queue"]} | set(
-        state.data["audio_done"]
-    )
+    have = audio_known_slugs(state.data)
     added, after = 0, None
     while True:
         params = {"has_transcript": "false", "limit": "500"}
@@ -3507,7 +3731,10 @@ def vimeo_audio_item(page: dict) -> dict:
 
 
 async def fetch_covered_gov_pages(
-    session: aiohttp.ClientSession, *, page_size: int = 500
+    session: aiohttp.ClientSession,
+    *,
+    page_size: int = 500,
+    gov_of: Optional[Dict[str, str]] = None,
 ) -> Dict[str, List[str]]:
     """WO-2035: {gov_id: up to 2 slugs} for every government with at least
     one Archive page whose default transcript is good. "Good" is the
@@ -3519,41 +3746,61 @@ async def fetch_covered_gov_pages(
     Two slugs per government are enough to say "covered by another page"
     for any one page. Light rows only (no segments); about 20 requests on
     2026-12-17. Raises on any failed request; the caller keeps its last
-    read."""
+    read.
+
+    WO-2037: with `gov_of` (a dict), it is also filled with {slug: gov_id}
+    for every Archive page that has one: the pages walked above, then the
+    pages with no transcript (has_transcript=false, a second walk). The
+    YouTube audio lane needs it because its queue entries mostly carry no
+    gov_id. "Covered" is decided from the first walk only, as before."""
     from archive.db.crud import _has_real_warning_free_transcript
     from scripts import fetch_youtube_transcripts as fetch
 
     govs: Dict[str, List[str]] = {}
-    after = 0
-    while True:
-        async with session.get(
-            f"{fetch._base_url()}/internal/export/pages",
-            params={"after_id": after, "limit": page_size, "has_transcript": "true"},
-            headers=fetch._headers(),
-            timeout=aiohttp.ClientTimeout(total=120),
-        ) as r:
-            r.raise_for_status()
-            body = await r.json()
-        for p in body.get("pages") or []:
-            gov = p.get("gov_id")
-            default = next(
-                (v for v in p.get("versions") or [] if v.get("is_default")), None
-            )
-            if (
-                not gov
-                or default is None
-                or not (default.get("segment_count") or 0)
-                or not _has_real_warning_free_transcript(
-                    default.get("transcript_warnings")
-                )
-            ):
-                continue
-            slugs = govs.setdefault(gov, [])
-            if len(slugs) < 2:
-                slugs.append(p["slug"])
-        after = body.get("next_after_id")
-        if not after:
-            return govs
+    walks = ("true",) if gov_of is None else ("true", "false")
+    for has_transcript in walks:
+        after = 0
+        while True:
+            async with session.get(
+                f"{fetch._base_url()}/internal/export/pages",
+                params={
+                    "after_id": after,
+                    "limit": page_size,
+                    "has_transcript": has_transcript,
+                },
+                headers=fetch._headers(),
+                timeout=aiohttp.ClientTimeout(total=120),
+            ) as r:
+                r.raise_for_status()
+                body = await r.json()
+            for p in body.get("pages") or []:
+                if gov_of is not None and p.get("gov_id") and p.get("slug"):
+                    gov_of[p["slug"]] = p["gov_id"]
+                if has_transcript == "true":
+                    _note_covered(govs, p, _has_real_warning_free_transcript)
+            after = body.get("next_after_id")
+            if not after:
+                break
+    return govs
+
+
+def _note_covered(govs: Dict[str, List[str]], p: dict, good_warnings) -> None:
+    """fetch_covered_gov_pages()'s rule for one export row: its government
+    is covered when its default version has segments and no not-good
+    warning marker (`good_warnings` is crud._has_real_warning_free_transcript).
+    Two slugs per government are kept."""
+    gov = p.get("gov_id")
+    default = next((v for v in p.get("versions") or [] if v.get("is_default")), None)
+    if (
+        not gov
+        or default is None
+        or not (default.get("segment_count") or 0)
+        or not good_warnings(default.get("transcript_warnings"))
+    ):
+        return
+    slugs = govs.setdefault(gov, [])
+    if len(slugs) < 2:
+        slugs.append(p["slug"])
 
 
 def fold_queue_buffer(local_path: Path, tracked_path: Path) -> Optional[int]:
@@ -3722,6 +3969,7 @@ async def run(args) -> None:
         vimeo_audio_gap=args.vimeo_audio_gap_seconds,
     )
     drip.vimeo_coverage_path = state_dir / "vimeo_coverage.json"
+    drip.audio_coverage_path = state_dir / "audio_coverage.json"
     drip.fed_pages_csv = state_dir / "fed_pages.csv"
     drip.dead_videos_csv = state_dir / "dead_videos.csv"
     drip.alerts_path = state_dir / "alerts.log"
@@ -3750,6 +3998,10 @@ async def run(args) -> None:
                     ", ".join(f"{k}={v}" for k, v in sorted(by_reason.items()))
                     or "none",
                 )
+                # WO-2037: drop what the requeue added for a covered
+                # government, and keep one queued page per government.
+                await drip._audio_apply_coverage(session)
+                state.save()
             except Exception as e:  # the Archive may be slow; the drip still runs
                 logger.warning(
                     "could not queue already-tried pages for audio: %s: %s",

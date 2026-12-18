@@ -72815,3 +72815,40 @@ Meriden's test clip was not a repeat: it was first tried at 00:15. The cause was
 **Not re-queued.** The 5 kept long meetings stay parked. 3 Utah school districts have no `gov_id`. Pictou County, NS is a YouTube line (drip-Mac lane). Yazoo City, MS (`us:place:2881520`) has a `gov_id` and reaches Render, but WO-2034 found it is a "Test Meeting" recording and left it for Ryan to queue or drop; it was not re-queued.
 
 **The YouTube audio queue** (102 pages, in the drip's `state.json`, not the repo): 80 keep, 20 covered, 2 duplicates. The queue's own entries mostly carry no `gov_id` (19 of 102 do), so the check used each page's Archive `gov_id`. The state edit was handed to Ryan.
+
+## [Done 2026-12-18] WO-2037: pages dropped as covered are no longer counted as stuck; the YouTube audio lane applies the coverage rule in code
+
+**What was wrong and why.** On 2026-12-17 WO-2036 dropped 22 YouTube audio pages by hand because their government already has a good transcript in the Archive. To keep the start-up requeue from adding them back, their `audio_done` value was set to `dropped-covered`. The dashboard's "YouTube pages stuck" row then counted them as stuck, and the diagnosis counted them as "already tried by Whisper". The row went from 14 (2026-12-17 08:07 snapshot) to 40 (2026-12-18 08:07). Whisper never tried those 22 pages; they were dropped on purpose.
+
+**What changed.**
+
+- `dropped-covered` is a named value, `AUDIO_DROPPED_COVERED` in `scripts/youtube_drip.py`, mirrored in `scripts/drip_dashboard_snapshot.py` (a test keeps the two equal).
+- Every requeue still skips it (`requeue_stuck_for_audio`, `requeue_misheard_for_audio`, `reset_for_audio_retry`, `seed_audio_from_site`). A reader's request for such a page is still downloaded.
+- The snapshot leaves a dropped page out of every queue when its captions were already tried, and counts it in the stuck row's new `dropped_covered` field. It is in neither the stuck count nor its reasons, and the "No lane yet" lane's total no longer includes it. A dropped page not yet tried for captions stays in "not yet tried": that is still the captions lane's work.
+- `drip_diagnose.py` reports it on its own line: "N dropped because the government is already covered".
+- Ryan's rule ("we only need one meeting per gov and only govs that aren't already in the archive with at least one meeting") now runs in code for the YouTube audio lane, as WO-2035 does for Vimeo. It uses WO-2035's helper `fetch_covered_gov_pages()` and its definition of "good". It runs at the captions lane's hand-off, after the start-up requeue, and before each pick (`apply_audio_coverage()`). A covered page becomes `dropped-covered`; one page per government stays queued and the rest wait in `audio_held`. The government is the Archive's `gov_id` for the page: `fetch_covered_gov_pages(gov_of=...)` also walks the pages with no transcript to read it. A page with no `gov_id`, or an `rtr:unknown:*` one, is never dropped or held. It calls only the Archive, never YouTube. The read is cached 12 hours in `~/.rtr/youtube_drip/audio_coverage.json`.
+
+**Checked against live data (2026-12-18, read only).** The fixed snapshot, run against the real state files and the Archive into a scratch folder:
+
+| Count | Before (08:07 snapshot) | After the fix |
+|---|---|---|
+| YouTube pages stuck | 40 | 18 |
+| of which "already tried by Whisper" | 35 | 13 |
+| Dropped because the government is already covered (counted apart) | — | 22 |
+
+The reconciliation stayed equal. The stuck row is 18, not 14. All 18 are really stuck: 13 tried by Whisper, 2 live events not started, 2 gone videos, 1 timeout. The history file keeps only totals, so it cannot say which 4 are new since 2026-12-17.
+
+The coverage rule, run read-only on a copy of the live YouTube audio queue:
+
+| Count | Pages |
+|---|---|
+| In the queue | 78 |
+| With a real `gov_id` (Archive's, else the entry's) | 65 |
+| Would be dropped as covered | 0 |
+| Would be held as a second page of a government | 0 |
+
+So the code agrees with WO-2036's hand edit, and it will catch new cases from now on.
+
+**Tests.** `tests/test_youtube_drip_wo2037.py`: the requeues skip the 22 real slugs; the lane through `tick()` drops a covered page whose entry has no `gov_id`, holds a second page of one government, drops it once the first is ingested, releases it when the first fails, waits when the Archive does not answer, still serves a reader's request, and drops at the captions hand-off; the snapshot functions give 14 stuck (not 36) with the 22 left out; the diagnosis reports them apart. Existing audio-lane test helpers got a stub coverage list (no Archive in tests).
+
+**Needs.** A YouTube drip restart to load the new code. Nothing else: no state edit, no Archive change.

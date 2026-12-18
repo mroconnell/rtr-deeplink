@@ -400,6 +400,7 @@ def _drip(tmp_path, lanes=("captions", "feed", "audio")):
     )
     # WO-2035: no Archive here; an empty coverage list (nothing covered).
     drip._vimeo_coverage = (time.time(), {})
+    drip._audio_coverage = (time.time(), {}, {})  # WO-2037: no Archive here
     return drip
 
 
