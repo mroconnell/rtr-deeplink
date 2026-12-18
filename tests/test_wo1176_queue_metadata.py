@@ -179,7 +179,13 @@ def _wire_feed(monkeypatch, result, platform="direct_file"):
     captured = {}
 
     async def _fake_ingest(
-        session, payload, input_url_normalized, *, already_probed=False, caller=""
+        session,
+        payload,
+        input_url_normalized,
+        *,
+        already_probed=False,
+        caller="",
+        length_probe=None,
     ):
         captured["payload"] = payload
         return {"url": "/m/x"}
