@@ -434,6 +434,13 @@ async def _push_if_has_video(
             return f"[RETRY-LATER] {retry_tag}: {probe.reason} ({url})"
         if probe.verdict.startswith("reject-") and not scan_warning_only:
             return f"[SKIP] {probe.verdict}: {probe.reason} ({url})"
+        if is_drive_file_url(url) and probe.verdict in ("accept", "flag-long"):
+            # Drive serves a large file to the first read and its warning
+            # page to a second read moments later (2026-12-18 02:49, run
+            # 50212094546: 18 of 18 Drive lines accepted here, then refused
+            # by _ingest()'s repeat probe). This probe already read the same
+            # file, so hand its verdict on instead of asking Drive twice.
+            length_probe = probe
         if scan_warning_only:
             # _ingest() would probe the file again from this same runner and
             # get the same warning page (seen live 2026-12-17 20:45, run

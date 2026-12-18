@@ -1358,3 +1358,49 @@ async def test_drive_scan_warning_page_is_ingested_for_render(
     else:
         assert outcome.startswith("[RETRY-LATER] drive-not-served:"), outcome
         assert calls == []
+
+
+async def test_accepted_drive_probe_is_handed_to_ingest(monkeypatch):
+    """2026-12-18 run 50212094546: 18 of 18 Drive lines passed the feed's
+    probe (accept, real duration), then _ingest()'s repeat probe got Drive's
+    warning page. The feed must hand its accepted verdict to _ingest() so
+    Drive is read once. Real queue URL; synthetic probe result."""
+    import scripts.feed_tier3_auto_transcription as mod
+
+    url = "https://drive.google.com/file/d/1gRPMRPTtWYtwI--i6AEjqtIqWiLsv1JH/view"
+    media = (
+        "https://drive.usercontent.google.com/download?"
+        "id=1gRPMRPTtWYtwI--i6AEjqtIqWiLsv1JH&export=download&confirm=t"
+    )
+    result = _FakeResolvedMeeting(video_url=media, source_url=url)
+    accepted = _probe(verdict="accept", reason="", probe_method="head+ffprobe")
+
+    async def _accept_probe(*args, **kwargs):
+        return accepted
+
+    handed = []
+
+    async def _fake_ingest(
+        session,
+        payload,
+        input_url_normalized,
+        *,
+        already_probed=False,
+        caller="",
+        length_probe=None,
+    ):
+        assert length_probe is not None, "_ingest would read Drive a second time"
+        handed.append(length_probe)
+        return {"url": "/m/example-page"}
+
+    monkeypatch.setattr(mod, "detect_platform", lambda u: "direct_file")
+    monkeypatch.setattr(mod, "get_finder", lambda platform: _FakeFinder(result))
+    monkeypatch.setattr(mod, "probe_queue_entry", _accept_probe)
+    monkeypatch.setattr(mod, "append_probe_row", _noop_append_probe_row)
+    monkeypatch.setattr(mod, "has_owner", lambda u: (True, "us:test:1", "pinned"))
+    monkeypatch.setattr(mod, "_ingest", _fake_ingest)
+
+    outcome = await mod._push_if_has_video(session=None, url=url)
+
+    assert outcome.startswith("[OK]"), outcome
+    assert handed == [accepted]
