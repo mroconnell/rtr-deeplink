@@ -1088,6 +1088,42 @@ async def test_completed_job_flags_a_real_hallucinated_transcript():
     assert "hallucinated" in transcribed["transcript_warnings"][0].lower()
 
 
+async def test_completed_job_collapses_a_short_loop_instead_of_flagging():
+    # WO-2042, real data: a window of Tulare CA's live transcript, flagged
+    # only for 12 "Second." cues in a row (see tests/fixtures/
+    # hallucination_runs/README.md). The finalize path stores it with the
+    # loop collapsed to one cue and no warning.
+    from tests.test_worker_segment_utils import _load_srt_fixture
+
+    segments = [
+        {**seg, "speaker": None} for seg in _load_srt_fixture("shortloop_tulare_ca.srt")
+    ]
+    url = "https://example.granicus.com/player/clip/tj-shortloop-1"
+    job = await crud.create_transcription_job(
+        payload=_payload("granicus:tj-shortloop-1", url),
+        input_url_normalized=url,
+        requester_email="shortloop1@example.com",
+        media_url="https://example.com/v.m3u8",
+        media_kind="video",
+        probed_duration_seconds=900,
+        chunk_size_seconds=900,
+        skip_confirmation=True,
+    )
+    claim = await crud.claim_next_chunk()
+    assert claim["job_id"] == job["job_id"]
+    result = await crud.report_chunk_result(
+        job["job_id"], success=True, shifted_segments=segments
+    )
+    assert result["status"] == "completed"
+
+    page = await crud.get_page_by_slug(job["meeting_page_slug"])
+    transcribed = next(v for v in page["versions"] if v["source"] == "transcribed")
+    assert transcribed["transcript_warnings"] == []
+    stored = transcribed["segments"]
+    assert len(stored) == len(segments) - 11
+    assert sum(seg["text"].strip() == "Second." for seg in stored) == 1
+
+
 async def test_completed_job_does_not_flag_a_real_clean_transcript():
     # False-positive check on the same real finalize path, using the real,
     # independently-confirmed-clean transcript this same investigation

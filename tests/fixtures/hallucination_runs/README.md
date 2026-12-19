@@ -42,3 +42,22 @@ no other content between them, at an exact 30.000-second cadence, starting
 immediately after the chair says "we'll resume at 6 p.m. for the appeal
 here... enjoy your meal". It is a dinner recess, and this is a real
 hallucination loop. See the test that asserts exactly that.
+
+`shortloop_*.srt` (WO-2042, pulled 2026-12-18) -- the 10 live pages that were
+flagged "hallucinated" only because of one short loop (WO-2040). Each file is
+a window of the page's default transcript export, wide enough that the loop is
+under 5% of the window (the trim limit), renumbered from 1. All 10 must pass
+once the loop is collapsed to its first cue.
+
+| file | slug | loop | of total cues |
+| --- | --- | --- | --- |
+| `shortloop_hamilton_oh.srt` | `city-of-hamilton-2026-08-13-city-council-meeting-8-12-26` | 16x "Mr." | 1093 |
+| `shortloop_forest_lake_mn.srt` | `forest-lake-public-school-district-mn-2025-08-07-forest-lake-school-board-meetin` | 7x tiled | 2029 |
+| `shortloop_harahan_la.srt` | `harahan-la-2024-12-09-city-council` | 8x tiled | 3191 |
+| `shortloop_kinderhook_ny.srt` | `kinderhook-central-school-district-ichabod-crane-ny-2026-09-15-regular-september` | 9x tiled | 1270 |
+| `shortloop_norton_oh.srt` | `norton-city-school-district-oh-board-of-education` | 12x "Covent." | 446 |
+| `shortloop_saint_alexis_des_monts_qc.srt` | `saint-alexis-des-monts-qc-s-ances-du-conseil` | 8x "..." | 542 |
+| `shortloop_saint_leonard_d_aston_qc.srt` | `saint-l-onard-d-aston-qc-2026-09-08-saint-l-onard-d-aston-qu-bec-s-ance-du-conse` | 8x tiled | 588 |
+| `shortloop_utah_state_charter_school_board.srt` | `state-charter-school-board-ut-2026-08-13-state-charter-school-board-meeting` | 10x "..." | 3655 |
+| `shortloop_tulare_ca.srt` | `tulare-ca-2026-10-07-tulare-city-council-meeting-october-6-2026` | 12x "Second." | 1408 |
+| `shortloop_white_city_ut.srt` | `white-city-metro-ut-2026-09-03-white-city-council-meeting` | 12x "Yeah." | 2297 |

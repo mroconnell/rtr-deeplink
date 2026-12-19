@@ -54,7 +54,11 @@ _init_sentry()
 
 from app.platforms import register_all_finders
 from app.platforms.base import UnsupportedPlatformError, get_finder
-from app.platforms.coverage_check import own_transcript_early_end_warning
+from app.platforms.coverage_check import (
+    is_source_end_failure,
+    no_audio_after,
+    own_transcript_early_end_warning,
+)
 from app.platforms.embedded_captions import EMBEDDED_CAPTIONS_MARKER
 from app.platforms.media_probe import (
     chunk_size_seconds_for_platform,
@@ -890,41 +894,44 @@ async def process_next_chunk(engine: TranscriptionEngine) -> bool:
         # deliberately rather than combined.
         with tempfile.TemporaryDirectory(prefix="rtr_transcribe_") as tmpdir:
             audio_path = Path(tmpdir) / f"chunk_{chunk_index}.mp3"
-            # A progressive multi-chunk source pays a server-side seek scan
-            # per chunk that grows with the offset (see
-            # media_probe.extract_full_audio()'s measurements), so the whole
-            # meeting's audio is pulled once and every chunk is then a local
-            # slice. HLS keeps the per-chunk path, where fetching is already
-            # minimal.
-            #
-            # WO-79: never cache-whole-audio for a chunk_plan job, even if
-            # a future clip's media_url weren't HLS -- that cache is keyed
-            # only by job_id and assumes every chunk of a job is a
-            # different OFFSET into the SAME underlying file. A chunk_plan
-            # job's chunks are different CLIPS (different media_url each),
-            # so reusing one job-wide cache across them would silently
-            # transcribe the wrong clip's audio for every chunk after the
-            # first.
-            if not chunk_plan and should_cache_whole_audio(media_url, total_chunks):
-                extracted, extraction_error = await _chunk_audio_via_cache(
-                    job_id=job_id,
-                    media_url=media_url,
-                    source_url=source_url,
-                    start=start,
-                    duration=duration,
-                    out_path=audio_path,
-                    is_final_chunk=is_final_chunk,
-                )
-                if not extracted:
+
+            async def _extract(may_be_short: bool) -> tuple[bool, Optional[str]]:
+                # A progressive multi-chunk source pays a server-side seek
+                # scan per chunk that grows with the offset (see
+                # media_probe.extract_full_audio()'s measurements), so the
+                # whole meeting's audio is pulled once and every chunk is
+                # then a local slice. HLS keeps the per-chunk path, where
+                # fetching is already minimal.
+                #
+                # WO-79: never cache-whole-audio for a chunk_plan job, even
+                # if a future clip's media_url weren't HLS -- that cache is
+                # keyed only by job_id and assumes every chunk of a job is a
+                # different OFFSET into the SAME underlying file. A
+                # chunk_plan job's chunks are different CLIPS (different
+                # media_url each), so reusing one job-wide cache across them
+                # would silently transcribe the wrong clip's audio for every
+                # chunk after the first.
+                if not chunk_plan and should_cache_whole_audio(media_url, total_chunks):
+                    extracted, extraction_error = await _chunk_audio_via_cache(
+                        job_id=job_id,
+                        media_url=media_url,
+                        source_url=source_url,
+                        start=start,
+                        duration=duration,
+                        out_path=audio_path,
+                        is_final_chunk=may_be_short,
+                    )
+                    if extracted:
+                        return extracted, extraction_error
                     # Fall back to the per-chunk path rather than failing
-                    # the chunk outright (WO-58). The whole-file pull is
-                    # an optimisation for sources where seeking is
-                    # expensive; on a source where it is NOT -- IQM2,
-                    # measured 2026-08-25 -- per-chunk extraction works
-                    # fine and is what this gate would otherwise have
-                    # taken away. Without this, a file too large to pull
-                    # inside _FULL_AUDIO_TIMEOUT_SECONDS turns a job that
-                    # used to work into one that fails.
+                    # the chunk outright (WO-58). The whole-file pull is an
+                    # optimisation for sources where seeking is expensive;
+                    # on a source where it is NOT -- IQM2, measured
+                    # 2026-08-25 -- per-chunk extraction works fine and is
+                    # what this gate would otherwise have taken away.
+                    # Without this, a file too large to pull inside
+                    # _FULL_AUDIO_TIMEOUT_SECONDS turns a job that used to
+                    # work into one that fails.
                     logger.info(
                         "Job %s: whole-audio path failed (%s), falling back "
                         "to per-chunk extraction for chunk %s",
@@ -932,34 +939,45 @@ async def process_next_chunk(engine: TranscriptionEngine) -> bool:
                         extraction_error,
                         chunk_index,
                     )
-                    (
-                        extracted,
-                        extraction_error,
-                    ) = await extract_chunk_audio_splitting_on_timeout(
-                        media_url,
-                        start=start,
-                        duration=duration,
-                        source_page_url=source_url,
-                        out_path=audio_path,
-                        is_final_chunk=is_final_chunk,
-                        # The module-level name, looked up at call time,
-                        # so a test that replaces it controls every piece.
-                        extract=extract_chunk_audio,
-                    )
-            else:
-                (
-                    extracted,
-                    extraction_error,
-                ) = await extract_chunk_audio_splitting_on_timeout(
+                return await extract_chunk_audio_splitting_on_timeout(
                     media_url,
                     start=start,
                     duration=duration,
                     source_page_url=source_url,
                     out_path=audio_path,
-                    is_final_chunk=is_final_chunk,
+                    is_final_chunk=may_be_short,
+                    # The module-level name, looked up at call time, so a
+                    # test that replaces it controls every piece.
                     extract=extract_chunk_audio,
                 )
-            if not extracted:
+
+            extracted, extraction_error = await _extract(is_final_chunk)
+            # WO-2042: a file that holds less audio than its stated length
+            # fails here the same way on every try. When this is the second
+            # such failure in a row and nothing after this chunk decodes
+            # either, this chunk is the real end: keep what it holds and
+            # finish the job.
+            source_ended = not extracted and await _source_ends_in_chunk(
+                claim=claim,
+                job_id=job_id,
+                media_url=media_url,
+                source_url=source_url,
+                after_seconds=start + duration,
+                total_duration=total_duration,
+                chunk_plan=chunk_plan,
+                extraction_error=extraction_error,
+            )
+            if source_ended:
+                extracted, extraction_error = await _extract(True)
+                logger.info(
+                    "Job %s: the source ends inside chunk %s/%s; finishing with "
+                    "what it holds (%s)",
+                    job_id,
+                    chunk_index + 1,
+                    total_chunks,
+                    "some audio" if extracted else "no audio",
+                )
+            if not extracted and not source_ended:
                 logger.warning(
                     "Job %s: ffmpeg extraction failed for chunk %s/%s (%s) (will retry on next poll)",
                     job_id,
@@ -977,7 +995,9 @@ async def process_next_chunk(engine: TranscriptionEngine) -> bool:
                 return True
 
             try:
-                raw_segments = await engine.transcribe_chunk(audio_path)
+                raw_segments = (
+                    await engine.transcribe_chunk(audio_path) if extracted else []
+                )
             except Exception as e:
                 logger.exception(
                     "Job %s: transcription failed for chunk %s/%s (will retry on next poll)",
@@ -1006,7 +1026,8 @@ async def process_next_chunk(engine: TranscriptionEngine) -> bool:
         claim.get("partial_segments") or [], shifted
     )
     finished_warnings = None
-    if chunk_index + 1 >= total_chunks:
+    is_last_chunk = source_ended or chunk_index + 1 >= total_chunks
+    if is_last_chunk:
         finished_warnings = await _finished_transcript_warnings(
             job_id=job_id,
             previous_segments=claim.get("partial_segments") or [],
@@ -1017,7 +1038,7 @@ async def process_next_chunk(engine: TranscriptionEngine) -> bool:
             source_url=source_url,
             chunk_plan=chunk_plan,
         )
-    if chunk_index + 1 >= total_chunks:
+    if is_last_chunk:
         # Marks where the finishing write starts, so an out-of-memory kill
         # inside it is told apart from one inside transcription (WO-1996:
         # Render's 30 s memory samples were too coarse to show which).
@@ -1032,6 +1053,7 @@ async def process_next_chunk(engine: TranscriptionEngine) -> bool:
         shifted_segments=shifted,
         drop_previous_tail=drop_previous_tail,
         finished_transcript_warnings=finished_warnings,
+        **({"source_ended": True} if source_ended else {}),
     )
     if drop_previous_tail:
         logger.info(
@@ -1062,6 +1084,52 @@ async def process_next_chunk(engine: TranscriptionEngine) -> bool:
     # _handle_job_failure_result() there. No branch for it needed here.
 
     return True
+
+
+async def _source_ends_in_chunk(
+    *,
+    claim: dict,
+    job_id: int,
+    media_url: str,
+    source_url: str,
+    after_seconds: float,
+    total_duration: Optional[float],
+    chunk_plan: Optional[list],
+    extraction_error: Optional[str],
+) -> bool:
+    """WO-2042: True when this chunk's failure means the source file simply
+    ends here. Needs all three: the error is a short or undecodable chunk
+    (coverage_check.is_source_end_failure()), the same chunk already failed
+    at least once before (so one network blip cannot end a job early), and
+    no audio after this chunk decodes (coverage_check.no_audio_after(),
+    reading the job's whole-audio cache when this worker has one). Never
+    on the first chunk: a file that decodes nothing is broken. A
+    multi-clip plan (WO-79) is left alone: a short clip there is not the
+    end of the meeting. Never raises."""
+    if chunk_plan or not is_source_end_failure(extraction_error):
+        return False
+    # Only after an earlier chunk held audio: a file that decodes nothing
+    # at all is broken, not short.
+    if not claim.get("chunk_index"):
+        return False
+    if not claim.get("consecutive_chunk_failures"):
+        return False
+    cached = _job_audio_cache_path(job_id)
+    read_url = str(cached) if cached.exists() else media_url
+    try:
+        return await no_audio_after(
+            read_url,
+            after_seconds=after_seconds,
+            duration_seconds=total_duration,
+            source_page_url=source_url,
+        )
+    except Exception:
+        logger.warning(
+            "Job %s: source-end check failed, treating it as an ordinary failure",
+            job_id,
+            exc_info=True,
+        )
+        return False
 
 
 async def _finished_transcript_warnings(
