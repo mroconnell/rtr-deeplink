@@ -195,11 +195,52 @@ _DESKTOP_USER_AGENT = (
 )
 
 
-def realistic_headers(source_page_url: str) -> str:
+# WO-2043 (Ryan approved, 2026-12-18): the Referer every request to Google
+# Drive sends. WO-2033 measured it on 2026-12-17, same 1.18 GB file, minutes
+# apart: with the government's page as Referer, Drive answered with its
+# "Virus scan warning" page (and answered that page's "Download anyway" link
+# the same way); with no Referer, or this one, it served the file (206
+# video/mp4). Only files over 100 MiB are affected. The warning page is a
+# plain confirmation form, not a human check, so this is the request shape
+# Drive itself asks for (CLAUDE.md's "politely" rule). Every other host keeps
+# the source page's origin.
+DRIVE_REFERER = "https://drive.google.com/"
+DRIVE_HOSTS = frozenset({"drive.google.com", "drive.usercontent.google.com"})
+
+
+def is_drive_host(url: str) -> bool:
+    """True when `url` is on one of Google Drive's two file hosts."""
+    return (urlparse(url).hostname or "").lower() in DRIVE_HOSTS
+
+
+def referer_for(
+    source_page_url: Optional[str], media_url: Optional[str]
+) -> Optional[str]:
+    """The Referer a request for `media_url` sends: DRIVE_REFERER for a
+    Drive host, else the source page's origin with a trailing slash, else
+    None (no source page)."""
+    if media_url and is_drive_host(media_url):
+        return DRIVE_REFERER
+    if not source_page_url:
+        return None
+    page = urlparse(source_page_url)
+    if not page.netloc:
+        return None
+    return f"{page.scheme}://{page.netloc}/"
+
+
+def realistic_headers(source_page_url: str, media_url: Optional[str] = None) -> str:
     """ffmpeg/ffprobe's -headers value: a single CRLF-joined string, not a
-    dict -- their own format, not an HTTP library's."""
-    origin = f"{urlparse(source_page_url).scheme}://{urlparse(source_page_url).netloc}"
-    return f"User-Agent: {_DESKTOP_USER_AGENT}\r\nReferer: {origin}/\r\n"
+    dict -- their own format, not an HTTP library's. `media_url` only
+    changes the Referer for a Google Drive file (WO-2043)."""
+    if media_url and is_drive_host(media_url):
+        referer = DRIVE_REFERER
+    else:
+        origin = (
+            f"{urlparse(source_page_url).scheme}://{urlparse(source_page_url).netloc}"
+        )
+        referer = f"{origin}/"
+    return f"User-Agent: {_DESKTOP_USER_AGENT}\r\nReferer: {referer}\r\n"
 
 
 def _ffmpeg_input_header_args(source_page_url: str, media_url: str) -> list[str]:
@@ -220,7 +261,7 @@ def _ffmpeg_input_header_args(source_page_url: str, media_url: str) -> list[str]
     URL, so this gap was invisible until then.
     """
     if media_url.startswith("http://") or media_url.startswith("https://"):
-        headers = realistic_headers(source_page_url)
+        headers = realistic_headers(source_page_url, media_url)
         # A7: a Zoom recording's MP4 answers only with the session cookies
         # its resolve got (zoom.py's module docstring); sent to that MP4 only.
         if (urlparse(media_url).hostname or "").endswith(".zoom.us"):
