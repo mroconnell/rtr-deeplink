@@ -170,18 +170,26 @@ def _has_hallucinated_repetition_run(segments: List[Dict[str, Any]]) -> bool:
     absolutely long run, or a shorter run that tiles its own span with no
     real silence in it. Deliberately independent of total meeting length:
     that dependence was the bug (WO-36)."""
-    for start, length in _repetition_runs(segments):
-        if length >= _HALLUCINATION_ABSOLUTE_RUN_LENGTH:
-            return True
-        if length < _HALLUCINATION_TILED_RUN_LENGTH:
-            continue
-        span, coverage = _run_span_and_coverage(segments[start : start + length])
-        if (
-            span >= _HALLUCINATION_TILED_MIN_SECONDS
-            and coverage >= _HALLUCINATION_TILED_COVERAGE_RATIO
-        ):
-            return True
-    return False
+    return any(
+        _run_is_hallucinated(segments, start, length)
+        for start, length in _repetition_runs(segments)
+    )
+
+
+def _run_is_hallucinated(
+    segments: List[Dict[str, Any]], start: int, length: int
+) -> bool:
+    """One run against the two signatures above: absolutely long, or
+    shorter but tiling its own span with no real silence in it."""
+    if length >= _HALLUCINATION_ABSOLUTE_RUN_LENGTH:
+        return True
+    if length < _HALLUCINATION_TILED_RUN_LENGTH:
+        return False
+    span, coverage = _run_span_and_coverage(segments[start : start + length])
+    return (
+        span >= _HALLUCINATION_TILED_MIN_SECONDS
+        and coverage >= _HALLUCINATION_TILED_COVERAGE_RATIO
+    )
 
 
 def _has_long_character_run(segments: List[Dict[str, Any]]) -> bool:
@@ -198,25 +206,109 @@ def _non_latin_alpha_ratio(segments: List[Dict[str, Any]]) -> float:
     return non_latin / len(alpha_chars)
 
 
-def detect_hallucination_warnings(segments: List[Dict[str, Any]]) -> List[str]:
-    """See worker/segment_utils.py's identically-named function for the full
-    docstring -- this copy must stay logically identical to that one."""
-    warnings: List[str] = []
+# --- A short loop is trimmed, not a reason to flag everything (WO-2042) ----
+#
+# The rules above find a loop. Until WO-2042 one loop anywhere marked the
+# WHOLE transcript "hallucinated", and a marked page never counts as done,
+# so it was re-run every 30 days. On 2026-12-18 that was 10 real pages
+# (WO-2040). Tulare CA, for one: 1,408 segments of a real council meeting,
+# flagged only because "Second." comes 12 times in a row.
+#
+# So a SHORT loop is now collapsed to its first cue, and what is left is
+# scored again by every rule above. If it passes, the trimmed transcript is
+# kept with no warning. If anything still trips, nothing is trimmed and the
+# whole transcript is flagged, exactly as before. The detection thresholds
+# are unchanged.
+#
+# What counts as short, from the real pages:
+# - each loop at most 20 cues and at most 60 seconds. The longest loop on
+#   the 10 pages is 16 cues over 19.8 s (Hamilton OH). The shortest known
+#   LONG loop is Halifax NS's 28-cue dinner recess over 13.7 minutes;
+#   Cumberland County NJ (41) and the 80-176 cue loops are far above.
+# - all loops together at most 5% of the transcript's cues. The most on
+#   the 10 pages is 2.7% (Norton OH, 12 of 446). A transcript that is
+#   mostly loop, like Port Coquitlam's 44 of 45, can never be trimmed into
+#   passing.
+#
+# The character-run rule joins every cue's text, so ten "..." cues in a
+# row read as a 30-dot run (State Charter School Board UT, Saint-Alexis-
+# des-Monts QC). A run of near-identical cues that makes a character run
+# only when joined is collapsed the same way.
+_TRIM_MAX_RUN_LENGTH = 20
+_TRIM_MAX_RUN_SECONDS = 60.0
+_TRIM_MAX_TOTAL_FRACTION = 0.05
 
+
+def _loop_runs(segments: List[Dict[str, Any]]) -> List[Tuple[int, int]]:
+    """(start, length) of every run the repetition rules flag, plus every
+    run of 2+ near-identical cues whose joined text holds a character run
+    that none of its own cues holds."""
+    loops: List[Tuple[int, int]] = []
+    for start, length in _repetition_runs(segments):
+        if length < 2:
+            continue
+        if _run_is_hallucinated(segments, start, length):
+            loops.append((start, length))
+            continue
+        run = segments[start : start + length]
+        joined = "".join(seg.get("text") or "" for seg in run)
+        if _CHAR_RUN_RE.search(joined) and not any(
+            _CHAR_RUN_RE.search(seg.get("text") or "") for seg in run
+        ):
+            loops.append((start, length))
+    return loops
+
+
+def _loops_are_trimmable(
+    segments: List[Dict[str, Any]], loops: List[Tuple[int, int]]
+) -> bool:
+    if not loops:
+        return False
+    removed = 0
+    for start, length in loops:
+        if length > _TRIM_MAX_RUN_LENGTH:
+            return False
+        span, _coverage = _run_span_and_coverage(segments[start : start + length])
+        if span > _TRIM_MAX_RUN_SECONDS:
+            return False
+        removed += length - 1
+    return removed <= _TRIM_MAX_TOTAL_FRACTION * len(segments)
+
+
+def _looks_hallucinated(segments: List[Dict[str, Any]]) -> bool:
+    """Every detection rule above, unchanged."""
     if len(segments) >= _HALLUCINATION_MIN_SEGMENTS_FOR_REPETITION_CHECK:
         if (
             _has_hallucinated_repetition_run(segments)
             or _repetition_run_ratio(segments)
             >= _HALLUCINATION_REPETITION_RUN_RATIO_THRESHOLD
         ):
-            warnings.append(HALLUCINATION_WARNING)
-            return warnings
-
+            return True
     if _has_long_character_run(segments):
-        warnings.append(HALLUCINATION_WARNING)
-        return warnings
+        return True
+    return _non_latin_alpha_ratio(segments) >= _HALLUCINATION_NON_LATIN_RATIO_THRESHOLD
 
-    if _non_latin_alpha_ratio(segments) >= _HALLUCINATION_NON_LATIN_RATIO_THRESHOLD:
-        warnings.append(HALLUCINATION_WARNING)
 
-    return warnings
+def trim_short_repetition_loops(
+    segments: List[Dict[str, Any]],
+) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """(segments to store, warnings) for a finished Whisper transcript
+    (WO-2042, see the note above). A clean transcript comes back as it is
+    with no warning. One whose only problem is short loops comes back with
+    each loop collapsed to its first cue and no warning. Anything else
+    comes back untouched with the hallucination warning."""
+    if not _looks_hallucinated(segments):
+        return list(segments), []
+    loops = _loop_runs(segments)
+    if _loops_are_trimmable(segments, loops):
+        drop = {i for start, length in loops for i in range(start + 1, start + length)}
+        trimmed = [seg for i, seg in enumerate(segments) if i not in drop]
+        if not _looks_hallucinated(trimmed):
+            return trimmed, []
+    return list(segments), [HALLUCINATION_WARNING]
+
+
+def detect_hallucination_warnings(segments: List[Dict[str, Any]]) -> List[str]:
+    """See worker/segment_utils.py's identically-named function for the full
+    docstring -- this copy must stay logically identical to that one."""
+    return trim_short_repetition_loops(segments)[1]

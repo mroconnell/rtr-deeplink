@@ -17,6 +17,7 @@ from worker.segment_utils import (
     is_last_window_of_source,
     merge_chunk_segments,
     shift_segments,
+    trim_short_repetition_loops,
 )
 
 
@@ -614,6 +615,93 @@ def test_archive_duplicate_agrees_with_worker_on_every_real_fixture(name):
 
     segments = _load_srt_fixture(name)
     assert archive_detect(segments) == detect_hallucination_warnings(segments)
+
+
+# --- WO-2042: a short loop is trimmed, not a reason to flag everything -----
+#
+# Real data: each shortloop_*.srt is a window of a live Archive page that was
+# flagged "hallucinated" on 2026-12-18 only because of one short loop
+# (WO-2040). Each window is wide enough that the loop is under 5% of it, as
+# it is of the whole meeting. See the fixture README for the slugs.
+
+_REAL_SHORT_LOOP_FIXTURES = [
+    # (fixture, loop's first cue in the window, loop length, whole meeting's cues)
+    ("shortloop_hamilton_oh.srt", 152, 16, 1093),
+    ("shortloop_forest_lake_mn.srt", 67, 7, 2029),
+    ("shortloop_harahan_la.srt", 76, 8, 3191),
+    ("shortloop_kinderhook_ny.srt", 86, 9, 1270),
+    ("shortloop_norton_oh.srt", 114, 12, 446),
+    ("shortloop_saint_alexis_des_monts_qc.srt", 76, 8, 542),
+    ("shortloop_saint_leonard_d_aston_qc.srt", 76, 8, 588),
+    ("shortloop_utah_state_charter_school_board.srt", 95, 10, 3655),
+    ("shortloop_tulare_ca.srt", 114, 12, 1408),
+    ("shortloop_white_city_ut.srt", 114, 12, 2297),
+]
+
+
+@pytest.mark.parametrize(
+    "name,loop_start,loop_length,meeting_cues", _REAL_SHORT_LOOP_FIXTURES
+)
+def test_a_short_loop_is_collapsed_and_the_rest_passes(
+    name, loop_start, loop_length, meeting_cues
+):
+    from archive.utils.transcription_quality import (
+        trim_short_repetition_loops as archive_trim,
+    )
+
+    segments = _load_srt_fixture(name)
+    kept, warnings = trim_short_repetition_loops(segments)
+    assert warnings == []
+    # The loop is kept once, at its own place and time; nothing else moves.
+    assert len(kept) == len(segments) - (loop_length - 1)
+    assert kept[loop_start] == segments[loop_start]
+    assert kept[loop_start + 1] == segments[loop_start + loop_length]
+    assert detect_hallucination_warnings(segments) == []
+    assert archive_trim(segments) == (kept, warnings)
+    # The whole meeting is far bigger than the window, so the share is lower still.
+    assert (loop_length - 1) / meeting_cues < 0.05
+
+
+def test_the_same_loop_in_a_small_window_is_still_flagged():
+    # Real data: Tulare's 12 "Second." cues with only 30 real cues around
+    # them. Now the loop is over 5% of what is there, so nothing is trimmed
+    # and the whole thing is flagged, untouched.
+    segments = _load_srt_fixture("shortloop_tulare_ca.srt")[100:142]
+    kept, warnings = trim_short_repetition_loops(segments)
+    assert warnings and kept == segments
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "loop_hermosa_beach_ca.srt",
+        "loop_moraine_city_oh.srt",
+        "loop_north_kingstown_ri.srt",
+        "loop_cumberland_county_nj.srt",
+        "recess_halifax_ns.srt",
+    ],
+)
+def test_a_long_loop_is_never_trimmed(name):
+    # Real long loops (28 to 176 cues) stay flagged and stored as they are,
+    # however long the meeting around them.
+    segments = _load_srt_fixture(name)
+    assert _longest_repetition_run(segments) > 20
+    kept, warnings = trim_short_repetition_loops(segments)
+    assert warnings and kept == segments
+
+
+def test_haines_and_lincoln_city_excerpts_stay_flagged_but_their_meetings_would_not():
+    # These two WO-36 loops are short (6 and 8 cues). In the 22-24 cue
+    # excerpts the loop is far over 5%, so they stay flagged here. In their
+    # whole meetings (525 and 637 cues) the loop is about 1%: since WO-2042
+    # such a page keeps its transcript with the loop collapsed.
+    for name, meeting_cues in (
+        ("loop_haines_city_fl.srt", 525),
+        ("loop_lincoln_city_or.srt", 637),
+    ):
+        segments = _load_srt_fixture(name)
+        assert detect_hallucination_warnings(segments)
+        assert (_longest_repetition_run(segments) - 1) / meeting_cues < 0.05
 
 
 # --- WO-935: which chunk may legitimately be short ---------------------------
