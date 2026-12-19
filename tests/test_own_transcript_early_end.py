@@ -74,6 +74,8 @@ class _FakeFfmpeg:
 
     async def __call__(self, *args, timeout=None):
         self.calls.append(args)
+        if args[0] == "ffprobe":  # WO-2041's track count: one stereo track
+            return 0, b'{"streams": [{"index": 1, "channels": 2}]}', b""
         if "volumedetect" in args:
             path = args[args.index("-i") + 1]
             with open(path, "rb") as f:
@@ -90,7 +92,7 @@ class _FakeFfmpeg:
         return 0, b"", b""
 
     def extraction_calls(self):
-        return [a for a in self.calls if "volumedetect" not in a]
+        return [a for a in self.calls if "volumedetect" not in a and a[0] != "ffprobe"]
 
 
 def _install(monkeypatch, **kwargs) -> _FakeFfmpeg:

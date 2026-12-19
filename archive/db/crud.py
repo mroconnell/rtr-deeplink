@@ -2885,6 +2885,7 @@ async def list_open_youtube_audio_requests(limit: int = 50) -> list[dict]:
 async def list_transcription_backlog_candidates(
     limit: Optional[int] = None,
     include_resting: bool = False,
+    render_fetchable_only: bool = False,
 ) -> list[dict]:
     """Oldest-archived-first MeetingPages missing a good transcript, across
     ANY platform -- the batch counterpart to find_auto_transcription_
@@ -2970,6 +2971,10 @@ async def list_transcription_backlog_candidates(
     could name, and 546 of 666 pages missing a transcript were resting.
     Default off, so every existing caller is unchanged. A page that is not
     resting carries `resting: None` when the flag is on.
+    `render_fetchable_only` (WO-2041) drops pages render_may_fetch() turns
+    down (YouTube, Vimeo, Viebit) before `limit` is counted. Only the
+    cloud worker's batch top-up sets it; the drip lanes and the local
+    script still see those pages.
     """
     async with async_session() as session:
         pages = (
@@ -2984,6 +2989,10 @@ async def list_transcription_backlog_candidates(
 
         candidates = []
         for page in pages:
+            if render_fetchable_only and not render_may_fetch(
+                page.platform, page.video_format, page.video_url
+            ):
+                continue
             if await _has_good_transcript(session, page.id):
                 continue
             resting = None
@@ -11556,6 +11565,7 @@ async def find_auto_transcription_candidate() -> Optional[dict]:
                     MeetingPage.gov_id,
                     MeetingPage.video_url,
                     has_embedded_marker.label("has_embedded_marker"),
+                    MeetingPage.video_format,
                 )
                 .where(
                     ~_good_default_transcript_exists(),
@@ -11602,7 +11612,10 @@ async def find_auto_transcription_candidate() -> Optional[dict]:
         gov_id,
         video_url,
         _has_embedded_marker,
+        video_format,
     ) in candidates:
+        if not render_may_fetch(platform, video_format, video_url):
+            continue
         if _cooldown_active(jobs_by_page.get(page_id, []), now):
             continue
         if _jobless_own_transcript_waiting(local_made_at.get(page_id), now):
@@ -11628,27 +11641,35 @@ async def find_auto_transcription_candidate() -> Optional[dict]:
 # catch-up, not a new rule.
 SECOND_CHANCE_CUTOFF = datetime(2026, 12, 17, tzinfo=timezone.utc)
 
-# Kept out of the extra try: only the drip Mac fetches YouTube (CLAUDE.md),
-# Vimeo challenges Render's IP (the Mac's Vimeo lane owns it), Viebit's
-# robots.txt forbids us, and a PDF is not a recording. Checked against
-# video_format, platform and the stored video_url's host, because a page
-# can carry the embed under any one of the three.
-_SECOND_CHANCE_SKIP_KINDS = frozenset({"youtube", "vimeo", "viebit", "pdf"})
-_SECOND_CHANCE_SKIP_HOSTS = ("youtube.com", "youtu.be", "vimeo.com", "viebit.com")
+# Media the Render workers must never pick or fetch (WO-2028, widened to
+# every worker pick path by WO-2041): only the drip Mac fetches YouTube
+# (CLAUDE.md), Vimeo challenges Render's IP (the Mac's Vimeo lane owns
+# it), and Viebit's robots.txt forbids us. Checked against video_format,
+# platform and the stored video_url's host, because a page can carry the
+# embed under any one of the three. These pages stay listed for the drip
+# lanes; only the cloud worker skips them.
+_RENDER_SKIP_KINDS = frozenset({"youtube", "vimeo", "viebit"})
+_RENDER_SKIP_HOSTS = ("youtube.com", "youtu.be", "vimeo.com", "viebit.com")
+
+
+def render_may_fetch(platform, video_format, video_url) -> bool:
+    """False when the page's stored media is one the Render workers can
+    never read (see _RENDER_SKIP_KINDS). A page with no stored video_url
+    passes: its re-resolve may still find a readable file."""
+    if (video_format or "").lower() in _RENDER_SKIP_KINDS:
+        return False
+    if (platform or "").lower() in _RENDER_SKIP_KINDS:
+        return False
+    host = (urlparse(video_url or "").hostname or "").lower()
+    return not any(host == h or host.endswith("." + h) for h in _RENDER_SKIP_HOSTS)
 
 
 def _second_chance_media_ok(platform, video_format, video_url) -> bool:
-    """True when the stored video is one the Render workers may fetch."""
-    if not video_url:
+    """True when the stored video is one the extra try may fetch: it needs a
+    stored video, render_may_fetch(), and no PDF (a PDF is not a recording)."""
+    if not video_url or (video_format or "").lower() == "pdf":
         return False
-    if (video_format or "").lower() in _SECOND_CHANCE_SKIP_KINDS:
-        return False
-    if (platform or "").lower() in _SECOND_CHANCE_SKIP_KINDS:
-        return False
-    host = (urlparse(video_url).hostname or "").lower()
-    return not any(
-        host == h or host.endswith("." + h) for h in _SECOND_CHANCE_SKIP_HOSTS
-    )
+    return render_may_fetch(platform, video_format, video_url)
 
 
 def _second_chance_due(jobs_newest_first: list[tuple], now: datetime) -> bool:

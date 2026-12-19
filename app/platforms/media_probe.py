@@ -740,6 +740,121 @@ def _short_chunk_reason(requested_seconds: float, decoded_seconds: float) -> str
 _SUSPICIOUSLY_QUIET_MEAN_VOLUME_DB = -38.0
 
 
+# WO-2041: the audio choices a quiet result is retried with. The default
+# is the plain mono downmix of the track ffmpeg picks by itself. The left
+# channel alone undoes phase cancellation (Port Coquitlam above; New
+# Berlin WI, cpmedia.azureedge.net/newberlinwi/983050c281.mp4, measured
+# 2026-12-18 from the office Mac: averaged mix -91.0 dB, each channel
+# -33.8 dB at 300 s). `-map 0:a:N` reads another audio track: Chabot-Las
+# Positas CCD (reflect-chabot.cablecast.tv/store-5/18519-Clip0012-v2/
+# vod.mp4) has two stereo tracks, and the first is digital silence
+# (-91.0 dB at 1,500 s) while the second carries the meeting (-29.2 dB).
+_MONO_DOWNMIX_ARGS = ("-af", _FILL_AUDIO_GAPS_FILTER, "-ac", "1")
+_LEFT_CHANNEL_ARGS = ("-af", f"pan=mono|c0=c0,{_FILL_AUDIO_GAPS_FILTER}")
+
+# A replacement must read this much louder than the quiet result, the
+# same margin the per-chunk left-channel retry has always used: a
+# genuinely quiet source is no louder on one channel or another track.
+_LOUDER_BY_DB = 10.0
+
+# The short loudness check for a whole-file pull: this many seconds, a
+# third of the way in (a meeting's first minutes are often pre-roll).
+_VARIANT_SAMPLE_SECONDS = 60.0
+
+
+def _track_args(n: int, *, left: bool = False) -> tuple[str, ...]:
+    return ("-map", f"0:a:{n}", *(_LEFT_CHANNEL_ARGS if left else _MONO_DOWNMIX_ARGS))
+
+
+async def probe_audio_tracks(
+    media_url: str, *, source_page_url: str
+) -> tuple[list[int], Optional[float]]:
+    """`(channel count of each audio track, duration in seconds)` from one
+    ffprobe call. `([], None)` when ffprobe cannot read the file; the
+    duration is None when ffprobe gives none, a channel count 0 when it
+    gives none."""
+    try:
+        returncode, stdout, _stderr = await _run(
+            "ffprobe",
+            "-v",
+            "error",
+            *_ffmpeg_input_header_args(source_page_url, media_url),
+            "-select_streams",
+            "a",
+            "-show_entries",
+            "stream=index,channels:format=duration",
+            "-of",
+            "json",
+            "-i",
+            media_url,
+        )
+    except (FileNotFoundError, asyncio.TimeoutError):
+        return [], None
+    if returncode != 0:
+        return [], None
+    try:
+        data = json.loads(stdout)
+    except (ValueError, json.JSONDecodeError):
+        return [], None
+    channels = [int(st.get("channels") or 0) for st in data.get("streams") or []]
+    try:
+        duration = float((data.get("format") or {}).get("duration"))
+    except (TypeError, ValueError):
+        duration = None
+    return channels, duration
+
+
+def _audio_variants(
+    track_channels: Sequence[int], *, include_left: bool
+) -> list[tuple[str, ...]]:
+    """The choices to try after a quiet mono downmix, in order: the left
+    channel of ffmpeg's own track pick (`include_left`), then -- only when
+    the file has more than one audio track -- every OTHER track's mono
+    downmix and left channel (a second track can be phase-cancelled too).
+    ffmpeg's own pick is the track with the most channels, the first on a
+    tie, so that one is skipped: it is what was already read."""
+    variants = [_LEFT_CHANNEL_ARGS] if include_left else []
+    if len(track_channels) > 1:
+        default = max(range(len(track_channels)), key=lambda n: (track_channels[n], -n))
+        for n in range(len(track_channels)):
+            if n != default:
+                variants += [_track_args(n), _track_args(n, left=True)]
+    return variants
+
+
+async def _first_louder_variant(
+    media_url: str,
+    variants: Sequence[tuple[str, ...]],
+    *,
+    start: float,
+    duration: float,
+    source_page_url: str,
+    quiet_db: float,
+    work_dir: Path,
+) -> Optional[tuple[tuple[str, ...], float, Path]]:
+    """Cut [start, start+duration) per variant, in order, and return
+    `(args, mean_volume_db, path)` for the first one that reads more than
+    _LOUDER_BY_DB above `quiet_db`, or None when none does. Each cut is an
+    ordinary input-side-seek chunk extraction; a failed cut is skipped.
+    First, not loudest, so a rescued chunk costs as few cuts as it can."""
+    for i, args in enumerate(variants):
+        path = work_dir / f"variant_{i}.mp3"
+        ok, _reason, _ = await _extract_chunk_once(
+            media_url,
+            start=start,
+            duration=duration,
+            source_page_url=source_page_url,
+            out_path=path,
+            audio_args=args,
+        )
+        if not ok:
+            continue
+        decodable, volume, _seconds = await _decode_stats(path)
+        if decodable and volume is not None and volume > quiet_db + _LOUDER_BY_DB:
+            return args, volume, path
+    return None
+
+
 # Real, confirmed ffmpeg bug (WO-45, 2026-08-23): on an HLS master
 # playlist whose audio is a SEPARATE fMP4 rendition addressed by
 # `#EXT-X-MAP` + `#EXT-X-BYTERANGE` (Cablecast's newer "store-N"
@@ -791,9 +906,13 @@ async def _extract_chunk_once(
     source_page_url: str,
     out_path: Path,
     output_side_seek: bool = False,
+    audio_args: Sequence[str] = (),
 ) -> tuple[bool, Optional[str], bool]:
     """One audio-chunk extraction attempt. Returns
     (ok, reason, worth_seek_retry).
+
+    `audio_args` (WO-2041) replaces the default mono downmix with another
+    track/channel choice -- see _audio_variants().
 
     `output_side_seek` moves `-ss` after `-i`; see the block comment
     above for why that is the fallback and what it costs.
@@ -835,10 +954,7 @@ async def _extract_chunk_once(
             "-t",
             str(duration),
             "-vn",
-            "-af",
-            _FILL_AUDIO_GAPS_FILTER,
-            "-ac",
-            "1",
+            *(audio_args or _MONO_DOWNMIX_ARGS),
             "-ar",
             "16000",
             "-c:a",
@@ -1140,6 +1256,7 @@ async def extract_full_audio(
     *,
     source_page_url: str,
     out_path: Path,
+    audio_args: Sequence[str] = (),
 ) -> tuple[bool, Optional[str]]:
     """Pull a whole meeting's audio in ONE sequential read, for a
     progressive file where seeking -- not bandwidth -- is what costs.
@@ -1168,7 +1285,90 @@ async def extract_full_audio(
     to check. `-vn` genuinely saves nothing on the wire for a muxed
     progressive file -- the audio is interleaved with the video and both
     have to come down -- so the win here is purely in not seeking.
+
+    **A quiet pull gets the same rescue a quiet chunk gets (WO-2041).**
+    After the pull, the whole cached file's mean volume is read (local
+    decode, no network). Under _SUSPICIOUSLY_QUIET_MEAN_VOLUME_DB, one
+    ffprobe counts the audio tracks, a short sample a third of the way in
+    is cut per choice in _audio_variants() (the left channel; every track
+    when there is more than one), and when one reads _LOUDER_BY_DB louder
+    the whole file is pulled again with that choice. A failed re-pull
+    keeps the first (quiet) file: never worse than before. This costs a
+    second full read, but only on a source that would otherwise give an
+    empty transcript. `audio_args` is that re-pull's track/channel choice.
     """
+    ok, reason = await _pull_full_audio(
+        media_url,
+        source_page_url=source_page_url,
+        out_path=out_path,
+        audio_args=audio_args,
+    )
+    if not ok or audio_args:
+        return ok, reason
+    _decodable, mean_volume, _seconds = await _decode_stats(out_path)
+    if mean_volume is None or mean_volume >= _SUSPICIOUSLY_QUIET_MEAN_VOLUME_DB:
+        return True, None
+
+    tracks, duration = await probe_audio_tracks(
+        media_url, source_page_url=source_page_url
+    )
+    start = duration / 3 if duration else 0.0
+    with tempfile.TemporaryDirectory(
+        prefix="rtr_full_audio_variant_", dir=out_path.parent
+    ) as tmpdir:
+        best = await _first_louder_variant(
+            media_url,
+            _audio_variants(tracks, include_left=True),
+            start=start,
+            duration=_VARIANT_SAMPLE_SECONDS,
+            source_page_url=source_page_url,
+            quiet_db=mean_volume,
+            work_dir=Path(tmpdir),
+        )
+    if best is None:
+        logger.info(
+            "Full audio for %s is quiet (%.1fdB) and no channel or track is louder",
+            media_url,
+            mean_volume,
+        )
+        return True, None
+    args, sample_db, _path = best
+    logger.warning(
+        "Full audio for %s is quiet (%.1fdB) after mono downmix; %s reads "
+        "%.1fdB -- pulling the whole file again with it",
+        media_url,
+        mean_volume,
+        " ".join(args),
+        sample_db,
+    )
+    retry_path = out_path.with_suffix(".variant.mp3")
+    retry_ok, retry_reason = await _pull_full_audio(
+        media_url,
+        source_page_url=source_page_url,
+        out_path=retry_path,
+        audio_args=args,
+    )
+    if retry_ok:
+        retry_path.replace(out_path)
+    else:
+        retry_path.unlink(missing_ok=True)
+        logger.warning(
+            "Re-pull of %s with %s failed (%s); keeping the quiet file",
+            media_url,
+            " ".join(args),
+            retry_reason,
+        )
+    return True, None
+
+
+async def _pull_full_audio(
+    media_url: str,
+    *,
+    source_page_url: str,
+    out_path: Path,
+    audio_args: Sequence[str] = (),
+) -> tuple[bool, Optional[str]]:
+    """The one sequential read extract_full_audio() describes."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     try:
         returncode, _stdout, stderr = await _run(
@@ -1178,10 +1378,7 @@ async def extract_full_audio(
             "-i",
             media_url,
             "-vn",
-            "-af",
-            _FILL_AUDIO_GAPS_FILTER,
-            "-ac",
-            "1",
+            *(audio_args or _MONO_DOWNMIX_ARGS),
             "-ar",
             "16000",
             "-c:a",
@@ -1619,7 +1816,7 @@ async def extract_chunk_audio(
             # still usable, so this only cares whether a real, louder volume
             # came back.
             _left_decodable, left_volume = await _mean_volume_db(left_path)
-            if left_volume is not None and left_volume > mean_volume + 10:
+            if left_volume is not None and left_volume > mean_volume + _LOUDER_BY_DB:
                 # A real, meaningfully louder single channel -- confirms this
                 # was cancellation, not a genuinely quiet source (where a
                 # single channel wouldn't be any louder than the mix). Use it.
@@ -1631,8 +1828,8 @@ async def extract_chunk_audio(
                     left_volume,
                     mean_volume,
                 )
-            else:
-                left_path.unlink(missing_ok=True)
+                return True, None
+            left_path.unlink(missing_ok=True)
         else:
             logger.warning(
                 "Left-channel fallback extraction failed (%s) for %s @ %ss: %s",
@@ -1641,7 +1838,61 @@ async def extract_chunk_audio(
                 start,
                 _stderr_tail(stderr2, 500),
             )
+        await _try_other_audio_tracks(
+            read_url,
+            start=start,
+            duration=duration,
+            source_page_url=source_page_url,
+            out_path=out_path,
+            quiet_db=mean_volume,
+        )
     return True, None
+
+
+async def _try_other_audio_tracks(
+    read_url: str,
+    *,
+    start: float,
+    duration: float,
+    source_page_url: str,
+    out_path: Path,
+    quiet_db: float,
+) -> None:
+    """WO-2041: a chunk still quiet after the left-channel retry may have
+    its speech on another audio track (Chabot-Las Positas CCD, see
+    _MONO_DOWNMIX_ARGS). One ffprobe counts the tracks; only when there
+    is more than one is this chunk cut again per other track (mono, then
+    left channel), and the first that reads _LOUDER_BY_DB louder replaces
+    `out_path`. Otherwise `out_path` is left as it is."""
+    tracks, _duration = await probe_audio_tracks(
+        read_url, source_page_url=source_page_url
+    )
+    if len(tracks) < 2:
+        return
+    with tempfile.TemporaryDirectory(
+        prefix="rtr_chunk_track_", dir=out_path.parent
+    ) as tmpdir:
+        best = await _first_louder_variant(
+            read_url,
+            _audio_variants(tracks, include_left=False),
+            start=start,
+            duration=duration,
+            source_page_url=source_page_url,
+            quiet_db=quiet_db,
+            work_dir=Path(tmpdir),
+        )
+        if best is None:
+            return
+        args, volume, path = best
+        path.replace(out_path)
+    logger.info(
+        "Chunk audio at %ss: %s (%.1fdB) carries the sound the default track "
+        "lacked (%.1fdB) -- using it instead",
+        start,
+        " ".join(args),
+        volume,
+        quiet_db,
+    )
 
 
 # --- Split a chunk that times out (job 14228, 2026-12-11) -----------------

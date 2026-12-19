@@ -226,6 +226,8 @@ async def test_full_audio_uses_its_own_longer_budget(monkeypatch, tmp_path):
     seen = {}
 
     async def _run(*args, timeout=None):
+        if "volumedetect" in args:  # WO-2041's local loudness read
+            return 0, b"", b"mean_volume: -20.0 dB\n"
         seen["args"] = list(args)
         seen["timeout"] = timeout
         Path(args[-1]).write_bytes(b"\xff\xfb" + b"\x00" * 100)
