@@ -1053,7 +1053,7 @@ async def process_next_chunk(engine: TranscriptionEngine) -> bool:
         shifted_segments=shifted,
         drop_previous_tail=drop_previous_tail,
         finished_transcript_warnings=finished_warnings,
-        source_ended=source_ended,
+        **({"source_ended": True} if source_ended else {}),
     )
     if drop_previous_tail:
         logger.info(
@@ -1102,10 +1102,15 @@ async def _source_ends_in_chunk(
     (coverage_check.is_source_end_failure()), the same chunk already failed
     at least once before (so one network blip cannot end a job early), and
     no audio after this chunk decodes (coverage_check.no_audio_after(),
-    reading the job's whole-audio cache when this worker has one). A
+    reading the job's whole-audio cache when this worker has one). Never
+    on the first chunk: a file that decodes nothing is broken. A
     multi-clip plan (WO-79) is left alone: a short clip there is not the
     end of the meeting. Never raises."""
     if chunk_plan or not is_source_end_failure(extraction_error):
+        return False
+    # Only after an earlier chunk held audio: a file that decodes nothing
+    # at all is broken, not short.
+    if not claim.get("chunk_index"):
         return False
     if not claim.get("consecutive_chunk_failures"):
         return False

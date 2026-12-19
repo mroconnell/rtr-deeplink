@@ -1556,8 +1556,11 @@ async def transcribe_meeting(
                     # undecodable (already retried above) with nothing after it
                     # that decodes is the real end of the file. Keep what it
                     # holds and stop here instead of failing the meeting.
+                    # Only after an earlier chunk held audio: a file that
+                    # decodes nothing at all is broken, not short.
                     source_ended = (
                         not extracted
+                        and idx > 0
                         and not chunk_plan
                         and is_source_end_failure(extraction_error)
                         and await no_audio_after(
