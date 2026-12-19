@@ -166,6 +166,10 @@ NO_DOWNLOAD_SKIP_PREFIXES = (
 # out of every queue and counted apart (the stuck row's "dropped_covered").
 # A test keeps the two equal.
 AUDIO_DROPPED_COVERED = "dropped-covered"
+# WO-2045: youtube_drip.VIMEO_SET_ASIDE_CHALLENGED, the vimeo_audio_done
+# value of a page set aside after 3 days of headless challenges. A test
+# keeps the two equal.
+VIMEO_SET_ASIDE_CHALLENGED = "challenged"
 
 # ---- lanes ----------------------------------------------------------------
 
@@ -326,7 +330,15 @@ _rules(
     "vimeo_drip",
     LANE_VIMEO_AUDIO,
     "vimeo audio",
-    {"vimeo-audio INGESTED": "done", "vimeo-audio FAILED": "failed"},
+    {
+        "vimeo-audio INGESTED": "done",
+        "vimeo-audio FAILED": "failed",
+        # WO-2045: the headless browser was challenged on this one video. A
+        # try, never a lane block (only a BLOCK line is one). After 3
+        # different days the video is set aside for good: a final outcome.
+        "vimeo-audio CHALLENGED": "",
+        "vimeo-audio SET-ASIDE": "failed",
+    },
 )
 _rules(
     "vimeo_drip",
@@ -2162,6 +2174,15 @@ def main() -> int:
             # row's count, and not among its reasons.
             row["dropped_covered"] = (
                 len(dropped_listed) if backlog is not None else None
+            )
+        if q == Q_VIMEO_AUDIO:
+            # WO-2045: pages set aside for good after the headless browser
+            # was challenged on them on 3 different days. Not in this row's
+            # count (they left the queue).
+            row["set_aside_challenged"] = sum(
+                1
+                for v in (vimeo_state.get("vimeo_audio_done") or {}).values()
+                if v == VIMEO_SET_ASIDE_CHALLENGED
             )
         if q == Q_YT_STUCK and n:
             row["reasons"] = stuck_reasons(

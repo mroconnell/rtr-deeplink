@@ -1088,6 +1088,35 @@ def check_youtube_dropped_covered(row, findings):
     )
 
 
+def check_vimeo_set_aside_challenged(queues, findings):
+    """WO-2045: Vimeo pages set aside for good because the headless browser
+    was challenged on them on 3 different days (vimeo_audio_done
+    "challenged"). Vimeo gates these videos one by one; it is not a lane
+    block. The snapshot counts them in the Vimeo audio queue row's
+    "set_aside_challenged" field."""
+    row = next((q for q in queues if q["queue"] == snap.Q_VIMEO_AUDIO), None) or {}
+    n = row.get("set_aside_challenged") or 0
+    if not n:
+        return
+    findings.append(
+        finding(
+            snap.LANE_VIMEO_AUDIO,
+            "Vimeo pages set aside after challenges",
+            snap.Q_VIMEO_AUDIO,
+            queue=snap.Q_VIMEO_AUDIO,
+            severity="yellow",
+            kind="reporting",
+            numbers={"set_aside_challenged": n},
+            action=(
+                f"{n} set aside for good: Vimeo challenged the headless"
+                " browser on each of them on 3 different days. Vimeo gates"
+                " these videos one by one; the lane is not blocked. Nothing"
+                " to do."
+            ),
+        )
+    )
+
+
 def check_youtube_stuck(queues, findings):
     """YouTube pages whose captions were tried, did not ingest, and are in
     no queue. WO-2005 (PR #2261) sends every reason Whisper can fix to the
@@ -1412,6 +1441,7 @@ def run_checks(
                 row, dashboard.get("queues") or [], deferred_lines, findings
             )
     check_youtube_stuck(dashboard.get("queues") or [], findings)
+    check_vimeo_set_aside_challenged(dashboard.get("queues") or [], findings)
     check_queues(
         dashboard.get("queues") or [],
         {r["lane"]: r for r in lanes},

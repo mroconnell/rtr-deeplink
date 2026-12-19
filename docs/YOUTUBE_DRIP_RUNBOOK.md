@@ -153,7 +153,7 @@ It keeps its memory in `~/.rtr/youtube_drip/`:
 | File | What it is |
 |---|---|
 | `drip.log` | every page, every block, timestamped |
-| `state.json` | what is done, what is queued, current block; survives restarts — now also holds the vimeo lane's own `vimeo_done`/`vimeo_blocked_until`/`vimeo_block_level` keys, kept entirely separate from the YouTube-family ones, and (WO-1997) `vimeo_audio_queue`/`vimeo_audio_done` for the Vimeo Whisper lane; a `vimeo_done` value of `robots_disallowed` or `needs_audio` says where that video went. WO-2035 adds `vimeo_next_turn_at`, `vimeo_audio_last_start_at`, `vimeo_headless_challenge_streak`, `vimeo_audio_held` and `vimeo_audio_dropped` (see below) |
+| `state.json` | what is done, what is queued, current block; survives restarts — now also holds the vimeo lane's own `vimeo_done`/`vimeo_blocked_until`/`vimeo_block_level` keys, kept entirely separate from the YouTube-family ones, and (WO-1997) `vimeo_audio_queue`/`vimeo_audio_done` for the Vimeo Whisper lane; a `vimeo_done` value of `robots_disallowed` or `needs_audio` says where that video went. WO-2035 adds `vimeo_next_turn_at`, `vimeo_audio_last_start_at`, `vimeo_audio_held` and `vimeo_audio_dropped` (see below); WO-2045 replaces WO-2035's `vimeo_headless_challenge_streak` with `vimeo_challenge_days`, `vimeo_headless_passed` and `vimeo_fresh_challenges` |
 | `daily_status.csv` | one line per day: captions ingested / marked / failed, fed ok / skipped / needing identity review, dead videos, audio done / failed, blocks, and (WO-1147) vimeo ingested / marked / failed / blocks in their own columns — a Vimeo challenge bumps `vimeo_blocks`, never the shared `blocks` column |
 | `fed_pages.csv` | one row per page the feed lane created, with the government the Archive keyed it to and whether a human should check it |
 | `dead_videos.csv` | one row per removed video with the channel's newest streams, for a human to pick a replacement meeting from |
@@ -398,14 +398,36 @@ the Vimeo ladder (15 minutes, then 30, 1 hour, 2, 4) when:
 
 - the media download gets HTTP 401, 403 or 429;
 - any Vimeo request gets HTTP 429;
-- the headless browser is challenged on 2 pages in a row (either lane).
+- the headless browser is challenged on a video it got through before
+  (`vimeo_headless_passed` in `state.json` holds those video ids);
+- the headless browser is challenged on 3 videos in a row that were never
+  challenged before, all within one hour.
 
-A page caught in one of these keeps its place and gets no strike. One
-headless challenge alone is not a block (Vimeo challenges single videos),
-and the page waits for another day. The plain player page answering 401 is
-not a signal at all: it does that on nearly every page, also when the
-headless render works. Before WO-2035, a challenge on 2026-12-17 04:14 and
-04:20 was recorded as two pages failed for good.
+A page caught in one of these keeps its place and gets no strike. The
+plain player page answering 401 is not a signal at all: it does that on
+nearly every page, also when the headless render works. Before WO-2035, a
+challenge on 2026-12-17 04:14 and 04:20 was recorded as two pages failed
+for good.
+
+**Any other headless challenge counts against that video only (WO-2045).**
+Vimeo challenges some videos every time and lets others through every
+time, at the same pacing. Of 52 videos tried from 2026-12-14 to 12-19, 31
+always got through, 18 were always challenged and 3 were mixed. WO-2035
+treated 2 challenged pages in a row as a Vimeo block, so once the queue
+held mostly always-challenged videos the lane slept for good. Now, in both
+Vimeo lanes:
+
+- the day goes on the page (`vimeo_challenge_days` in `state.json`), and
+  its Whisper try waits at least 24 hours;
+- it is not one of the page's 3 Whisper tries;
+- challenged on 3 different days, the page is set aside for good
+  (`vimeo_audio_done` says `challenged`; log line `vimeo-audio SET-ASIDE`);
+- the lane goes on to the next page after the usual gap, not a block.
+
+The log line for a single challenge is `vimeo-audio CHALLENGED <slug> --
+... (challenged on 1 of 3 days; next try after <time>)`. The dashboard
+counts set-aside pages in the Vimeo audio queue row's
+`set_aside_challenged` field.
 
 **No probe of the player page.** Vimeo's media URL only comes from the
 headless render. Without it, the Whisper script used to run ffprobe on the
@@ -421,6 +443,7 @@ final, and is never handed back to the captions lane:
 | Whisper found no speech in any chunk ("no usable segments") | failed for good after this one try: the audio is silent |
 | Any other failure (ffprobe, no media URL, a timeout, a raised job) | a strike; tried again after a day; failed for good after 3 |
 | A Vimeo refusal (above) | no strike; the drip backs off |
+| The headless browser challenged on this video (WO-2045) | no strike; tried again after a day; set aside for good after 3 different days |
 
 On every start the drip removes from the Whisper queue any page Whisper
 already finished, and marks it done for the captions lane, so the
