@@ -34,6 +34,7 @@ https://player.vimeo.com/video/944183126	https://www.cityofcombes.com/	us:place:
 https://vimeo.com/321604076		rtr:us:ca:solano-transportation-authority	STA Board
 https://vimeo.com/1253767107	https://www.espmediasn.com/columbia-township	us:cousub:3906116882
 https://vimeo.com/1243086369	https://www.espmediasn.com/city-of-reading	us:place:3965732
+https://www.townofcarberry.ca/media/oembed?url=https%3A//youtu.be/fU0Ig60bTM0&max_width=0&max_height=0&hash=xrj9a-fulnsQc7odoVg_rvR1SPFw5bWrSLkdXz178uU		ca:csd:4607068
 https://comptoncity.granicus.com/MediaPlayer.php?view_id=2&clip_id=2264		us:place:0615044
 https://anaheim.granicus.com/MediaPlayer.php?view_id=2&clip_id=3665		us:place:0602000
 https://crd.ca.granicus.com/MediaPlayer.php?view_id=1&clip_id=3676		ca:cd:5917	Capital Regional District Board on 2026-09-09 12:10 PM COPY
@@ -41,7 +42,6 @@ https://lmctvny.new.swagit.com/videos/169569	https://larchmontny.gov	us:cousub:3
 https://saratogaspringsny.new.swagit.com/videos/306992		us:place:3665255
 https://whiteville.granicus.com/player/clip/388?view_id=1&redirect=true		us:place:3773660
 https://winterhaven-fl.granicus.com/MediaPlayer.php?clip_id=616&view_id=1		us:place:1278275
-https://drive.google.com/file/d/1rcQtDdmm7h_by0Ibv4ElXLU5dOqqQBV9/view?usp=drive_link	https://camcosd.org/332010_2	us:sd:4204830	School Board
 https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
 http://sanjoaquincountyca.iqm2.com/Citizens/SplitView.aspx?Mode=Video&MeetingID=1114&MinutesItemID=59851&Format=Minutes&MediaPosition=8570.969		us:county:06077	Board of Supervisors Regular Meeting
 https://sanramonca.iqm2.com/Citizens/Detail_LegiFile.aspx?Frame=&MeetingID=5139&MediaPosition=409.779&ID=4653&CssClass=		us:place:0668378	City Council Regular Meeting
@@ -50,4 +50,3 @@ https://cumberland.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1785		us:county:3401
 https://imperial.granicus.com/player/clip/2496		us:county:06025	Board of Supervisors
 https://hcnv.granicus.com/MediaPlayer.php?clip_id=44&view_id=2		us:county:32013	Humboldt County NV | Post Meeting Steps
 http://wappingertownny.iqm2.com/Citizens/Detail_LegiFile.aspx?Frame=&MeetingID=1563&MediaPosition=&ID=5704&CssClass=		us:cousub:3602778157
-https://www.townofcarberry.ca/media/oembed?url=https%3A//youtu.be/fU0Ig60bTM0&max_width=0&max_height=0&hash=xrj9a-fulnsQc7odoVg_rvR1SPFw5bWrSLkdXz178uU		ca:csd:4607068
