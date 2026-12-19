@@ -72852,3 +72852,35 @@ So the code agrees with WO-2036's hand edit, and it will catch new cases from no
 **Tests.** `tests/test_youtube_drip_wo2037.py`: the requeues skip the 22 real slugs; the lane through `tick()` drops a covered page whose entry has no `gov_id`, holds a second page of one government, drops it once the first is ingested, releases it when the first fails, waits when the Archive does not answer, still serves a reader's request, and drops at the captions hand-off; the snapshot functions give 14 stuck (not 36) with the 22 left out; the diagnosis reports them apart. Existing audio-lane test helpers got a stub coverage list (no Archive in tests).
 
 **Needs.** A YouTube drip restart to load the new code. Nothing else: no state edit, no Archive change.
+
+## [Done 2026-12-18] WO-2043: Google Drive requests send Drive's own Referer; a Drive 404 is dead; two misleading Drive messages fixed (closes WO-2033)
+
+**What WO-2033 found (2026-12-17).** Drive shows its "Virus scan warning" page for a file over 100 MiB when the request's Referer names the government's page. With no Referer, or `https://drive.google.com/`, it serves the file (206 `video/mp4`). Since 2026-12-11, 57 of 57 such files were refused. The warning page is a plain "Download anyway" form, not a human check. Ryan approved the change on 2026-12-18. The open entry it replaces is kept here:
+
+- **[was HUMAN] Google Drive refuses large files because the drip sends the government's page as the Referer, not because of the request rate (WO-2033, 2026-12-17).**
+  - **Issue**: every Drive request the direct lane makes carries `Referer: <source page origin>/` (`queue_probe._aiohttp_headers()`, and `media_probe`'s ffprobe/ffmpeg headers). For a file over 100 MiB, Drive then answers the `confirm=t` download link with its "Virus scan warning" page, and answers that page's own "Download anyway" link (WO-1993) the same way. With no Referer, or with `https://drive.google.com/`, the same link serves the file. Measured 2026-12-17, same 1.18 GB file, minutes apart: no Referer gave 206 `video/mp4`; the government's Referer gave the warning page. A 12 MB file is served either way.
+  - **Impact**: since 2026-12-11, 57 of 57 Drive files over 100 MiB with a government source page were refused, and 0 of 19 under it. 12 of 13 files over 100 MiB with no source page (so no Referer) were ingested, up to 9.4 GB. 56 of the 58 Drive lines waiting in the drip's queue on 2026-12-17 are over 100 MiB with a source page, so all 56 would be refused. WO-2036 (same day) removed 6 Drive lines whose government the Archive already covers: 52 remain, 51 of them over 100 MiB with a source page. One of the 51 (`1rcQtDdm...`) is a real 404, so 50 would gain from the fix. WO-2032's pacing cannot fix this: it only spaces out tries that fail the same way.
+  - **Next action**: Ryan decides whether Drive media requests drop the Referer (or send `https://drive.google.com/`) in the probe, the ffprobe step and transcription. If yes, change it once for Drive hosts, then, with the drip stopped, clear the `google-drive` pacing record and the 7 Drive strikes in `~/.rtr/direct_drip/state.json`.
+  - **Constraint**: the warning page is a plain "Download anyway" form (hidden fields `id`, `export`, `confirm`, `uuid`; no CAPTCHA). Not explained: one 11.7 GB file with no source page (`1k6AmO8a...`) failed at ffprobe. `1rcQtDdm...` is a real 404 now, so it is dead, not "retry later". Two drip messages blur causes: "served a page" also covers an HTTP error on the form link, and "served the file's first bytes" also covers an HTTP error on the first request.
+  - **History**: WO-1993 and WO-2032 in `BACKLOG_DONE.md`.
+
+**What changed.**
+- `media_probe.referer_for()` and `DRIVE_REFERER`: a request to `drive.google.com` or `drive.usercontent.google.com` sends `Referer: https://drive.google.com/`. Every other host keeps the source page's origin.
+- Used by `queue_probe._aiohttp_headers()` (the probe's HEAD, its first-bytes check and the "Download anyway" follow-up), by `media_probe.realistic_headers()` / `_ffmpeg_input_header_args()` (every ffprobe and ffmpeg call, so the cloud worker and `transcribe_backlog_locally.py` both get it), and by `direct_file._session_for()` (the resolver's HEAD and ranged GET).
+- A Drive 404 is dead. The resolver warns `Google Drive says this file does not exist (HTTP 404)` (`direct_file.DRIVE_NOT_FOUND_WARNING`), and the feed turns that into `[SKIP] no video found on re-resolve`, which the drip records in `fed`. A 404 on the probe's first-bytes check gives the same reason without the retry marker.
+- Messages: an HTTP error on the "Download anyway" link now reads "the 'Download anyway' link on its virus-scan page returned HTTP N", not "served a page". An ffprobe failure after a failed first request now says "its request for the file's first bytes returned HTTP N" (or "got no answer"), not "served the file's first bytes".
+
+**Checked live from the office Mac, 2026-12-18, 45 s apart, no ingest.** Both files are queued lines the drip had logged as refused ("Virus scan warning") on 2026-12-15 and 12-18.
+
+| File | Source page | Size | Probe result | ffprobe duration |
+|---|---|---|---|---|
+| `1gRPMRPT...` | smasd.org | 115,067,799 bytes | accept | 1,645 s |
+| `1h4rMRhl...` | lawrence.org | 8,446,784,455 bytes | accept | 5,247 s |
+
+A HEAD on `1rcQtDdm...`'s download link answered 404 `text/html` the same day.
+
+**Caution.** A "Download anyway" link that answers with an HTTP error is now a retry-later. Before, its message carried the warning page's title, so `drive_scan_warning_only()` sent the line on to ingest. With the Referer fixed, that page should rarely appear.
+
+**Tests.** `tests/test_wo2043_drive_referer.py`: Drive and non-Drive Referers in all three places, the probe's sessions and the form follow-up, the resolver's 404 warning, the feed's skip, and both corrected messages. Real file ids, pages and warning-page fixture; the 429 and 503 statuses are labelled synthetic.
+
+**Needs.** A deploy of both transcription workers (their ffmpeg reads Drive). A pull of the drip worktree and the state edit in BACKLOG.md's "Clear Drive's pacing record" entry.

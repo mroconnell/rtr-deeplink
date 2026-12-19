@@ -134,7 +134,10 @@ from app.platforms.queue_probe import (  # noqa: E402
     web_source_url,
     probe_queue_entry,
 )
-from app.platforms.direct_file import is_drive_file_url  # noqa: E402
+from app.platforms.direct_file import (  # noqa: E402
+    DRIVE_NOT_FOUND_WARNING,
+    is_drive_file_url,
+)
 from app.platforms.media_probe import transcription_media_url  # noqa: E402
 from app.utils.url_normalize import normalize_url  # noqa: E402
 from scripts.bulk_ingest import (  # noqa: E402
@@ -379,6 +382,9 @@ async def _push_if_has_video(
             # parks a line that keeps coming back here, so a deleted file
             # is not retried forever.
             warnings = "; ".join(getattr(result, "video_warnings", None) or [])
+            if DRIVE_NOT_FOUND_WARNING in warnings:
+                # WO-2043: a 404 is a deleted or unshared file, not a refusal.
+                return f"[SKIP] no video found on re-resolve: {warnings} ({url})"
             return (
                 f"[RETRY-LATER] drive-not-served: {DRIVE_RETRY_MARKER} "
                 f"(no video on re-resolve: {warnings}) ({url})"
