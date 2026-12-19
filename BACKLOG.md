@@ -282,7 +282,8 @@ Reliability, ops & cost  (9)
   `[EASY]` The drip's captions lane never retries a page whose captions…
   A drip restart during an audio job downloads that page again on the…
   `[BIG]` Make BACKLOG.md a generated doc: one file per entry
-  `[WAIT]` Run the local Whisper recovery on the ~159 Granicus/Swagit…
+  `[WAIT]` Run the local Whisper recovery on the ~159 Granicus/Swagit…  (1)
+    `[EXAMPLE]` The adapter canary has been red every day since…
   Media-source reliability  (1)
     `[NEEDS-AUDIT]` The 120s ffmpeg timeout is a flat value that doesn't…
   Transcription queue & workers  (1)
@@ -2178,6 +2179,13 @@ actionability sections above.
   - **Next action**: the code half shipped on this branch (2026-12-19, Ryan's choice of 15 s): requests now wait 15 s for a connection instead of 30 s, a busy pool answers 503 with `Retry-After` instead of a 500, and `/api/health` has its own one-connection pool so it no longer queues behind pages. Needs an Archive deploy. Still open: a Cloudflare per-IP limit on uncached `/state/` and `/j/` pages (the 50 per 10 s rule did not stop this burst). After the deploy, watch for `DB pool busy, answered 503` in the Archive log; if it shows up often, the pool or the pages need work.
   - **Constraint**: don't raise the pool size without checking the Postgres server's connection limit (the resolver shares it). Don't blame Render's bandwidth cap without checking its usage dashboard.
   - **History**: `BACKLOG_DONE.md` WO-80; inbox-triage runs 2026-09-14 and 2026-09-17; log read 2026-12-19.
+
+- **`[EXAMPLE]` The adapter canary has been red every day since 2026-12-11; three sample pages changed at the source.**
+  - **Issue**: a re-run on 2026-12-19 (run 50552095778 and the one after, with the FAIL line now carrying the adapter's own warnings) gave three steady failures. Tallahassee BoardDocs (`talgov`): "This BoardDocs tenant has no video service enabled." Salt Lake City (`slc.gov/council/march-3-2026-meeting-recap/`): "No video found on this meeting recap page." Durham CivicPlus (`nc-durham.civicplus.com/AgendaCenter/City-Council-4`): the listing now has 1 row with no video (31 rows, 22 with video, when the sample was chosen). Charlotte Legistar, Hobart CivicMedia, Yellow Springs Clerkbase and Aurora TV time out on some runs and pass on others.
+  - **Impact**: a canary that is always red stops being read, so a real adapter break would go unnoticed.
+  - **Next action**: open each of the three pages by hand. If the page really changed, pick a new live sample on the same platform (the Google sample sheet first) and swap it into `CANARY_URLS`. If SLC shows a bot check from a runner instead, follow WO-1997 (skip, do not solve). Needs a session that can reach those hosts (this cloud environment cannot).
+  - **Constraint**: never add a platform to `CANARY_KNOWN_CI_BLOCKS` without a measured 403 bot check.
+  - **History**: found while checking the 2026-12-19 Archive health-check alert.
 
 ### Media-source reliability
 
