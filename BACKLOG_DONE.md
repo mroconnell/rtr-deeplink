@@ -72963,3 +72963,39 @@ A HEAD on `1rcQtDdm...`'s download link answered 404 `text/html` the same day.
 **Tests.** `tests/test_wo2043_drive_referer.py`: Drive and non-Drive Referers in all three places, the probe's sessions and the form follow-up, the resolver's 404 warning, the feed's skip, and both corrected messages. Real file ids, pages and warning-page fixture; the 429 and 503 statuses are labelled synthetic.
 
 **Needs.** A deploy of both transcription workers (their ffmpeg reads Drive). A pull of the drip worktree and the state edit in BACKLOG.md's "Clear Drive's pacing record" entry.
+
+## [Done 2026-12-19] WO-2045: a headless-browser challenge on a Vimeo video counts against that video only, not as a Vimeo-wide block
+
+**What was asked and why.** Ryan approved this on 2026-12-19. WO-2035 (#2287) treated a headless challenge on 2 Vimeo pages in a row as a Vimeo block. The block sets `vimeo_blocked_until` and climbs a ladder of sleeps up to 240 minutes. The Vimeo queue now holds mostly videos that Vimeo challenges every time, so the lane slept for good: by 2026-12-19 `vimeo_block_level` stood at 17. One example: Vienna Twp MI got through on 2026-12-18 17:03; Columbia Twp was challenged 5 minutes later, and so was every later try.
+
+**What was measured.** The coordinator counted every Vimeo video tried since 2026-12-14 in `~/.rtr/vimeo_drip/stdout_*.log`. All ran on the same Mac at the same pacing.
+
+| Result | Count of 52 videos |
+|---|---|
+| Got through every time | 31 |
+| Challenged on every try (each tried 2 or more times) | 18 |
+| Mixed | 3 |
+
+So the challenge mostly depends on the video, or on its owner's privacy setting, not on the drip's pace.
+
+**What changed (both Vimeo lanes: captions and Whisper).**
+
+| Change | Where |
+|---|---|
+| A headless challenge is a strike on that video. The day is stored on the page (`vimeo_challenge_days`, `{slug: [days]}`), and its Whisper try is deferred at least 24 hours (`deferred_until["vimeo-audio|<slug>"]`) | `_vimeo_challenge_strike()` |
+| A challenge is not one of the page's 3 Whisper tries (`strikes` is untouched) | `_reap_vimeo_audio()` |
+| Challenged on 3 different days: set aside for good. `vimeo_audio_done` says `challenged`, the page leaves the Whisper queue, and the log says `vimeo-audio SET-ASIDE <slug> -- ... on 3 different days (<days>); set aside for good` | `_vimeo_set_aside_challenged()` |
+| A single challenge logs `vimeo-audio CHALLENGED <slug> -- ... (challenged on N of 3 days; next try after <time>)`. It replaces the old `vimeo-audio REFUSED` challenge line | `_reap_vimeo_audio()` |
+| The captions lane records the same strike. A page already challenged on 3 days is set aside instead of being sent to Whisper | `lane_vimeo()` |
+| A Vimeo-wide block is now only: a media 401/403/429; any HTTP 429; a challenge on a video the headless browser got through before (`vimeo_headless_passed`, video ids); or 3 never-challenged videos challenged in a row within one hour (`vimeo_fresh_challenges`) | `_vimeo_refusal()` |
+| After a challenge the lane moves on to the next page after the normal gap (300 s, or 100 s per request) | unchanged pacing |
+| WO-2035's `vimeo_headless_challenge_streak` is removed from `state.json` at start | `_tidy_vimeo_audio_state()` |
+| The dashboard reads `CHALLENGED` as a try and `SET-ASIDE` as a final failure, never as a block, and counts set-aside pages in the Vimeo audio queue row's `set_aside_challenged`. Diagnose reports them as their own finding | `drip_dashboard_snapshot.py`, `drip_diagnose.py` |
+
+The rest of WO-2035 is unchanged: the pacing gap, the 3-try rule, silent audio and the coverage rule.
+
+**Caution.** The 3-day rule can set aside a mixed video. Vienna Twp MI was challenged on 2026-12-14, 12-15 and 12-17, and got through on 12-18. Under this rule it would have been set aside on 12-17. BACKLOG.md's Vimeo Whisper entry asks for a count after a few days.
+
+**Tests.** `tests/test_youtube_drip_wo2045.py` (15 tests): a challenge is a strike and not a block; the lane moves on after the gap; 3 days set a page aside; one day counts once; the 3 tries are untouched; a passed video's challenge is a block; 3 fresh challenges in an hour are a block, and known or spread-out ones are not; the captions lane's strike, set-aside and block; the old key is dropped; the dashboard and diagnose. Real slugs, video ids and gov_ids from the Vimeo drip's `state.json`; results and request lists are synthetic, in their real shapes. The two WO-2035 tests of the old rule were removed.
+
+**Needs.** No deploy (drip-only code). A pull of the drip worktree, a `state.json` edit with the Vimeo drip stopped, and a restart.
