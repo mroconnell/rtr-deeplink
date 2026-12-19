@@ -73,3 +73,19 @@ def test_the_live_engine_uses_these_options(module):
     the options and forgets to pass them would leave every test above
     passing while production kept the cache."""
     assert module._engine_kwargs == module._engine_options(module.DATABASE_URL)
+
+
+def test_archive_requests_wait_15_seconds_for_a_connection():
+    """SQLAlchemy's default wait is 30 s. On 2026-12-19 a burst queued every
+    request for the full 30 s and the queue never drained; Ryan picked 15 s."""
+    options = archive_engine._engine_options("postgresql+asyncpg://u:p@h/db")
+    assert options["pool_timeout"] == 15
+
+
+def test_archive_health_pool_is_one_connection_with_the_same_caches_off():
+    options = archive_engine._health_engine_options("postgresql+asyncpg://u:p@h/db")
+    assert options["pool_size"] == 1
+    assert options["max_overflow"] == 0
+    assert options["pool_timeout"] < 5
+    assert options["connect_args"]["statement_cache_size"] == 0
+    assert options["connect_args"]["prepared_statement_cache_size"] == 0

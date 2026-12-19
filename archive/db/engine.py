@@ -129,12 +129,54 @@ def _engine_options(url: str) -> dict:
     # so keeping both pools small matters even more here.
     options["pool_size"] = 5
     options["max_overflow"] = 2
+    # How long a request waits for a free connection before it gives up.
+    # SQLAlchemy's default is 30 s. On 2026-12-19 a scraper sent dozens of
+    # page requests at once, every connection was busy, and each new
+    # request queued for the full 30 s before failing -- so the queue never
+    # drained and Render restarted the instance (BACKLOG.md, "HTTP health
+    # check failed" entry). 15 s (Ryan's pick, 2026-12-19) still covers a
+    # slow page on a busy moment but lets a flood fail and clear twice as
+    # fast. The failure itself is answered with a 503 in archive/main.py.
+    options["pool_timeout"] = POOL_TIMEOUT_SECONDS
+    return options
+
+
+POOL_TIMEOUT_SECONDS = 15
+
+
+def _health_engine_options(url: str) -> dict:
+    """Engine kwargs for the health check's own one-connection pool.
+
+    Same connection arguments as the main pool, but a pool of exactly one
+    that nothing else uses. Before this, `/api/health` waited in the same
+    line as page requests: when a burst used up the main pool, the check
+    waited behind it and missed Render's 5 s limit, and Render restarted an
+    instance whose database was fine. With its own connection the check
+    still fails on a real database or schema problem (the property WO-6
+    and WO-80 protect), but not because pages are busy."""
+    options = _engine_options(url)
+    if url.startswith("sqlite"):
+        return options
+    options["pool_size"] = 1
+    options["max_overflow"] = 0
+    # Render probes one at a time, so the only wait here is behind another
+    # probe. Short, so a stuck probe can never hold the next past 5 s.
+    options["pool_timeout"] = 3
     return options
 
 
 _engine_kwargs = _engine_options(DATABASE_URL)
 
 engine = create_async_engine(DATABASE_URL, **_engine_kwargs)
+
+# SQLite (local and tests) shares the main engine: a second engine on an
+# in-memory or file SQLite would add nothing, and an in-memory one would
+# not even see the same data.
+health_engine = (
+    engine
+    if DATABASE_URL.startswith("sqlite")
+    else create_async_engine(DATABASE_URL, **_health_engine_options(DATABASE_URL))
+)
 async_session = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
 
 

@@ -17,6 +17,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from pydantic import BaseModel, Field, field_validator, model_serializer
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from sqlalchemy.exc import TimeoutError as SQLAlchemyPoolTimeout
 
 load_dotenv()
 
@@ -282,6 +283,22 @@ async def not_found_handler(request: Request, exc: StarletteHTTPException):
     return await http_exception_handler(request, exc)
 
 
+@app.exception_handler(SQLAlchemyPoolTimeout)
+async def pool_timeout_handler(request: Request, exc: SQLAlchemyPoolTimeout):
+    # Every database connection was busy for POOL_TIMEOUT_SECONDS
+    # (archive/db/engine.py). Seen live 2026-12-19 when a scraper sent
+    # dozens of page requests at once. A 503 with Retry-After says "busy,
+    # come back" -- which is true -- instead of a 500 traceback per
+    # request, and Cloudflare does not cache it.
+    logger.warning("DB pool busy, answered 503: %s", request.url.path)
+    return Response(
+        "The archive is busy. Please try again in a moment.",
+        status_code=503,
+        media_type="text/plain",
+        headers={"Retry-After": "30"},
+    )
+
+
 def _parse_optional_bool(value: Optional[str]) -> Optional[bool]:
     """Tolerant tri-state parse for a query param that means "unset" (None,
     filter not applied) vs. explicitly true/false -- unlike fuzzy's plain
@@ -337,11 +354,11 @@ async def health():
     table/column, just at O(1) instead of O(n)."""
     from sqlalchemy import select
 
-    from .db.engine import engine
+    from .db.engine import health_engine
     from .db.models import MeetingPage
 
     try:
-        async with engine.connect() as conn:
+        async with health_engine.connect() as conn:
             await conn.execute(select(MeetingPage.id).limit(1))
     except Exception:
         logger.exception("Health check failed: database unreachable.")

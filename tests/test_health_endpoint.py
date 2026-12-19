@@ -59,7 +59,7 @@ def test_archive_health_ok_when_db_reachable():
 
 
 def test_archive_health_returns_503_when_db_unreachable(monkeypatch):
-    monkeypatch.setattr(archive.db.engine, "engine", _BrokenEngine())
+    monkeypatch.setattr(archive.db.engine, "health_engine", _BrokenEngine())
 
     response = archive_client_.get("/api/health")
     assert response.status_code == 503
@@ -80,7 +80,7 @@ def test_archive_health_does_not_run_a_full_table_count(monkeypatch):
     """
     from sqlalchemy import event
 
-    from archive.db.engine import engine as real_engine
+    from archive.db.engine import health_engine as real_engine
 
     captured_statements = []
 
@@ -104,3 +104,37 @@ def test_archive_health_does_not_run_a_full_table_count(monkeypatch):
         assert "limit" in lowered, (
             f"health check query is missing a LIMIT, so it's not bounded: {statement!r}"
         )
+
+
+def test_archive_health_uses_its_own_pool_not_the_page_pool(monkeypatch):
+    """2026-12-19: a scraper burst used up the page pool, `/api/health`
+    queued behind it, missed Render's 5 s limit, and Render restarted a
+    healthy instance. The check now has its own connection. A broken PAGE
+    pool must not fail it; a broken health connection still must (above)."""
+    monkeypatch.setattr(archive.db.engine, "engine", _BrokenEngine())
+
+    response = archive_client_.get("/api/health")
+    assert response.status_code == 200
+
+
+def test_archive_answers_503_when_the_pool_is_busy():
+    """A pool timeout is "busy, try again", not a crash: 503 with
+    Retry-After instead of a 500 traceback (2026-12-19 incident)."""
+    from sqlalchemy.exc import TimeoutError as PoolTimeout
+
+    route_path = "/__test_pool_timeout"
+
+    @archive.main.app.get(route_path)
+    async def _raise_pool_timeout():
+        raise PoolTimeout("QueuePool limit of size 5 overflow 2 reached")
+
+    try:
+        response = TestClient(archive.main.app).get(route_path)
+    finally:
+        archive.main.app.router.routes = [
+            r
+            for r in archive.main.app.router.routes
+            if getattr(r, "path", None) != route_path
+        ]
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "30"
