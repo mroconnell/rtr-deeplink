@@ -262,6 +262,7 @@ import aiohttp
 import certifi
 
 from .base import AssetFinder
+from .media_probe import DRIVE_REFERER, is_drive_host
 from .media_scan import media_type
 from .models import ResolvedMeeting, TranscriptSegment
 from ..utils.url_guard import guarded_get, read_capped_text
@@ -458,6 +459,14 @@ def _drive_file_id(url: str) -> Optional[str]:
 def is_drive_file_url(url: str) -> bool:
     """True for any Google Drive single-file share or download link."""
     return _drive_file_id(url) is not None
+
+
+# WO-2043: Drive answers 404 for a file that was deleted or never shared
+# (checked live 2026-12-18 on a queued Camden County school-board file,
+# `1rcQtDdm...`: HEAD on the download link, 404 text/html). That file is
+# gone, so this is a dead meeting, not Drive "refusing for now".
+# feed_tier3_auto_transcription keys off this text.
+DRIVE_NOT_FOUND_WARNING = "Google Drive says this file does not exist (HTTP 404)"
 
 
 # WO-1993 (2026-12-11): Drive's virus-scan warning page carries a "Download
@@ -906,7 +915,11 @@ def _session_for(url: str) -> "aiohttp.ClientSession":
     connector = (
         aiohttp.TCPConnector(ssl=_rccd_ssl_context()) if host in _RCCD_HOSTS else None
     )
-    return aiohttp.ClientSession(headers={"User-Agent": _UA}, connector=connector)
+    headers = {"User-Agent": _UA}
+    if is_drive_host(url):
+        # WO-2043: Drive's own address, see media_probe.DRIVE_REFERER.
+        headers["Referer"] = DRIVE_REFERER
+    return aiohttp.ClientSession(headers=headers, connector=connector)
 
 
 # RCCD (Riverside Community College District, CA) posts each Citizens'
@@ -1044,7 +1057,13 @@ class DirectFileAssetFinder(AssetFinder):
             # host answers HEAD with a redirect and GET with a generic
             # Content-Type, neither of which the check below can use.
             return await self._resolve_laserfiche(url, media_url)
-        content_type, media_kind = await self._probe_media(media_url)
+        content_type, media_kind, status = await self._probe_media(media_url)
+        if status == 404 and is_drive_file_url(media_url):
+            return ResolvedMeeting(
+                platform=self.platform_name,
+                source_url=url,
+                video_warnings=[f"direct_file: {DRIVE_NOT_FOUND_WARNING}"],
+            )
         is_media_content_type = bool(
             content_type and content_type.startswith(("video/", "audio/"))
         )
@@ -1127,9 +1146,13 @@ class DirectFileAssetFinder(AssetFinder):
         resolved.transcript_warnings = isilive_caption_warnings(cues, language)
 
     @staticmethod
-    async def _probe_media(media_url: str) -> Tuple[Optional[str], Optional[str]]:
-        """`(content_type, media_kind)` for `media_url`. HEAD first, as
-        before; `media_kind` is only ever set by the ranged-GET fallback
+    async def _probe_media(
+        media_url: str,
+    ) -> Tuple[Optional[str], Optional[str], Optional[int]]:
+        """`(content_type, media_kind, status)` for `media_url`; `status` is
+        the HTTP status of the answer used, or None when no request got one
+        (WO-2043 reads it for a Drive 404). HEAD first, as before;
+        `media_kind` is only ever set by the ranged-GET fallback
         (see module docstring's "HEAD refused, or unusable" section), which
         runs for a Dropbox link, a HEAD answering 403/405/501, or a HEAD
         the client can't even parse. A SharePoint share link uses
@@ -1138,8 +1161,8 @@ class DirectFileAssetFinder(AssetFinder):
             try:
                 status, content_type, _length = await follow_with_cookies(media_url)
             except (aiohttp.ClientError, TimeoutError):
-                return None, None
-            return (content_type if status == 200 else None), None
+                return None, None, None
+            return (content_type if status == 200 else None), None, status
         if not is_dropbox_url(media_url):
             try:
                 async with _session_for(media_url) as session:
@@ -1149,7 +1172,7 @@ class DirectFileAssetFinder(AssetFinder):
                         timeout=aiohttp.ClientTimeout(total=_HEAD_TIMEOUT_SECONDS),
                     ) as resp:
                         if resp.status not in _HEAD_REFUSED_STATUSES:
-                            return resp.headers.get("Content-Type"), None
+                            return resp.headers.get("Content-Type"), None, resp.status
             except aiohttp.ClientResponseError:
                 # A malformed HEAD response (Dropbox's shape, see module
                 # docstring) -- the ranged GET below is the same test.
@@ -1159,8 +1182,8 @@ class DirectFileAssetFinder(AssetFinder):
     @staticmethod
     async def _ranged_get_probe(
         media_url: str,
-    ) -> Tuple[Optional[str], Optional[str]]:
-        """`(content_type, media_kind)` from one small ranged GET. Reads
+    ) -> Tuple[Optional[str], Optional[str], Optional[int]]:
+        """`(content_type, media_kind, status)` from one small ranged GET. Reads
         at most `_PROBE_BYTES` from the stream, so a host that ignores
         `Range` and answers 200 with the whole file never gets downloaded.
         `Accept-Encoding: identity` for the same reason as
@@ -1177,12 +1200,13 @@ class DirectFileAssetFinder(AssetFinder):
                     timeout=aiohttp.ClientTimeout(total=_HEAD_TIMEOUT_SECONDS),
                 ) as resp:
                     content_type = resp.headers.get("Content-Type")
-                    if resp.status not in (200, 206):
-                        return content_type, None
+                    status = resp.status
+                    if status not in (200, 206):
+                        return content_type, None, status
                     chunk = await resp.content.read(_PROBE_BYTES)
         except (aiohttp.ClientError, TimeoutError):
-            return None, None
-        return content_type, _classify_laserfiche_media(chunk)
+            return None, None, None
+        return content_type, _classify_laserfiche_media(chunk), status
 
     async def _resolve_laserfiche(self, url: str, media_url: str) -> ResolvedMeeting:
         media_kind = await self._laserfiche_classify_media(media_url)
