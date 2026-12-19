@@ -474,32 +474,9 @@ def test_media_refusal_is_a_block_not_a_page_failure(tmp_path, monkeypatch):
     assert "Vimeo refused" in drip._wait_notes["vimeo-audio"]
 
 
-def test_headless_challenge_on_two_pages_in_a_row_is_a_block(tmp_path, monkeypatch):
-    from scripts import transcribe_backlog_locally as tbl
-
-    drip, clock, calls, results, _f = _setup(tmp_path, monkeypatch, coverage={})
-    d = drip.state.data
-    no_media = _skip("x", tbl.VIMEO_NO_MEDIA_URL_REASON)
-    d["vimeo_audio_queue"] = [
-        _item(LUDINGTON, "rtr:unknown:vimeo.com"),
-        _item("gander-nl-2020-05-22-special-meeting-of-council-1", "ca:csd:1006009"),
-    ]
-    results[LUDINGTON] = [(no_media, CHALLENGED)]
-    results["gander-nl-2020-05-22-special-meeting-of-council-1"] = [
-        (no_media, CHALLENGED)
-    ]
-    t0 = clock.now
-    sleeps = _ticks(drip, clock, tmp_path, [t0, t0 + 5, t0 + 300, t0 + 305])
-    assert len(calls) == 2
-    # The first challenge: not the page's fault, no strike, no block yet.
-    assert d["vimeo_headless_challenge_streak"] == 2
-    assert sleeps[1] < 900
-    # The second in a row: a Vimeo block.
-    assert sleeps[3] == 900.0
-    assert d["vimeo_block_level"] == 1
-    assert d["vimeo_audio_done"] == {}
-    assert not any(k.startswith("vimeo-audio|") for k in d.get("strikes", {}))
-    assert len(d["vimeo_audio_queue"]) == 2
+# WO-2045 replaced WO-2035's "challenged on 2 pages in a row = block" rule:
+# a challenge is now a strike on that one video. Its tests are in
+# tests/test_youtube_drip_wo2045.py.
 
 
 def test_caption_lane_429_still_climbs_the_ladder(tmp_path, monkeypatch):
@@ -519,23 +496,6 @@ def test_caption_lane_429_still_climbs_the_ladder(tmp_path, monkeypatch):
     sleeps = _ticks(drip, clock, tmp_path, [t0, t0 + 900, t0 + 2700])
     assert sleeps == [900.0, 1800.0, 3600.0]
     assert d["vimeo_block_level"] == 3
-
-
-def test_a_headless_render_that_works_resets_the_challenge_streak(
-    tmp_path, monkeypatch
-):
-    drip, clock, calls, results, _f = _setup(
-        tmp_path,
-        monkeypatch,
-        coverage={},
-        wanted=[_item("p", "us:place:1"), _item("q", "us:place:2")],
-        captions=lambda p: ("ingested", "captions", WORKED),
-    )
-    d = drip.state.data
-    d["vimeo_headless_challenge_streak"] = 1
-    _ticks(drip, clock, tmp_path, [clock.now])
-    assert d["vimeo_headless_challenge_streak"] == 0
-    assert d["vimeo_block_level"] == 0
 
 
 # ---- the run loop's wait ---------------------------------------------------

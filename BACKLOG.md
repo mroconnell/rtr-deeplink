@@ -2941,24 +2941,31 @@ actionability sections above.
   Meriden CT test clip). "ffprobe couldn't read the media" was the drip
   probing the player page itself (HTML), because the headless render
   gave no media URL (a challenge page, or no `window.playerConfig`).
-  WO-2035 stops that probe and treats the challenge as a Vimeo block.
+  WO-2035 stops that probe. WO-2045 (2026-12-19) made a headless
+  challenge a strike on that one video: deferred a day, set aside for
+  good after 3 different days. A Vimeo-wide block is now only a media
+  401/403/429, any 429, a challenge on a video that got through before,
+  or 3 never-challenged videos challenged in a row within an hour.
   Not tried from Render (Render gets the 401 plus no `<track>`,
   CLAUDE.md's Vimeo tier-2 note).
 - **Impact**: captionless Vimeo meetings whose Whisper job fails stay
   video-only; the cloud worker still cannot do Vimeo. Vimeo started
   challenging the headless browser on 2026-12-17 04:14, on the first
   turn after a 3.5-hour pause, so pace alone may not explain it.
-- **Next action**: after the Vimeo drip runs WO-2035's code for a few
-  days, count `vimeo-audio REFUSED` and `BLOCK (vimeo_blocked_until)`
-  lines against turns per hour, and set `VIMEO_SECONDS_PER_REQUEST` /
-  `--vimeo-audio-gap-seconds` from that, not from a guess.
+- **Next action**: after the Vimeo drip runs WO-2045's code for a few
+  days, count `vimeo-audio CHALLENGED`, `vimeo-audio SET-ASIDE` and
+  `BLOCK (vimeo_blocked_until)` lines against turns per hour, and set
+  `VIMEO_SECONDS_PER_REQUEST` / `--vimeo-audio-gap-seconds` from that,
+  not from a guess. Also count set-aside videos that had once got
+  through: Vienna Twp MI was challenged on 12-14, 12-15 and 12-17 and
+  got through on 12-18, so the 3-day rule can set aside a mixed video.
 - **Constraint**: never attempt to auto-solve a Cloudflare challenge
   (see Standing decisions, including the WO-1997 entry). The plain
   player page's own `window.playerConfig` may also carry the media URL
   (it carries `text_tracks`), which would save the headless render; it
   is unverified, so do not use it before checking a real 200 response.
-- **History**: `BACKLOG_DONE.md` (residual of WO-29; WO-1997, WO-2021
-  and WO-2035 entries); captions half closed by PR #643 (2026-08-31).
+- **History**: `BACKLOG_DONE.md` (residual of WO-29; WO-1997, WO-2021,
+  WO-2035 and WO-2045 entries); captions half closed by PR #643 (2026-08-31).
 
 ### [JUST-DO-IT] City-YouTube-channel fallback: duplicate-posted meetings decline instead of resolving
 

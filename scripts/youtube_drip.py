@@ -255,10 +255,26 @@ VIMEO_AUDIO_MIN_GAP_SECONDS = 300.0
 # usual Whisper turn, come to the 5-minute gap. At midnight on 2026-12-17,
 # 6 turns in 32 minutes (about 18 such requests) drew no refusal.
 VIMEO_SECONDS_PER_REQUEST = 100.0
-# WO-2035: the headless browser challenged on this many Vimeo pages in a row
-# (either Vimeo lane) is a Vimeo block, not a fault of those pages. One
-# challenge alone is not: Vimeo challenges single videos (WO-1997).
-VIMEO_HEADLESS_CHALLENGES_FOR_BLOCK = 2
+# WO-2045 (Ryan, 2026-12-19): a headless-browser challenge is a strike on
+# that one video, not a Vimeo block. Of 52 Vimeo videos tried from the drip
+# Mac between 2026-12-14 and 12-19, 31 got through every time, 18 were
+# challenged on every try and 3 were mixed, all at the same pacing: the
+# challenge follows the video (or its owner's privacy setting). WO-2035's
+# "2 pages in a row = block" rule therefore slept the lane for good once the
+# queue held mostly always-challenged videos.
+#   - Each challenge records the day on the page (`vimeo_challenge_days`)
+#     and defers its Whisper try at least VIMEO_RETRY_MIN_SECONDS. It is not
+#     one of the page's VIMEO_AUDIO_MAX_STRIKES tries.
+#   - Challenged on VIMEO_CHALLENGE_DAYS_FOR_SET_ASIDE different days: set
+#     aside for good (vimeo_audio_done = VIMEO_SET_ASIDE_CHALLENGED).
+#   - Still a Vimeo block: a challenge on a video the headless browser got
+#     through before (`vimeo_headless_passed`, video ids), or challenges on
+#     VIMEO_FRESH_CHALLENGES_FOR_BLOCK never-challenged videos in a row
+#     within VIMEO_FRESH_CHALLENGE_WINDOW_SECONDS.
+VIMEO_CHALLENGE_DAYS_FOR_SET_ASIDE = 3
+VIMEO_SET_ASIDE_CHALLENGED = "challenged"
+VIMEO_FRESH_CHALLENGES_FOR_BLOCK = 3
+VIMEO_FRESH_CHALLENGE_WINDOW_SECONDS = 3600.0
 _VIMEO_MEDIA_REFUSAL_RE = re.compile(r"(?:Server returned|HTTP error) (401|403|429)")
 # WO-2035: a Vimeo Whisper job that fails for a reason that may pass (ffprobe
 # could not read the media, a timeout, a raised job) is tried again, at most
@@ -1475,9 +1491,14 @@ def _empty_state() -> dict:
         # Archive already covers their government ({slug: reason}).
         "vimeo_audio_last_start_at": 0.0,
         # WO-2035: the one Vimeo gate both Vimeo lanes wait on (see
-        # VIMEO_SECONDS_PER_REQUEST), and the headless challenges in a row.
+        # VIMEO_SECONDS_PER_REQUEST).
         "vimeo_next_turn_at": 0.0,
-        "vimeo_headless_challenge_streak": 0,
+        # WO-2045: {slug: [days the headless browser was challenged on it]},
+        # the video ids the headless browser got through, and the times of
+        # the latest challenges in a row on never-challenged videos.
+        "vimeo_challenge_days": {},
+        "vimeo_headless_passed": [],
+        "vimeo_fresh_challenges": [],
         "vimeo_audio_held": [],
         "vimeo_audio_dropped": {},
         # WO-2026: audio-lane keys ("audio|slug", "vimeo-audio|slug") picked
@@ -1906,11 +1927,13 @@ class Drip:
             result["status"],
             " ".join(str(result.get("detail") or "").split()),
         )
+        challenged = False
         if status != "blocked":
-            # WO-2035: the headless browser challenged on two pages in a row
-            # (or a 429) is Vimeo refusing, not this page: the page is left
-            # as it was, to be tried after the back-off.
-            block = self._vimeo_refusal(requests, [])
+            # WO-2035/WO-2045: a 429, or a challenge on a video the headless
+            # browser got through before, is Vimeo refusing, not this page:
+            # the page is left as it was, to be tried after the back-off. A
+            # challenge on any other video is a strike on that video only.
+            block, challenged = self._vimeo_refusal(page, requests, [])
             if block:
                 self.current_item = None
                 self._block_is_not_the_items = True
@@ -1920,6 +1943,8 @@ class Drip:
                     f"{slug}: {block}",
                     counter_key="vimeo_blocks",
                 )
+        # WO-2045: the day goes on the page, and its Whisper try waits a day.
+        set_aside = challenged and self._vimeo_challenge_strike(slug)[1]
         if status == "blocked":
             # WO-1997: only a lane-wide signal (HTTP 429) reaches here now.
             return True, self._block(
@@ -1943,6 +1968,14 @@ class Drip:
                     "already tried on the Vimeo Whisper path"
                     f" ({whisper_done[slug]}); not tried again -- {detail}"
                 )
+            elif set_aside:
+                # WO-2045: challenged on enough different days already.
+                self._vimeo_set_aside_challenged(slug)
+                detail = (
+                    "not sent to the Vimeo Whisper path (challenged on"
+                    f" {VIMEO_CHALLENGE_DAYS_FOR_SET_ASIDE} different days; set"
+                    f" aside for good) -- {detail}"
+                )
             else:
                 item = vimeo_audio_item(page)
                 if result.get("gated_routes") == "both" or (
@@ -1961,6 +1994,8 @@ class Drip:
                     if why
                     else f"sent to the Vimeo Whisper path -- {detail}"
                 )
+                if challenged:
+                    detail += f" ({self._vimeo_challenge_note(slug)})"
         elif status == "retry_later":
             # WO-1997: no polite route today (since WO-2021 only robots.txt
             # allowing a page nothing reads yet). Not "done": deferred at
@@ -2158,12 +2193,17 @@ class Drip:
         is a strike and the page is set aside for a day.
 
         A Vimeo refusal is never the page's fault and never a strike: a
-        401/403/429 on the media download, or the headless browser
-        challenged on VIMEO_HEADLESS_CHALLENGES_FOR_BLOCK pages in a row,
+        401/403/429 on the media download, or a headless challenge on a
+        video the headless browser got through before (_vimeo_refusal),
         backs the whole Vimeo process off on the Vimeo block ladder (the
-        returned sleep); a single headless challenge leaves the page queued
-        for another day. On 2026-12-17 04:14 and 04:20 both were recorded
-        as final ffprobe failures of two pages."""
+        returned sleep). On 2026-12-17 04:14 and 04:20 both were recorded
+        as final ffprobe failures of two pages.
+
+        WO-2045: any other headless challenge is a strike on this video
+        only, not one of its tries: the page waits at least a day, and is
+        set aside for good once challenged on
+        VIMEO_CHALLENGE_DAYS_FOR_SET_ASIDE different days. The lane goes on
+        to the next page after the usual gap."""
         d = self.state.data
         slug = page["slug"]
         key = f"vimeo-audio|{slug}"
@@ -2188,8 +2228,10 @@ class Drip:
         else:
             status = result["status"]
             detail = " ".join(str(result.get("detail") or "").split())
+        block, challenged = self._vimeo_refusal(
+            page, requests, refused if status != "ingested" else []
+        )
         if status != "ingested":
-            block = self._vimeo_refusal(requests, refused)
             if block:
                 self.state.bump("vimeo_audio_refused")
                 logger.info(
@@ -2203,17 +2245,32 @@ class Drip:
                     f"{slug}: {block}",
                     counter_key="vimeo_blocks",
                 )
-            if ("player-headless", "challenge") in requests:
-                self.state.bump("vimeo_audio_refused")
+            if challenged:
+                # WO-2045: a strike on this video only, never one of its
+                # VIMEO_AUDIO_MAX_STRIKES tries; the lane goes on to the next
+                # page after the usual gap.
+                self.state.bump("vimeo_audio_challenged")
+                n, gone = self._vimeo_challenge_strike(slug)
+                days = d["vimeo_challenge_days"][slug]
+                if gone:
+                    self._vimeo_set_aside_challenged(slug)
+                    logger.info(
+                        "vimeo-audio SET-ASIDE %s -- Vimeo challenged the headless"
+                        " browser on this video on %d different days (%s); set"
+                        " aside for good",
+                        slug,
+                        n,
+                        ", ".join(days),
+                    )
+                    return None
                 logger.info(
-                    "vimeo-audio REFUSED  %s -- Vimeo challenged the headless browser"
-                    " (1 page so far); not counted against the page, tried another"
-                    " day",
+                    "vimeo-audio CHALLENGED %s -- Vimeo challenged the headless"
+                    " browser on this video (%s); not counted against its %d tries",
                     slug,
+                    self._vimeo_challenge_note(slug),
+                    VIMEO_AUDIO_MAX_STRIKES,
                 )
                 return None
-        else:
-            self._vimeo_refusal(requests, refused)  # resets the streak
         final = None
         if status == "ingested":
             final = "ingested"
@@ -2280,29 +2337,102 @@ class Drip:
             started + len(requests) * VIMEO_SECONDS_PER_REQUEST,
         )
 
-    def _vimeo_refusal(self, requests: list, refused: List[str]) -> str:
-        """The Vimeo block signal in one turn's requests, or "": a
-        401/403/429 on the media download (`refused`, from ffprobe/ffmpeg's
-        own log lines), an HTTP 429 on any Vimeo request, or the headless
-        browser challenged on VIMEO_HEADLESS_CHALLENGES_FOR_BLOCK pages in a
-        row. A plain-fetch 401 alone is not one: Vimeo answers that on
+    def _vimeo_refusal(
+        self, page: dict, requests: list, refused: List[str]
+    ) -> Tuple[str, bool]:
+        """(block, challenged) for one turn on `page`.
+
+        `block` is the Vimeo block signal, or "": a 401/403/429 on the media
+        download (`refused`, from ffprobe/ffmpeg's own log lines), an HTTP
+        429 on any Vimeo request, a headless challenge on a video the
+        headless browser got through before, or (WO-2045)
+        VIMEO_FRESH_CHALLENGES_FOR_BLOCK challenges in a row, within
+        VIMEO_FRESH_CHALLENGE_WINDOW_SECONDS, on videos never challenged
+        before. A plain-fetch 401 alone is not one: Vimeo answers that on
         nearly every page, also when the headless render then works
-        (00:12-00:44 on 2026-12-17). Updates the challenge streak."""
+        (00:12-00:44 on 2026-12-17).
+
+        `challenged` (no block): the headless browser was challenged on this
+        video, a strike on this video only (_vimeo_challenge_strike).
+        Records the video id when the headless render worked."""
         d = self.state.data
-        if ("player-headless", "challenge") in requests:
-            d["vimeo_headless_challenge_streak"] = (
-                int(d.get("vimeo_headless_challenge_streak") or 0) + 1
-            )
-        elif ("player-headless", "ok") in requests:
-            d["vimeo_headless_challenge_streak"] = 0
+        vid = _vimeo_video_key(page)
+        passed = d.setdefault("vimeo_headless_passed", [])
+        fresh = d.setdefault("vimeo_fresh_challenges", [])
+        was_passed = vid in passed
+        if ("player-headless", "ok") in requests:
+            if not was_passed:
+                passed.append(vid)
+            fresh.clear()
         if refused:
-            return f"Vimeo refused the media download (HTTP {refused[0]})"
+            return f"Vimeo refused the media download (HTTP {refused[0]})", False
         if any(r == 429 for _route, r in requests):
-            return "Vimeo answered HTTP 429 (too many requests)"
-        streak = int(d.get("vimeo_headless_challenge_streak") or 0)
-        if streak >= VIMEO_HEADLESS_CHALLENGES_FOR_BLOCK:
-            return f"Vimeo challenged the headless browser on {streak} pages in a row"
-        return ""
+            return "Vimeo answered HTTP 429 (too many requests)", False
+        if ("player-headless", "challenge") not in requests:
+            return "", False
+        if was_passed:
+            fresh.clear()
+            return (
+                f"Vimeo challenged the headless browser on video {vid}, which it"
+                " let through before",
+                False,
+            )
+        if page.get("slug") in d.setdefault("vimeo_challenge_days", {}):
+            # Challenged before: says nothing new about Vimeo as a whole.
+            fresh.clear()
+            return "", True
+        now = time.time()
+        fresh[:] = [
+            t for t in fresh if now - float(t) < VIMEO_FRESH_CHALLENGE_WINDOW_SECONDS
+        ] + [now]
+        if len(fresh) >= VIMEO_FRESH_CHALLENGES_FOR_BLOCK:
+            n = len(fresh)
+            fresh.clear()
+            return (
+                f"Vimeo challenged the headless browser on {n} videos in a row"
+                " that it had never challenged before, within an hour",
+                False,
+            )
+        return "", True
+
+    def _vimeo_challenge_strike(self, slug: str) -> Tuple[int, bool]:
+        """WO-2045: records today as a day the headless browser was
+        challenged on `slug`, and defers its Whisper try at least
+        VIMEO_RETRY_MIN_SECONDS. Returns (different days so far, whether
+        that reaches VIMEO_CHALLENGE_DAYS_FOR_SET_ASIDE)."""
+        d = self.state.data
+        days = d.setdefault("vimeo_challenge_days", {}).setdefault(slug, [])
+        today = date.today().isoformat()
+        if today not in days:
+            days.append(today)
+        key = f"vimeo-audio|{slug}"
+        until = d.setdefault("deferred_until", {})
+        until[key] = max(
+            float(until.get(key) or 0), time.time() + VIMEO_RETRY_MIN_SECONDS
+        )
+        return len(days), len(days) >= VIMEO_CHALLENGE_DAYS_FOR_SET_ASIDE
+
+    def _vimeo_challenge_note(self, slug: str) -> str:
+        """ "challenged on 1 of 3 days; next try after <time>"."""
+        d = self.state.data
+        n = len(d.get("vimeo_challenge_days", {}).get(slug) or [])
+        retry_at = float(d.get("deferred_until", {}).get(f"vimeo-audio|{slug}") or 0)
+        return (
+            f"challenged on {n} of {VIMEO_CHALLENGE_DAYS_FOR_SET_ASIDE} days;"
+            f" next try after {_clock(retry_at)}"
+        )
+
+    def _vimeo_set_aside_challenged(self, slug: str) -> None:
+        """WO-2045: the page leaves the Whisper queue for good, the same way
+        a final Whisper result does (_reap_vimeo_audio)."""
+        d = self.state.data
+        d["vimeo_audio_queue"] = [
+            p for p in d.get("vimeo_audio_queue", []) if p.get("slug") != slug
+        ]
+        d.setdefault("vimeo_audio_done", {})[slug] = VIMEO_SET_ASIDE_CHALLENGED
+        d["vimeo_done"].setdefault(slug, "needs_audio")
+        self.state.clear_strikes(f"vimeo-audio|{slug}")
+        self.state.bump("vimeo_audio_set_aside")
 
     # -- WO-2035: one Whisper page per government, none for a covered one
     async def _vimeo_coverage_map(
@@ -2554,6 +2684,8 @@ class Drip:
         caption lane, and a build without WO-2021's check queued it again
         (Hamburg MI, 2026-12-14 15:26 -> 19:30)."""
         d = self.state.data
+        # WO-2045: the WO-2035 challenge streak is not used any more.
+        d.pop("vimeo_headless_challenge_streak", None)
         done = d.setdefault("vimeo_audio_done", {})
         queue = d.setdefault("vimeo_audio_queue", [])
         stale = [p for p in queue if p.get("slug") in done]
@@ -3712,6 +3844,19 @@ class _VimeoMediaRefusals(logging.Handler):
         m = _VIMEO_MEDIA_REFUSAL_RE.search(msg)
         if m:
             self.out.append(m.group(1))
+
+
+def _vimeo_video_key(page: dict) -> str:
+    """WO-2045: the Vimeo video id of a page (from its video_url, else its
+    source URL), the key of `vimeo_headless_passed`. The slug when neither
+    names a Vimeo video."""
+    from app.platforms.vimeo import parse_vimeo_video
+
+    for url in (page.get("video_url"), page.get("source_url_normalized")):
+        parsed = parse_vimeo_video(url or "")
+        if parsed:
+            return parsed[0]
+    return f"slug:{page.get('slug')}"
 
 
 def vimeo_audio_item(page: dict) -> dict:
