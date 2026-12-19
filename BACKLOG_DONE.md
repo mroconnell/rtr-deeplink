@@ -72889,7 +72889,7 @@ A page with no stored video still passes the ordinary paths, because its re-reso
 | Rescued by another audio track (fix b): Chabot-Las Positas CCD | 1 |
 | Silent or near-silent on every channel and track sampled | 17 |
 
-Of the 17, 13 read -82 dB or lower everywhere; Cibolo TX workshop (-63 dB) and Osage Nation (-55 dB) are quiet but no channel is louder. These are the "no sound at the source" case WO-2042 labels. None of the 3 rescuable pages is among the pages listed in the WO-2042 PR (#2307) for that label. Two samples per page are not the whole file, so this is a count of what was sampled, not proof that a file is silent throughout.
+Of the 17, 15 read -82 dB or lower everywhere; Cibolo TX workshop (-63 dB) and Osage Nation (-55 dB) are quiet but no channel is louder. These are the "no sound at the source" case WO-2042 labels. None of the 3 rescuable pages is among the pages listed in the WO-2042 PR (#2307) for that label. Two samples per page are not the whole file, so this is a count of what was sampled, not proof that a file is silent throughout.
 
 **Tests.** `tests/test_second_chance.py` (the helper's rules; the finder, the backlog list with and without the flag, the batch top-up and the extra try each with a Vimeo, a Viebit and a YouTube page). `tests/test_wo2041_quiet_audio_rescue.py` runs real ffmpeg on two 8-second cuts of the real media (`tests/fixtures/quiet_audio/`), plus synthetic branch tests (a loud file is never re-pulled; a failed re-pull keeps the first file).
 
