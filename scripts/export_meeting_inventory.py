@@ -32,10 +32,12 @@ from __future__ import annotations
 import argparse
 import csv
 import html
+import http.client
 import json
 import os
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter
@@ -148,7 +150,11 @@ def _get(base: str, token: str, path: str, params: dict | None = None) -> dict:
                     "endpoint is not deployed there yet (merged is not live)."
                 )
             last_exc = exc
-        except (urllib.error.URLError, TimeoutError) as exc:
+        except (OSError, http.client.HTTPException) as exc:
+            # OSError covers URLError, timeouts and a connection dropped
+            # while waiting for or reading the response: urllib does not wrap
+            # that last one in URLError, so it used to end the whole export.
+            # HTTPException covers a body cut off partway (IncompleteRead).
             last_exc = exc
         wait = 2**attempt
         print(f"  retry {attempt + 1} after {last_exc} ({wait}s)", file=sys.stderr)
