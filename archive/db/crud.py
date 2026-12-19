@@ -103,7 +103,10 @@ from ..topics import (
     any_topic_pattern,
 )
 from ..utils.highlights import highlight_html
-from ..utils.transcription_quality import detect_hallucination_warnings
+from ..utils.transcription_quality import (
+    detect_hallucination_warnings,
+    trim_short_repetition_loops,
+)
 from ..utils.url_normalize import normalize_url
 from ..utils.context_links import (
     CONTEXT_SUMMARY_MAX,
@@ -264,6 +267,43 @@ _VIMEO_NO_CAPTIONS_CONFIRMED_MARKER = (
 )
 _VIMEO_PERMANENT_TRANSCRIPT_FAILURE_MARKERS = (_VIMEO_NO_CAPTIONS_CONFIRMED_MARKER,)
 
+# WO-2042 (2026-12-18): two reader-facing notes for a page whose SOURCE has
+# nothing we can transcribe, and the rule that stops retrying it. Found by
+# WO-2040: 13 recordings that are silent on every track at the source
+# (-82 to -91 dB in every sampled slice), 9 iQM2 pages whose video host now
+# refuses the connection, and 8 other dead sources (TikiLive audio that
+# answers with 0 bytes, 40-second Granicus placeholder files, a Hyland page
+# with no video, a Cablecast record with no file name). Each was re-run
+# every 30 days and the reader saw no explanation.
+#
+# These are not quality markers: the page has no transcript (an empty
+# default version), so it is already "not good" without them, and they are
+# deliberately NOT in _NOT_GOOD_MARKERS. What they change is how often the
+# page is tried (_source_gone_waiting() and its SQL twin), and the report
+# bucket (`source_gone`).
+#
+# Written by hand, via POST /internal/pages/{slug}/video-status
+# (transcript_marker), only after the source was checked. Use the full
+# warning text below so readers see a sentence, not a fragment.
+_NO_SOUND_MARKER = "recording has no sound at the source"
+_SOURCE_UNAVAILABLE_MARKER = "video source is no longer available"
+NO_SOUND_WARNING = (
+    "This recording has no sound at the source: every part we checked is "
+    "silent, so there is nothing to transcribe."
+)
+SOURCE_UNAVAILABLE_WARNING = (
+    "The video source is no longer available: the government's video host "
+    "no longer serves this recording, so there is no transcript."
+)
+_SOURCE_GONE_MARKERS = (_NO_SOUND_MARKER, _SOURCE_UNAVAILABLE_MARKER)
+# The re-check rule (WO-2042): a marked page is tried again once 180 days
+# have passed since the later of the marking and its newest job -- one try
+# every six months instead of every 30 days. A page whose stored video
+# address changes (a new file, not just a fresh signature on the same one)
+# loses the marker at ingest and is a normal candidate again at once
+# (_find_or_create_page()).
+SOURCE_GONE_RECHECK_AFTER = timedelta(days=180)
+
 # Every warning substring meaning "the transcript we have stops before the
 # meeting did". A tuple, so a newly-detected form of truncation is one
 # line here rather than a parallel bucket (see _OUTCOME_LABELS below).
@@ -372,6 +412,59 @@ def _youtube_permanent_transcript_failure_exists():
             ]
         ),
     )
+
+
+def _source_gone_waiting_exists(now: datetime):
+    """SQL `EXISTS` for "this page carries a WO-2042 source-gone marker and
+    is still inside its 180-day wait" -- the raw-SQL twin of
+    _source_gone_waiting(), used by the cloud candidate searches. The wait
+    runs from the later of the marked version's created_at and the page's
+    newest job activity."""
+    cutoff = now - SOURCE_GONE_RECHECK_AFTER
+    warnings_text = cast(TranscriptVersion.transcript_warnings, Text)
+    recent_job = exists().where(
+        TranscriptionJob.meeting_page_id == MeetingPage.id,
+        TranscriptionJob.updated_at >= cutoff,
+    )
+    return exists().where(
+        TranscriptVersion.meeting_page_id == MeetingPage.id,
+        TranscriptVersion.is_default.is_(True),
+        or_(*[warnings_text.like(f"%{marker}%") for marker in _SOURCE_GONE_MARKERS]),
+        or_(TranscriptVersion.created_at >= cutoff, recent_job),
+    )
+
+
+def _source_gone_waiting(
+    warnings: Optional[list],
+    marked_at: Optional[datetime],
+    newest_job_at: Optional[datetime],
+    now: datetime,
+) -> bool:
+    """The Python twin of _source_gone_waiting_exists() (WO-2042): True
+    while a page whose default version carries a source-gone marker is
+    inside its 180-day wait."""
+    if not any(m in w for w in (warnings or []) for m in _SOURCE_GONE_MARKERS):
+        return False
+    times = [_aware(t) for t in (marked_at, newest_job_at) if t is not None]
+    if not times:
+        return True
+    return now < max(times) + SOURCE_GONE_RECHECK_AFTER
+
+
+async def _default_version_warnings_and_time(session, meeting_page_id: int):
+    """(transcript_warnings, created_at) of the page's default version, or
+    (None, None). Reads no `segments`."""
+    row = (
+        await session.execute(
+            select(
+                TranscriptVersion.transcript_warnings, TranscriptVersion.created_at
+            ).where(
+                TranscriptVersion.meeting_page_id == meeting_page_id,
+                TranscriptVersion.is_default.is_(True),
+            )
+        )
+    ).first()
+    return (row[0], row[1]) if row else (None, None)
 
 
 def _embedded_captions_marker_exists():
@@ -1395,6 +1488,11 @@ async def _find_or_create_page(
         # can never clear one.
         if payload.get("meeting_body"):
             page.meeting_body = payload["meeting_body"]
+        # WO-2042: a different video file (not just a fresh signature on
+        # the same one) means a "no sound" / "source gone" note no longer
+        # describes it, so the note is dropped and the page is tried again.
+        if _media_address_changed(page.video_url, payload.get("video_url")):
+            await _clear_source_gone_markers(session, page.id)
         page.video_url = payload.get("video_url") or page.video_url
         page.video_format = payload.get("video_format") or page.video_format
         # Truthy-gated like agenda_items below: a payload without parts
@@ -7010,6 +7108,8 @@ _OUTCOME_LABELS: dict[str, str] = {
     # that this will never happen on its own" -- and only one of those two
     # is worth a human's attention or a local Whisper run (WO-136).
     "captions_disabled": "Captions disabled / video unavailable",
+    # WO-2042: the recording has no sound, or its source no longer serves it.
+    "source_gone": "No sound or source gone",
 }
 # Lower is better -- used to pick which of a jurisdiction's several pages
 # best represents it (same "prefer the most convincing real example"
@@ -7033,6 +7133,9 @@ _OUTCOME_RANK: dict[str, int] = {
     # own) but better than no_video (there's at least a real, playable
     # video here) -- added WO-135, 2026-09-09.
     "captions_disabled": 7,
+    # WO-2042: no sound, or the source is gone -- the same tier as
+    # captions_disabled (a known, lasting reason there is no transcript).
+    "source_gone": 7,
     "no_video": 8,
 }
 
@@ -7060,6 +7163,14 @@ def _classify_page_outcome(
         for marker in _YOUTUBE_PERMANENT_TRANSCRIPT_FAILURE_MARKERS
     ):
         return "captions_disabled"
+    # WO-2042: same reasoning as captions_disabled just above -- these sit
+    # on an empty default version, and the bucket keeps the known reason.
+    if default_transcript_warnings and any(
+        marker in w
+        for w in default_transcript_warnings
+        for marker in _SOURCE_GONE_MARKERS
+    ):
+        return "source_gone"
     if default_content_hash is None or default_content_hash == _EMPTY_CONTENT_HASH:
         if agenda_items:
             return "agenda_fallback"
@@ -10065,7 +10176,12 @@ async def _publish_partial_transcript(session, job) -> Optional[int]:
     if not job.partial_segments:
         return None
 
-    content_hash = _content_hash(job.partial_segments)
+    # WO-2042: a short Whisper loop is collapsed rather than flagging the
+    # whole transcript -- same call the finalize path makes below.
+    stored_segments, hallucination_warnings = trim_short_repetition_loops(
+        job.partial_segments
+    )
+    content_hash = _content_hash(stored_segments)
     existing_id = (
         await session.execute(
             select(TranscriptVersion.id).where(
@@ -10090,14 +10206,14 @@ async def _publish_partial_transcript(session, job) -> Optional[int]:
         # A partial transcript can hallucinate exactly as readily as a
         # complete one -- same check the finalize path runs below, for the
         # same reason (see its own comment there).
-        *detect_hallucination_warnings(job.partial_segments),
+        *hallucination_warnings,
     ]
     version = TranscriptVersion(
         meeting_page_id=job.meeting_page_id,
-        language=detect_language_from_texts(s["text"] for s in job.partial_segments),
+        language=detect_language_from_texts(s["text"] for s in stored_segments),
         source="transcribed",
         is_default=False,
-        segments=sorted(job.partial_segments, key=lambda s: s["start"]),
+        segments=sorted(stored_segments, key=lambda s: s["start"]),
         transcript_warnings=warnings,
         content_hash=content_hash,
     )
@@ -11255,6 +11371,50 @@ def _jobless_own_transcript_waiting(made_at, now: datetime) -> bool:
     )
 
 
+def _media_address_changed(old_url: Optional[str], new_url: Optional[str]) -> bool:
+    """True when `new_url` names a different file than `old_url`: host and
+    path differ. The query string is ignored, because signed hosts
+    (TikiLive, CloudFront) hand out a new signature on every resolve."""
+    if not old_url or not new_url:
+        return False
+    old, new = urlparse(old_url), urlparse(new_url)
+    return (old.netloc.lower(), old.path) != (new.netloc.lower(), new.path)
+
+
+async def _clear_source_gone_markers(session, meeting_page_id: int) -> None:
+    version = (
+        (
+            await session.execute(
+                select(TranscriptVersion).where(
+                    TranscriptVersion.meeting_page_id == meeting_page_id,
+                    TranscriptVersion.is_default.is_(True),
+                )
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if version is None or not version.transcript_warnings:
+        return
+    kept = [
+        w
+        for w in version.transcript_warnings
+        if not any(m in w for m in _SOURCE_GONE_MARKERS)
+    ]
+    if kept != version.transcript_warnings:
+        version.transcript_warnings = kept
+
+
+async def _source_gone_resting(session, meeting_page_id: int, jobs, now) -> bool:
+    """WO-2042: True while a source-gone page waits out its 180 days.
+    `jobs` is the page's [(status, updated_at, ...), ...] already fetched."""
+    warnings, marked_at = await _default_version_warnings_and_time(
+        session, meeting_page_id
+    )
+    newest_job_at = max((_aware(j[1]) for j in jobs if j[1] is not None), default=None)
+    return _source_gone_waiting(warnings, marked_at, newest_job_at, now)
+
+
 async def _in_auto_transcription_cooldown(session, meeting_page_id: int) -> bool:
     """True if this page has failed auto/manual transcription recently
     enough that it shouldn't be tried again yet -- see
@@ -11272,6 +11432,8 @@ async def _in_auto_transcription_cooldown(session, meeting_page_id: int) -> bool
     ).all()
     now = datetime.now(timezone.utc)
     if _cooldown_active([tuple(j) for j in jobs], now):
+        return True
+    if await _source_gone_resting(session, meeting_page_id, jobs, now):
         return True
     local_made = (
         await session.execute(_jobless_own_transcripts_newest_query([meeting_page_id]))
@@ -11306,7 +11468,8 @@ async def _resting_detail(session, meeting_page_id: int) -> Optional[dict]:
     local_at = local_made[1] if local_made else None
     by_jobs = _cooldown_active(pairs, now)
     by_local = _jobless_own_transcript_waiting(local_at, now)
-    if not (by_jobs or by_local):
+    by_source = await _source_gone_resting(session, meeting_page_id, pairs, now)
+    if not (by_jobs or by_local or by_source):
         return None
     failures = 0
     for status, _ in pairs:
@@ -11315,7 +11478,9 @@ async def _resting_detail(session, meeting_page_id: int) -> Optional[dict]:
         failures += 1
     newest = jobs[0] if jobs else None
     return {
-        "rule": "job_history" if by_jobs else "local_transcript",
+        "rule": "job_history"
+        if by_jobs
+        else ("local_transcript" if by_local else "source_gone"),
         "newest_job_status": newest[0] if newest else None,
         "newest_job_at": _aware(newest[1]).isoformat() if newest else None,
         "newest_job_error": (newest[2] or "")[:300] if newest else None,
@@ -11395,6 +11560,7 @@ async def find_auto_transcription_candidate() -> Optional[dict]:
                 .where(
                     ~_good_default_transcript_exists(),
                     ~_youtube_permanent_transcript_failure_exists(),
+                    ~_source_gone_waiting_exists(datetime.now(timezone.utc)),
                 )
                 .order_by(
                     has_embedded_marker.desc(),
@@ -11522,6 +11688,7 @@ async def list_second_chance_candidates(limit: int = 8) -> list[dict]:
                     MeetingPage.video_url.is_not(None),
                     ~_good_default_transcript_exists(),
                     ~_youtube_permanent_transcript_failure_exists(),
+                    ~_source_gone_waiting_exists(datetime.now(timezone.utc)),
                 )
                 .order_by(MeetingPage.created_at.asc())
             )
@@ -11771,6 +11938,9 @@ async def claim_next_chunk() -> Optional[dict]:
             # why -- confirmed live 2026-08-16, see BACKLOG_DONE.md)
             # before it ever calls report_chunk_result().
             "partial_segments": job.partial_segments,
+            # WO-2042: how many times in a row this same chunk has failed.
+            # worker/main.py's source-end check acts only on a repeat.
+            "consecutive_chunk_failures": job.consecutive_chunk_failures,
         }
 
 
@@ -11815,6 +11985,7 @@ async def report_chunk_result(
     error: Optional[str] = None,
     chunk_index: Optional[int] = None,
     finished_transcript_warnings: Optional[list] = None,
+    source_ended: bool = False,
 ) -> dict:
     """Called by the worker after attempting one chunk. On success, appends
     already-offset segments and advances progress; if that was the last
@@ -11862,6 +12033,12 @@ async def report_chunk_result(
     warning()`). It is computed in the worker, not here, because it samples
     the tail of the audio with ffmpeg, which must not run inside this DB
     session.
+
+    `source_ended` (WO-2042, default False): the worker found that the
+    media file ends inside this chunk (worker/main.py's
+    _source_ends_in_chunk()), so this successful chunk is the last one
+    there will ever be. The job's total_chunks is cut to match and the job
+    finishes now, instead of failing the chunks after it on every try.
     """
     async with async_session() as session:
         job = await session.get(TranscriptionJob, job_id)
@@ -11933,6 +12110,8 @@ async def report_chunk_result(
         )
         job.partial_segments = [*kept_previous, *(shifted_segments or [])]
         job.chunks_completed += 1
+        if source_ended and not job.chunk_plan:
+            job.total_chunks = job.chunks_completed
 
         if job.chunks_completed >= job.total_chunks:
             language = detect_language_from_texts(
@@ -11946,18 +12125,36 @@ async def report_chunk_result(
             # finished transcript -- covers both a real user-submitted job
             # and the worker's own idle-time auto-generated ones, the one
             # place both actually finish.
-            hallucination_warnings = detect_hallucination_warnings(job.partial_segments)
+            #
+            # WO-2042: a short loop is collapsed to its first cue and the
+            # rest re-scored (see trim_short_repetition_loops()), so the
+            # stored segments can be a few cues shorter than partial_segments.
+            stored_segments, hallucination_warnings = trim_short_repetition_loops(
+                job.partial_segments
+            )
+            # WO-2042: a 180-day re-check of a silent recording that again
+            # finds no speech keeps its "no sound" note, so the page does
+            # not drop back to the 30-day cycle.
+            kept_notes = []
+            if _content_hash(stored_segments) == _EMPTY_CONTENT_HASH:
+                previous_warnings, _ = await _default_version_warnings_and_time(
+                    session, job.meeting_page_id
+                )
+                kept_notes = [
+                    w for w in (previous_warnings or []) if _NO_SOUND_MARKER in w
+                ]
             version = TranscriptVersion(
                 meeting_page_id=job.meeting_page_id,
                 language=language,
                 source="transcribed",
                 is_default=False,  # promote_transcript_version sets the real default below
-                segments=sorted(job.partial_segments, key=lambda s: s["start"]),
+                segments=sorted(stored_segments, key=lambda s: s["start"]),
                 transcript_warnings=[
                     *hallucination_warnings,
                     *(finished_transcript_warnings or []),
+                    *kept_notes,
                 ],
-                content_hash=_content_hash(job.partial_segments),
+                content_hash=_content_hash(stored_segments),
             )
             session.add(version)
             await session.flush()  # assigns version.id

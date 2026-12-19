@@ -266,6 +266,73 @@ async def own_transcript_early_end_warning(
     return own_transcript_early_end_text(last, duration_seconds)
 
 
+# --- A source that ends before its stated length (WO-2042) ----------------
+#
+# Some files hold less audio than their container says. Measured 2026-12-18
+# (WO-2040): Maywood CA's mp4 states 2,711 s but the audio stops near
+# 2,147 s ("partial file"); Falls Church VA's Granicus HLS (4,246 s) decodes
+# only 131 s of a 300 s window from 3,900 s; Moultonborough NH's last chunk
+# never decodes. Only the planned last chunk may come up short (WO-935), so
+# these jobs failed the same chunk on every try and were re-run every 30
+# days. Both transcription paths now ask this check after a chunk fails
+# short or undecodable: when nothing after that chunk decodes either, the
+# chunk is taken as the real end and the job finishes with what is there.
+#
+# No warning is added for this. The transcript then covers the whole real
+# recording; the file's stated length is simply wrong. The ordinary early-
+# end check still runs on the finished transcript, and it already says
+# nothing when the tail cannot be read.
+SOURCE_END_FAILURE_REASONS = ("isn't decodable", "output is only", "produced no output")
+# Where to look for audio after the failed chunk: its own end, and one
+# minute before the stated end.
+SOURCE_END_LAST_SAMPLE_BEFORE_END_SECONDS = 60.0
+
+
+def is_source_end_failure(reason: Optional[str]) -> bool:
+    """True when a chunk's extraction error says the audio was short or
+    undecodable -- the two ways a file that ends early fails. A timeout or
+    an HTTP error is not this."""
+    return bool(reason) and any(r in reason for r in SOURCE_END_FAILURE_REASONS)
+
+
+async def no_audio_after(
+    media_url: str,
+    *,
+    after_seconds: float,
+    duration_seconds: Optional[float],
+    source_page_url: str,
+) -> bool:
+    """True when no 30-second sample from `after_seconds` to the stated end
+    can be read at all (WO-2042). Silence that decodes is still audio, so it
+    returns False. Nothing left to sample (the failed chunk was the last)
+    returns True. A stated length that is missing returns False: no
+    guessing."""
+    if not duration_seconds:
+        return False
+    points = sorted(
+        {
+            p
+            for p in (
+                after_seconds,
+                duration_seconds - SOURCE_END_LAST_SAMPLE_BEFORE_END_SECONDS,
+            )
+            if after_seconds <= p < duration_seconds - 5
+        }
+    )
+    for point in points:
+        mean_volume = await media_probe.sample_mean_volume_db(
+            media_url, start=point, source_page_url=source_page_url
+        )
+        if mean_volume is not None:
+            logger.info(
+                "Audio still decodes at %.0fs of %s -- not the end of the source",
+                point,
+                media_url,
+            )
+            return False
+    return True
+
+
 DurationProbe = Callable[[str, str], Awaitable[Optional[float]]]
 
 

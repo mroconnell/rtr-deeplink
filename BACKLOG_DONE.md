@@ -72852,3 +72852,42 @@ So the code agrees with WO-2036's hand edit, and it will catch new cases from no
 **Tests.** `tests/test_youtube_drip_wo2037.py`: the requeues skip the 22 real slugs; the lane through `tick()` drops a covered page whose entry has no `gov_id`, holds a second page of one government, drops it once the first is ingested, releases it when the first fails, waits when the Archive does not answer, still serves a reader's request, and drops at the captions hand-off; the snapshot functions give 14 stuck (not 36) with the 22 left out; the diagnosis reports them apart. Existing audio-lane test helpers got a stub coverage list (no Archive in tests).
 
 **Needs.** A YouTube drip restart to load the new code. Nothing else: no state edit, no Archive change.
+
+## [Done 2026-12-18] WO-2042: a short Whisper loop is trimmed, a file that ends early finishes its job, and silent or dead sources are labelled and tried every 180 days
+
+Ryan approved steps 4 and 5 of the WO-2040 findings. Three fixes, one PR. Built and tested; not live until `rtr-archive` and both workers are deployed (no migration). The 40 existing pages need the admin writes in `BACKLOG.md`'s WO-2042 Needs-a-human entry.
+
+**A. A short loop no longer flags the whole transcript.** `trim_short_repetition_loops()` (in both hand-synced copies, `worker/segment_utils.py` and `archive/utils/transcription_quality.py`) runs the unchanged WO-36 detection. When the only problem is short loops, each loop is collapsed to its first cue and the rest is scored again. If it passes, the trimmed transcript is stored with no warning. Otherwise nothing is trimmed and the warning stays. "Short" means each loop is at most 20 cues and 60 seconds, and all loops together are at most 5% of the cues. A run of "..." cues that makes a character run only when joined counts as a loop too. Used at both finish points in `crud.report_chunk_result()` / `_publish_partial_transcript()` and in `scripts/transcribe_backlog_locally.py`.
+
+Measured on the 10 real pages (default transcripts, read 2026-12-18):
+
+| Page | Cues | Loop | Share of cues removed | After trimming |
+|---|---|---|---|---|
+| Hamilton OH | 1,093 | 16x "Mr." | 1.4% | passes |
+| Forest Lake MN | 2,029 | 7x, tiled | 0.3% | passes |
+| Harahan LA | 3,191 | 8x, tiled | 0.2% | passes |
+| Kinderhook NY | 1,270 | 9x, tiled | 0.6% | passes |
+| Norton OH | 446 | 12x "Covent." | 2.5% | passes |
+| Saint-Alexis-des-Monts QC | 542 | 8x "..." | 1.3% | passes |
+| Saint-Léonard-d'Aston QC | 588 | 8x, tiled | 1.2% | passes |
+| Utah State Charter School Board | 3,655 | 10x "..." | 0.2% | passes |
+| Tulare CA | 1,408 | 12x "Second." | 0.8% | passes |
+| White City UT | 2,297 | 12x "Yeah." | 0.5% | passes |
+
+Still flagged: every WO-36 long loop (Halifax 28, Cumberland 41, North Kingstown 80, Moraine 93, Hermosa Beach 176 cues) and any transcript that is mostly loop (Port Coquitlam). Haines City and Lincoln City (6 and 8 cues) would now be trimmed in their whole meetings. Fixtures: `tests/fixtures/hallucination_runs/shortloop_*.srt`.
+
+**B. A file that ends before its stated length finishes the job.** When a chunk fails short or undecodable for the second time in a row, and no 30-second sample from the chunk's end to the stated end decodes, the chunk is taken as the real end (`coverage_check.no_audio_after()`, `worker/main.py`'s `_source_ends_in_chunk()`, `report_chunk_result(source_ended=True)`). The chunk is cut again allowing it to be short, and the job finishes. Ported to the local script too (its own retries make the repeat). No new warning: the transcript then covers the whole real recording. The usual early-end check still runs and says nothing when the tail cannot be read. So it counts as a good transcript.
+
+Checked live, read-only, from the office Mac:
+
+| Page | Stated length | Sample after the chunk | Result |
+|---|---|---|---|
+| Maywood CA | 2,711 s | 2,000 s reads -23 dB; 2,250 s and 2,651 s do not decode | ends inside the 1,800-2,250 s chunk |
+| Falls Church VA | 4,246 s | 3,800 s reads -20 dB; 4,200 s does not decode | ends inside the 3,900 s chunk |
+| Moultonborough NH | 4,067 s | 4,040 s reads -25 dB; 4,060 s does not decode | only the last few seconds are missing |
+
+**C. Silent and dead sources are labelled, and tried every 180 days.** Two reader notes in `archive/db/crud.py`: `NO_SOUND_WARNING` ("This recording has no sound at the source...") and `SOURCE_UNAVAILABLE_WARNING` ("The video source is no longer available..."). They are written by hand with `POST /internal/pages/{slug}/video-status`. They are not quality markers (the page has no transcript either way). The rule: a marked page waits 180 days from the later of the marking and its newest job (`_source_gone_waiting()` and its SQL twin `_source_gone_waiting_exists()`, used by the single and second-chance cloud searches, the local batch list and the resting view, rule `source_gone`). A new video file (host or path changes; a new signature does not) drops the note at ingest. A silent page re-checked after 180 days keeps its note when it again finds no speech. Report bucket: `source_gone`.
+
+Confirmed before marking: Dover MA's Cablecast record (`/cablecastapi/v1/shows/5512?include=vod`) has its vod disabled with no file name; Westmoreland County PA's TikiLive playlist resolves but no length and no audio can be read, as on Bryant AR.
+
+**Tests.** `tests/test_worker_segment_utils.py` (WO-2042 section), `tests/test_transcription_jobs.py::test_completed_job_collapses_a_short_loop_instead_of_flagging`, `tests/test_source_ends_early.py`, `tests/test_source_gone_markers.py`.

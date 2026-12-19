@@ -148,7 +148,8 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (5)
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (37)
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (38)
+  [HUMAN] Deploy the Archive and worker, then post the WO-2042 bodies…
   [HUMAN] Run 10 group-C meetings from an office Mac: Render cannot…
   [HUMAN] [WAIT] Deploy the Render worker so resting pages with video…
   [HUMAN] Mint the three new Utah school districts (Lake Mountain,…
@@ -188,11 +189,7 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (37)
   `[IMPROVEMENT-ROUND]` Full Context entries on YouTube-backed meetings…
   [IMPROVEMENT-ROUND] Lifecycle-triggered transactional emails (Resend)…
 
-Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (90)
-  [NEEDS-AUDIT] A meeting whose recording has no sound finishes as an…
-  [NEEDS-AUDIT] One short Whisper loop marks a whole long transcript…
-  [NEEDS-AUDIT] When a source file ends before its stated length, its…
-  [NEEDS-AUDIT] 8 group-C pages have a broken source: confirm, mark…
+Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (86)
   [NEEDS-AUDIT] A name ending in a spelled-out state ("..., Utah") is…
   [NEEDS-AUDIT] The length check cannot read a ChampDS player link, so…
   [NEEDS-AUDIT] A test run wrote three pages to the production Archive…
@@ -978,6 +975,13 @@ Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
 
+- **[HUMAN] Deploy the Archive and worker, then post the WO-2042 bodies for 40 pages (WO-2042, 2026-12-18).**
+  - **Issue**: WO-2042's PR changes three things. A short Whisper loop is collapsed instead of flagging the whole transcript. A file that ends before its stated length finishes the job. A page marked "no sound" or "source no longer available" is tried once every 180 days, not every 30. None of it runs until `rtr-archive` and both transcription workers are deployed. The 40 existing pages also need one admin write each.
+  - **Impact**: 10 pages flagged "hallucinated" over one short loop, 13 silent recordings, 9 iQM2 pages and 8 other dead sources. All 40 are re-run every 30 days and say nothing useful to readers.
+  - **Next action**: deploy; then post, in this order, the 10 `correct-warnings` bodies and the 30 `video-status` bodies listed in the WO-2042 PR. Optional, not yet approved: the 10 `drop-segments` bodies that also remove the loop text (post them before `correct-warnings`, then drop `version_id` from those bodies).
+  - **Constraint**: post only after the deploy. Before it, the notes show, but the retries keep going.
+  - **History**: WO-2040 found these; WO-2042 built the fix (`BACKLOG_DONE.md`). Not checked: Hamilton OH's page holds 3,202 jobs (possibly the WO-1981 pattern); Saint-Alexis-des-Monts QC already has a warning-free local version (2026-12-10) that is not the default.
+
 - **[HUMAN] Run 10 group-C meetings from an office Mac: Render cannot read them, the Mac can (WO-2040, 2026-12-18).**
   - **Issue**: read-only from the office Mac, Sliq Harmony media (State of Maine 2026-09-16 Government Oversight, 5.6 h; State of Iowa 2026-09-11 Agriculture) answered ffprobe in 3-4 s, while each page's 7 Render tries failed "Found a media source but couldn't read it." `northbridgetv.org` took 352 s to give 300 s of audio, so Render's 120 s ffmpeg limit fails it; Greenfield IN (`streamlock.net`) also times out on Render. Mayfield Heights OH (Cablecast, 3 h) read cleanly from the Mac at 1 h 20 min and 1 h 30 min; Render stops at 1 h 22 min.
   - **Impact**: 10 pages: Sliq 4 (Maine 3, Iowa 1), Northbridge MA 2, Greenfield IN 1, Mayfield Heights OH 1, Berkley MA 1 (covers 1 h 17 min of 4 h), Passaic County NJ 1 (8 h file; flagged as ending at 59 min).
@@ -1306,29 +1310,6 @@ of human step they need.
 
 ## Open bugs — real, root cause not settled `[NEEDS-AUDIT]`
 
-- **[NEEDS-AUDIT] A meeting whose recording has no sound finishes as an empty transcript, tells the reader nothing, and is re-run every 30 days (WO-2040).**
-  - **Issue**: when Whisper finds no speech, the job is "completed" with a 0-segment version and no warning. The page still has no good transcript, so it rests 30 days and is tried again. Bloomington IL, Cibolo TX, Stow OH, Forest Park GA and Harrison Twp MI have 3 empty runs each so far.
-  - **Impact**: 13 group-C pages have no sound at the source. One or two 30-60 s slices each measured -82 to -91 dB on every track (Cibolo TX workshop -65 dB): Aledo TX, Flowery Branch GA, Forest Park GA, Henderson TX (CivicClerk); Bloomington IL, Charleston County School District SC, Cibolo TX (2), Stow OH, Windsor WI (2), Harrison Twp MI (Granicus); Port of Olympia WA (direct file). Readers see a video with no explanation.
-  - **Next action**: after the Ship next audio fixes (WO-2040), when a finished job has 0 segments and sampled audio is silent on every track, store a reader-facing warning ("This recording has no sound at the source") and stop retrying the page, the way the YouTube permanent markers work. Decide whether a recheck after some months is wanted.
-  - **Constraint**: sample several points before calling a file silent; one slice can land in a recess.
-  - **History**: WO-2040.
-- **[NEEDS-AUDIT] One short Whisper loop marks a whole long transcript "hallucinated", so the page never counts as done (WO-2040).**
-  - **Issue**: `detect_hallucination_warnings()` flags the whole transcript when one run reaches 12 repeats (`_HALLUCINATION_ABSOLUTE_RUN_LENGTH`) or a tiled run of 6. Tulare CA (2026-10-06 council, 1,408 segments) reads as a real meeting; its only trigger is "Second." 12 times in a row. Harahan LA (3,193 segments) has several 6-8 repeat loops; Utah State Charter School Board (3,655) has "..." 10 times.
-  - **Impact**: 10 group-C pages show a transcript with this warning and are re-run every 30 days, usually with the same result (Harahan 3 runs, Hamilton OH 6 versions). Hamilton OH's page also holds 3,202 jobs, possibly the WO-1981 landed-on-page pattern (not checked). Saint-Alexis-des-Monts QC already has a local transcript with no warning (2026-12-10, 472 segments) that is not the default.
-  - **Next action**: choose between (a) dropping the looped cues and re-scoring, so the rest counts as a good transcript, or (b) a local re-run with Whisper `small` for the 10. Check Saint-Alexis's default and Hamilton's job count first.
-  - **Constraint**: the thresholds were set from 304 real transcripts (`archive/utils/transcription_quality.py` header). Remove the loop; do not loosen the thresholds.
-  - **History**: WO-2040; WO-36 in `BACKLOG_DONE.md`.
-- **[NEEDS-AUDIT] When a source file ends before its stated length, its last chunks fail on every try (WO-2040).**
-  - **Issue**: Maywood CA's mp4 (`cpmedia.azureedge.net`, youth commission 2026-09-09) states 2,711 s, but ffmpeg reports "partial file" and the audio ends near 2,147 s. Falls Church VA (Granicus HLS, 4,246 s): a 300 s window from 3,900 s decodes only 131 s, with AAC decode errors. Moultonborough NH (TownHallStreams) fails its final chunk as "not decodable" on all 8 runs. `is_last_window_of_source()` (WO-935) lets only the planned last chunk come up short.
-  - **Impact**: 3 group-C pages keep a near-complete transcript with an "interrupted, we'll try again" warning that never clears, and are re-run every 30 days (Falls Church 5 versions, Moultonborough 8).
-  - **Next action**: when a chunk decodes short and nothing after it decodes either, treat that point as the real end and finish the job with the existing early-end note. Test on these three.
-  - **History**: WO-2040.
-- **[NEEDS-AUDIT] 8 group-C pages have a broken source: confirm, mark them for readers, stop retrying (WO-2040).**
-  - **Issue**: CivicMedia/TikiLive, 4 old videos (Bryant AR 2019, Westmoreland County PA 2021, Bayfield County WI 2017, Valencia County NM 2015): each try gets a freshly signed playlist, but on Bryant the audio segments answered 401 without a Referer and 200 with 0 bytes with one. Granicus, 2 pages (Gonzales CA 2026-05-07, Knox County OH 2023-11-11): both files are exactly 40.018 s, a placeholder, not a meeting. Tucson AZ (Hyland, 2026-08-05): the page no longer has a video. Dover MA (Cablecast `tv.dsctv.com/CablecastPublicSite/show/5512`): the adapter returns `http://75.150.77.214/vod/` with no file name (403).
-  - **Impact**: 8 pages with no route to a transcript from us, each retried on the cooldown schedule.
-  - **Next action**: check one more TikiLive video (Westmoreland) for empty audio, and Dover's `/cablecastapi/v1/vods/{id}` record for an empty file name. Then add a reader-facing "video unavailable at the source" warning for the confirmed ones and stop retrying them.
-  - **Constraint**: 15 other CivicMedia pages have Whisper transcripts, so this is per video, not the platform. `tv.dsctv.com` did not answer on port 443 from the office Mac on 2026-12-18.
-  - **History**: WO-2040.
 - **[NEEDS-AUDIT] A name ending in a spelled-out state ("..., Utah") is not read as that state, and two such names mint in another state (found 2026-12-16, WO-2031; re-checked 2026-12-17, WO-2034).**
   - Issue: `resolve_government("Lake Mountain School District, Utah")` mints `rtr:us:ms:lake-mountain-school-district-utah` (evidence "minted from 'Lake, MS'"), and "Aspen Peaks School District, Utah" mints `rtr:us:co:...` ("minted from 'Aspen, CO'"). "Timpanogos School District, Utah", "Alpine School District, Utah" and "Provo City, Utah" come back unresolved ("no state"). With "UT" in place of "Utah" all of them read as Utah. Which rung turns "Lake" into Mississippi is not yet found.
   - Impact: any adapter or sweep that writes a full state name gets either no state or a wrong-state mint. A wrong-state mint is worse than a blank.
@@ -1409,7 +1390,7 @@ of human step they need.
 - **[NEEDS-AUDIT] Every stored iQM2 recording tried on 2026-09-27 is gone at the source — 24 Archive pages across 19 tenants now point at video that returns 404 (WO-1152).**
   - **Issue**: WO-2040 (2026-12-18): `mediahttp.iqm2.com` now resolves to Granicus's CloudFront (`archive-video.granicus.com`), which refuses the TLS handshake; plain HTTP answers 403. 9 resting group-C pages are this. the media files on `MediaHTTP.IQM2.com/<Tenant>/<id>_480.mp4` behind 24 Archive pages (19 tenants) return HTTP 404; the tenant's own `SplitView.aspx` still links the dead file. On Prescott AZ newer recordings 404 too. Several tenants have since moved to CivicClerk or a new site (WO-1158, WO-1159, WO-1161, WO-1163).
   - **Impact**: 24 pages show a video that does not play and can never get a transcript. Nothing tells the reader.
-  - **Next action**: mark the 24 pages with a reader-facing "video no longer available at the source" warning. Then check one still-active iQM2 tenant's newest recording: if it 404s too, stop offering iQM2 video as a transcription source in `app/platforms/iqm2.py`.
+  - **Next action**: WO-2042 prepared the note ("The video source is no longer available") for the 9 resting group-C pages; mark the other 15 the same way (`POST /internal/pages/{slug}/video-status`). Then check one still-active iQM2 tenant's newest recording: if it 404s too, stop offering iQM2 video as a transcription source in `app/platforms/iqm2.py`.
   - **Constraint**: do not delete the pages; the agenda and the page still have value.
   - **History**: `BACKLOG_DONE.md` WO-1152 (#1550, #1609 evidence update).
 

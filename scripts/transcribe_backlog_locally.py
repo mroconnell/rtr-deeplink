@@ -182,7 +182,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.platforms import register_all_finders  # noqa: E402
 from app.platforms.base import UnsupportedPlatformError, detect_platform, get_finder  # noqa: E402
 from app.platforms.youtube import YouTubeAssetFinder  # noqa: E402
-from app.platforms.coverage_check import own_transcript_early_end_warning  # noqa: E402
+from app.platforms.coverage_check import (  # noqa: E402
+    is_source_end_failure,
+    no_audio_after,
+    own_transcript_early_end_warning,
+)
 from app.platforms.queue_probe import (  # noqa: E402
     BARE_VIDEO_LINK_PLATFORMS,
     apply_queue_metadata,
@@ -209,10 +213,10 @@ from worker.segment_utils import (  # noqa: E402
     chunk_count,
     chunk_duration,
     chunk_start,
-    detect_hallucination_warnings,
     is_last_window_of_source,
     merge_chunk_segments,
     shift_segments,
+    trim_short_repetition_loops,
 )
 
 # Real bug, confirmed live 2026-08-16/17: this script's own progress output
@@ -1547,14 +1551,49 @@ async def transcribe_meeting(
                         logger=logger,
                         retryable_failure=_retryable_extraction_failure,
                     )
-                    if not extracted:
+                    # WO-2042, the same rule as worker/main.py's
+                    # _source_ends_in_chunk(): a chunk that fails short or
+                    # undecodable (already retried above) with nothing after it
+                    # that decodes is the real end of the file. Keep what it
+                    # holds and stop here instead of failing the meeting.
+                    source_ended = (
+                        not extracted
+                        and not chunk_plan
+                        and is_source_end_failure(extraction_error)
+                        and await no_audio_after(
+                            str(whole_audio_path)
+                            if whole_audio_path.exists()
+                            else chunk_media_url,
+                            after_seconds=start + dur,
+                            duration_seconds=duration,
+                            source_page_url=source_url,
+                        )
+                    )
+                    if source_ended:
+                        extracted, extraction_error = await _extract_chunk(
+                            chunk_media_url,
+                            whole_audio_path,
+                            start,
+                            dur,
+                            audio_path,
+                            True,
+                        )
+                        logger.info(
+                            "    the source ends inside chunk %d/%d -- finishing "
+                            "with what it holds",
+                            idx + 1,
+                            total_chunks,
+                        )
+                    if not extracted and not source_ended:
                         reason = (
                             f"ffmpeg extraction failed on chunk {idx + 1}/{total_chunks}"
                             + (f": {extraction_error}" if extraction_error else "")
                         )
                         return {"ok": False, "reason": reason + _checkpoint(reason)}
 
-                    raw_segments = await engine.transcribe_chunk(audio_path)
+                    raw_segments = (
+                        await engine.transcribe_chunk(audio_path) if extracted else []
+                    )
                     # merge_chunk_segments() (not a plain .extend()) -- HLS sources
                     # can restate the previous chunk's last sentence at the head of
                     # this one (extract_chunk_audio()'s fast seek lands on the
@@ -1593,6 +1632,8 @@ async def transcribe_meeting(
                         poll_seconds=thermal_poll_seconds,
                         context=f"chunk {idx + 1}/{total_chunks} of {source_url}",
                     )
+                    if source_ended:
+                        break
             except BaseException as e:
                 # Deliberately BaseException, not Exception: a Ctrl-C or an
                 # asyncio cancellation three hours into an overnight run is
@@ -1649,7 +1690,9 @@ async def transcribe_meeting(
     # produced transcript for garbled/hallucinated content before this
     # script pushed it live, unlike the scraped-caption path's existing
     # is_likely_garbled() check.
-    warnings = detect_hallucination_warnings(sorted_segments)
+    # WO-2042: a short loop is collapsed and the rest re-scored, the same
+    # call the Archive makes when a cloud job finishes.
+    sorted_segments, warnings = trim_short_repetition_loops(sorted_segments)
     if early_end_warning:
         warnings = [*warnings, early_end_warning]
     return {
