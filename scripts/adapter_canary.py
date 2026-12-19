@@ -459,11 +459,19 @@ async def _attempt_platform(name: str, url: str) -> dict:
         }
 
     if not has_real_content(result):
+        # Say WHY there is nothing (2026-12-19): the adapter's own reader-
+        # facing warnings usually name it (a bot check, a missing video,
+        # a page that changed). Without them every empty result read the
+        # same, and a week of red runs could not be told apart.
+        warnings = "; ".join(result.transcript_warnings or [])[:250]
+        reason = "resolve returned no real content"
+        if warnings:
+            reason += f" (warnings: {warnings})"
         return {
             "platform": name,
             "url": url,
             "ok": False,
-            "reason": "resolve returned no real content",
+            "reason": reason,
         }
     return {"platform": name, "url": url, "ok": True, "reason": None}
 
