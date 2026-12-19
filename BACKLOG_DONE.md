@@ -72852,3 +72852,45 @@ So the code agrees with WO-2036's hand edit, and it will catch new cases from no
 **Tests.** `tests/test_youtube_drip_wo2037.py`: the requeues skip the 22 real slugs; the lane through `tick()` drops a covered page whose entry has no `gov_id`, holds a second page of one government, drops it once the first is ingested, releases it when the first fails, waits when the Archive does not answer, still serves a reader's request, and drops at the captions hand-off; the snapshot functions give 14 stuck (not 36) with the 22 left out; the diagnosis reports them apart. Existing audio-lane test helpers got a stub coverage list (no Archive in tests).
 
 **Needs.** A YouTube drip restart to load the new code. Nothing else: no state edit, no Archive change.
+
+## [Done 2026-12-18] WO-2041: the Render workers no longer pick YouTube, Vimeo or Viebit pages; a quiet whole-file audio pull is rescued like a quiet chunk
+
+Was two Ship next entries from WO-2040: "The cloud workers still try Vimeo, Viebit and YouTube pages they can never read" and "Two audio cases make a finished Whisper job come back empty although the meeting has sound".
+
+**Step 1, what changed.** One helper, `archive/db/crud.py` `render_may_fetch(platform, video_format, video_url)`, built from WO-2028's skip list. It turns down a page whose platform or video format is `youtube`, `vimeo` or `viebit`, or whose stored video host is youtube.com, youtu.be, vimeo.com or viebit.com. It now guards all three worker pick paths:
+
+| Pick path | Before | Now |
+|---|---|---|
+| Ordinary finder, `find_auto_transcription_candidate()` | YouTube permanent markers only | also `render_may_fetch()` |
+| Batch top-up, `worker/main.py` `maybe_generate_batch_auto_jobs()` | `video_format == "youtube"` only | `list_transcription_backlog_candidates(render_fetchable_only=True)`, filtered before the 100-page pool is counted, plus the same check in the loop |
+| Extra try, `list_second_chance_candidates()` | WO-2028 skip list | same rule, via `render_may_fetch()` (plus its own "needs a stored video, not a PDF") |
+
+A page with no stored video still passes the ordinary paths, because its re-resolve may find a file. A PDF page still passes them for the same reason; only the extra try skips it. The drip lanes, `/internal/transcription-backlog` and `scripts/transcribe_backlog_locally.py` still list every page: the flag defaults off.
+
+**Step 2, what changed.** Both fixes live in `app/platforms/media_probe.py`, so the cloud worker and the local script both get them.
+
+- `extract_full_audio()` now reads the whole cached file's mean volume (a local decode). Under -38 dB it counts the audio tracks with one ffprobe, cuts a 60-second sample a third of the way in for each choice (the left channel; every other track when there is more than one), and when one reads more than 10 dB louder it pulls the whole file again with that choice. A failed re-pull keeps the first file. The cost, a second full read, is paid only on a file that would otherwise give an empty transcript.
+- `extract_chunk_audio()`: when a chunk is still quiet after the left-channel retry and the file has more than one audio track, the chunk is cut again from each other track (mono, then left channel). The first that reads 10 dB louder is used. The ffprobe runs only on that quiet path.
+
+**Checked on the real media, from the office Mac, read only, no ingest.**
+
+| Page | Path | Before | After |
+|---|---|---|---|
+| New Berlin WI (`cpmedia.azureedge.net/newberlinwi/983050c281.mp4`) | one 300 s chunk at 600 s | -90.3 dB mono | -34.9 dB (left channel); Whisper `tiny`: 122 segments of real speech |
+| New Berlin WI | whole file, 2,318 s, 892 MB | -75.1 dB | -34.2 dB, 90 s for both pulls |
+| Chabot-Las Positas CCD (`reflect-chabot.cablecast.tv/store-5/18519-Clip0012-v2/vod.mp4`) | one 300 s chunk at 1,500 s | -91.0 dB | -32.1 dB (track 2); Whisper `tiny`: 43 segments of real speech |
+| Chabot-Las Positas CCD | whole file, run on a 10-minute audio-only copy (the source is 2.9 GB) | -91.0 dB | -30.3 dB |
+
+**How many empty Whisper pages this can rescue.** The "73 pages" in the WO-2040 entry did not reproduce. The full Archive export (`/internal/export/pages`) at 11:58 on 2026-12-18 had 36 pages whose default transcript is our own Whisper with 0 segments. A fresh export at about 15:50 had 20 (all 20 were among the 36; the other 16 were gone from the export). For each of the 20, two 30-second samples (a third and two thirds of the way in) were cut with the same functions the worker uses, and read as: the mono downmix, the left channel, and every audio track.
+
+| Result | Count of 20 |
+|---|---|
+| Rescued by the left channel (fix a): New Berlin WI, Whitehorse YT | 2 |
+| Rescued by another audio track (fix b): Chabot-Las Positas CCD | 1 |
+| Silent or near-silent on every channel and track sampled | 17 |
+
+Of the 17, 13 read -82 dB or lower everywhere; Cibolo TX workshop (-63 dB) and Osage Nation (-55 dB) are quiet but no channel is louder. These are the "no sound at the source" case (Open bugs). Two samples per page are not the whole file, so this is a count of what was sampled, not proof that a file is silent throughout.
+
+**Tests.** `tests/test_second_chance.py` (the helper's rules; the finder, the backlog list with and without the flag, the batch top-up and the extra try each with a Vimeo, a Viebit and a YouTube page). `tests/test_wo2041_quiet_audio_rescue.py` runs real ffmpeg on two 8-second cuts of the real media (`tests/fixtures/quiet_audio/`), plus synthetic branch tests (a loud file is never re-pulled; a failed re-pull keeps the first file).
+
+**Needs.** A deploy of both Render worker services (`rtr-transcription-worker`, `rtr-transcription-worker-2`): the worker imports `archive/db/crud.py` and `app/platforms/media_probe.py` directly. The Archive web service does not need it for this change (its endpoints are unchanged). The three rescuable pages have finished (not failed) jobs, so they are retried by the ordinary 30-day rule, not by the WO-2028 extra try.

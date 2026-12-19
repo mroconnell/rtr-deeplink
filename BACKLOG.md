@@ -141,9 +141,7 @@ Standing decisions — do NOT re-raise  (25)
   `[LATER]` Prompt injection isn't a live product risk today, but the…
   `[LATER]` If a Content-Security-Policy is ever added, it must allow…
 
-Ship next — root cause known, fix settled `[JUST-DO-IT]`  (5)
-  The cloud workers still try Vimeo, Viebit and YouTube pages they can…
-  Two audio cases make a finished Whisper job come back empty although…
+Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   Coverage registry: per-state view and other dashboard additions…
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
@@ -923,22 +921,6 @@ sync. History: `BACKLOG_DONE.md` `[Done 2026-08-22]`.
 
 ## Ship next — root cause known, fix settled `[JUST-DO-IT]`
 
-### The cloud workers still try Vimeo, Viebit and YouTube pages they can never read (WO-2040) `[JUST-DO-IT]` `[EASY]`
-
-- **Issue**: only the WO-2028 extra try skips these (`crud._second_chance_media_ok()`). The ordinary finder (`find_auto_transcription_candidate()`) skips only pages with a YouTube permanent marker. The batch top-up (`worker/main.py`, `maybe_generate_batch_auto_jobs()`) skips only `video_format == "youtube"`. So Render re-resolves these pages, runs ffprobe on them and records "Found a media source but couldn't read it."
-- **Impact**: 53 of the 108 group-C resting pages (2026-12-18) are this: 33 Viebit (about 7 failed tries each), 17 Vimeo, 3 YouTube. Each Viebit try fetches media from a host whose robots.txt forbids all robots (Standing decision "No Viebit meeting can get a real transcript today"). The failures also read like media problems in every report.
-- **Next action**: apply `_second_chance_media_ok()` (or one shared helper built from it) in the ordinary finder and the batch top-up. Add a test per path with a Vimeo, a Viebit and a YouTube page.
-- **Constraint**: Vimeo and YouTube pages stay with the drip Mac lanes (WO-1997, `docs/YOUTUBE_DRIP_RUNBOOK.md`). This only stops Render picking them.
-- **History**: WO-2040 (group C read-only investigation); WO-2028 added the skip list for the extra try only.
-
-### Two audio cases make a finished Whisper job come back empty although the meeting has sound (WO-2040) `[JUST-DO-IT]`
-
-- **Issue**: (1) `media_probe.extract_full_audio()`, the whole-meeting audio cache used for multi-chunk progressive files (`should_cache_whole_audio()`), downmixes with `-ac 1` and has no stereo phase-cancellation retry; the per-chunk `extract_chunk_audio()` has one. New Berlin WI (`new-berlin-wi-2026-09-03-board-of-appeals`, `cpmedia.azureedge.net` mp4, 39 min): the mono downmix is -90 dB, the stereo -30 dB. From the office Mac the per-chunk path's left-channel retry gave 65 Whisper `tiny` segments for one 5-minute chunk; Render's job (2026-12-15) finished with 0. (2) ffmpeg reads only the first audio track. Chabot-Las Positas CCD (`reflect-chabot.cablecast.tv/store-5/18519-Clip0012-v2/vod.mp4`) has two: the first is digital silence (-91 dB), the second carries the meeting (-27 dB). Three Render jobs finished with 0 segments.
-- **Impact**: 2 group-C pages confirmed. 73 Archive pages have an empty Whisper transcript as their default (export of 2026-12-18: 40 Granicus, 17 direct file, 7 CivicClerk, 9 other); how many of those are these two cases is not known.
-- **Next action**: in `extract_full_audio()`, run the same quiet check and left-channel retry as `extract_chunk_audio()`. When a chunk is silent and the file has more than one audio track, try the others (`-map 0:a:N`). `scripts/transcribe_backlog_locally.py` uses the same functions, so one fix in `media_probe.py` covers both paths. Then re-run New Berlin and Chabot.
-- **Constraint**: 13 other empty group-C pages are silent on every track checked (Open bugs, "A meeting whose recording has no sound"). Not every empty result is a bug.
-- **History**: WO-2040.
-
 ### Coverage registry: per-state view and other dashboard additions `[JUST-DO-IT]`
 
 - **Issue:** `rtr-business/research/coverage_registry.py`'s dashboard
@@ -1309,7 +1291,7 @@ of human step they need.
 - **[NEEDS-AUDIT] A meeting whose recording has no sound finishes as an empty transcript, tells the reader nothing, and is re-run every 30 days (WO-2040).**
   - **Issue**: when Whisper finds no speech, the job is "completed" with a 0-segment version and no warning. The page still has no good transcript, so it rests 30 days and is tried again. Bloomington IL, Cibolo TX, Stow OH, Forest Park GA and Harrison Twp MI have 3 empty runs each so far.
   - **Impact**: 13 group-C pages have no sound at the source. One or two 30-60 s slices each measured -82 to -91 dB on every track (Cibolo TX workshop -65 dB): Aledo TX, Flowery Branch GA, Forest Park GA, Henderson TX (CivicClerk); Bloomington IL, Charleston County School District SC, Cibolo TX (2), Stow OH, Windsor WI (2), Harrison Twp MI (Granicus); Port of Olympia WA (direct file). Readers see a video with no explanation.
-  - **Next action**: after the Ship next audio fixes (WO-2040), when a finished job has 0 segments and sampled audio is silent on every track, store a reader-facing warning ("This recording has no sound at the source") and stop retrying the page, the way the YouTube permanent markers work. Decide whether a recheck after some months is wanted.
+  - **Next action**: after the WO-2041 audio fixes (`BACKLOG_DONE.md`; on 2026-12-18, 17 of the 20 pages with an empty Whisper default read silent on every channel and track sampled), when a finished job has 0 segments and sampled audio is silent on every track, store a reader-facing warning ("This recording has no sound at the source") and stop retrying the page, the way the YouTube permanent markers work. Decide whether a recheck after some months is wanted.
   - **Constraint**: sample several points before calling a file silent; one slice can land in a recess.
   - **History**: WO-2040.
 - **[NEEDS-AUDIT] One short Whisper loop marks a whole long transcript "hallucinated", so the page never counts as done (WO-2040).**
