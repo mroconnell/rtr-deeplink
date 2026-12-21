@@ -42,4 +42,4 @@ wordninja>=2.0
 # runs in a separate process under a memory ceiling
 # (app/agenda_extract_worker.py).
 pypdf>=6.19.0
-pdfplumber>=0.11.10
+pdfplumber>=0.11.11
