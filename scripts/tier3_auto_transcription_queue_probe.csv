@@ -15549,3 +15549,11 @@ https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,
 https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.09,2026-12-21T16:15:28+00:00,,0
 https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.16,2026-12-22T01:00:38+00:00,,0
 https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.12,2026-12-22T14:39:31+00:00,,0
+https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.10,2026-12-22T23:33:43+00:00,,0
+https://www.utah.gov/pmn/sitemap/notice/1101425.html,utah_pmn,head+ffprobe,6996.75,2026-08-14,111954966,1,accept,,0.93,2026-12-22T23:33:45+00:00,,0
+https://www.utah.gov/pmn/sitemap/notice/1101425.html,utah_pmn,head+ffprobe,6996.75,2026-08-14,111954966,1,accept,,0.39,2026-12-22T23:33:46+00:00,feed_tier3_auto_transcription,0
+https://www.utah.gov/pmn/sitemap/notice/1100919.html,utah_pmn,head+ffprobe,6260.58,2026-08-13,100169216,1,accept,,0.88,2026-12-22T23:33:50+00:00,,0
+https://www.utah.gov/pmn/sitemap/notice/1100919.html,utah_pmn,head+ffprobe,6260.58,2026-08-13,100169216,1,accept,,0.94,2026-12-22T23:33:51+00:00,feed_tier3_auto_transcription,0
+https://www.utah.gov/pmn/sitemap/notice/1101279.html,utah_pmn,head+ffprobe,5639.07,2026-08-14,90225152,1,accept,,0.90,2026-12-22T23:33:55+00:00,,0
+https://www.utah.gov/pmn/sitemap/notice/1101279.html,utah_pmn,head+ffprobe,5639.07,2026-08-14,90225152,1,accept,,1.01,2026-12-22T23:33:56+00:00,feed_tier3_auto_transcription,0
+https://yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.14,2026-12-22T23:33:59+00:00,,0

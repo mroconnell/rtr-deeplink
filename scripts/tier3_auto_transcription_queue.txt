@@ -34,9 +34,6 @@ https://player.vimeo.com/video/944183126	https://www.cityofcombes.com/	us:place:
 https://vimeo.com/321604076		rtr:us:ca:solano-transportation-authority	STA Board
 https://vimeo.com/1253767107	https://www.espmediasn.com/columbia-township	us:cousub:3906116882
 https://vimeo.com/1243086369	https://www.espmediasn.com/city-of-reading	us:place:3965732
-https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
 https://www.youtube.com/watch?v=AumDIgXZnBc		rtr:ca:ns:municipality-of-the-county-of-pictou	Council meeting 2025-11-18
-https://www.utah.gov/pmn/sitemap/notice/1101425.html			Lake Mountain School District Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1100919.html			Timpanogos School District Study Session
-https://www.utah.gov/pmn/sitemap/notice/1101279.html			Aspen Peaks School District Study Session
+https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
 https://yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238		us:place:2881520
