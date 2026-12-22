@@ -7,10 +7,5 @@
 # WO-213 (2026-09-11, Ryan): the extra meetings of four governments our own bulk tools queued in volume (#443, #794), trimmed to one governing-body meeting each; any length. Re-queue for depth later.
 # WO-213 part 2 (2026-09-11, Ryan): six more governments our bulk tools queued in volume (#443, #794, #798), trimmed to one governing-body meeting each; any length. Re-queue for depth later.
 # 2026-09-11 WO-211b: owner-body videos over 90 min, parked until a shorter meeting from the same channel is found
-https://www.youtube.com/watch?v=AumDIgXZnBc		rtr:ca:ns:municipality-of-the-county-of-pictou	Municipality of the County of Pictou, NS	1:48:25	Council meeting 2025-11-18
-https://www.utah.gov/pmn/sitemap/notice/1101425.html			Lake Mountain School District, Utah	1:56:37	Lake Mountain School District Board Meeting
-https://www.utah.gov/pmn/sitemap/notice/1100919.html			Timpanogos School District, Utah	1:44:21	Timpanogos School District Study Session
-https://www.utah.gov/pmn/sitemap/notice/1101279.html			Aspen Peaks School District, Utah	1:33:59	Aspen Peaks School District Study Session
 # WO-266 (2026-09-12, Ryan): queue lines for governments whose tenant site already has a live page with a real transcript, parked for depth later (breadth rule: one meeting per government first). gov_id/jurisdiction are the live page's. The four shared hosts (vimeo.com, cloud.castus.tv, videoplayer.telvue.com, play.champds.com) were left in the queue.
 # WO-2034 (2026-12-17): identified, but the videos do not look like public meetings (a 12-minute history talk, a 2019 'Interupting Aging' program, a clip titled 'Post Meeting Steps' with no agenda, a 'Test Meeting'); kept here with their gov_id for Ryan to queue or drop. Do not re-queue automatically.
-https://yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238		us:place:2881520
