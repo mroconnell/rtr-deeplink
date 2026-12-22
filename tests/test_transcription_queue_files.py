@@ -263,8 +263,14 @@ def _deferred_urls() -> set[str]:
 
 
 def test_deferred_file_is_well_formed() -> None:
+    # The file may hold no rows: WO-299's policy re-queues every parked line
+    # once the tier-3 queue is depleted (done 2026-12-22, Ryan). It must
+    # still exist with its header, so the next parked line has a home.
+    assert DEFERRED_FILE.exists(), "deferred file is missing"
+    assert DEFERRED_FILE.read_text(encoding="utf-8").startswith("#"), (
+        "deferred file lost its header"
+    )
     urls = _deferred_urls()
-    assert urls, "deferred file is empty or missing"
     bad = [u for u in urls if urlparse(u).scheme not in ("http", "https")]
     assert not bad, "deferred rows that are not URLs:\n" + "\n".join(bad)
 
