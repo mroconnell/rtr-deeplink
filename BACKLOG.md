@@ -283,7 +283,7 @@ Reliability, ops & cost  (9)
   A drip restart during an audio job downloads that page again on the…
   `[BIG]` Make BACKLOG.md a generated doc: one file per entry
   `[WAIT]` Run the local Whisper recovery on the ~159 Granicus/Swagit…  (1)
-    [NEEDS-AUDIT] `rtr-deeplink-archive`'s "HTTP health check failed"…
+    `[EXAMPLE]` The adapter canary has been red every day since…
   Media-source reliability  (1)
     `[NEEDS-AUDIT]` The 120s ffmpeg timeout is a flat value that doesn't…
   Transcription queue & workers  (1)
@@ -2173,12 +2173,19 @@ actionability sections above.
 - **Constraint**: one Granicus-heavy job per office connection. About 30 minutes per meeting on a 4-core Mac (Whisper `small`). New tier-3 Granicus lines no longer need a hand run: the drip's direct lane feeds them (WO-1168).
 - **History**: 2026-09-27 conductor session; WO-1152's entry (method and per-platform results); WO-1168.
 
-- **[NEEDS-AUDIT] `rtr-deeplink-archive`'s "HTTP health check failed" alert recurs roughly weekly; WO-80 (2026-08-30) didn't fully close it.**
-  - **Issue**: the 5-second health-check timeout fired at least 5 times in 30 days after WO-80 made `/api/health` O(1) (2026-08-29, twice on 08-31, 09-13, 09-17). Render restarts the instance each time.
-  - **Impact**: no reader-facing outage recorded. One confirmed side effect: the 2026-09-17 blip made the daily saved-search alert call 502, and that day's alerts were skipped.
-  - **Next action**: ship the `send_search_alerts()` retry (Ship next) first; it removes the only known consequence. If the alert keeps recurring, Ryan pulls Render's log for one of the 5-second windows to see what is slow.
-  - **Constraint**: don't blame Render's bandwidth cap without checking its usage dashboard; that link was never confirmed.
-  - **History**: `BACKLOG_DONE.md` WO-80; inbox-triage runs 2026-09-14 and 2026-09-17.
+- **`rtr-deeplink-archive`'s "HTTP health check failed" alert: a burst of parallel page requests uses up the database connections.**
+  - **Issue**: confirmed from Render's logs on 2026-12-19 (restart at 16:50:23 UTC). One IP (45.115.26.203, a scraper with a fake Android Chrome user agent) sent page requests for 4.5 minutes (16:46:53 to 16:51:20), 94 of them in the first minute and dozens at the same moment (47 in 3 seconds at 16:47:39). Most were `/state/*?topic=...` and `/j/*` pages, which each need a database connection. The Archive allows 7 connections per process (`pool_size=5`, `max_overflow=2`, `archive/db/engine.py`), 14 in all. From 16:47:38 every new request waited 30 s for a connection and failed (`sqlalchemy.exc.TimeoutError: QueuePool limit ... reached`). `/api/health` waits in the same line, so it missed Render's 5 s limit and Render restarted the instance.
+  - **Impact**: about 3 minutes of 500 errors for every reader of Archive pages (16:47:38 to 16:50:33 UTC on 2026-12-19). Earlier blips (2026-08-29 to 09-17) made the daily saved-search alert call 502 once.
+  - **Next action**: the code half shipped on this branch (2026-12-19, Ryan's choice of 15 s): requests now wait 15 s for a connection instead of 30 s, a busy pool answers 503 with `Retry-After` instead of a 500, and `/api/health` has its own one-connection pool so it no longer queues behind pages. Needs an Archive deploy. Still open: a Cloudflare per-IP limit on uncached `/state/` and `/j/` pages (the 50 per 10 s rule did not stop this burst). After the deploy, watch for `DB pool busy, answered 503` in the Archive log; if it shows up often, the pool or the pages need work.
+  - **Constraint**: don't raise the pool size without checking the Postgres server's connection limit (the resolver shares it). Don't blame Render's bandwidth cap without checking its usage dashboard.
+  - **History**: `BACKLOG_DONE.md` WO-80; inbox-triage runs 2026-09-14 and 2026-09-17; log read 2026-12-19.
+
+- **`[EXAMPLE]` The adapter canary has been red every day since 2026-12-11; three sample pages changed at the source.**
+  - **Issue**: a re-run on 2026-12-19 (run 50552095778 and the one after, with the FAIL line now carrying the adapter's own warnings) gave three steady failures. Tallahassee BoardDocs (`talgov`): "This BoardDocs tenant has no video service enabled." Salt Lake City (`slc.gov/council/march-3-2026-meeting-recap/`): "No video found on this meeting recap page." Durham CivicPlus (`nc-durham.civicplus.com/AgendaCenter/City-Council-4`): the listing now has 1 row with no video (31 rows, 22 with video, when the sample was chosen). Charlotte Legistar, Hobart CivicMedia, Yellow Springs Clerkbase and Aurora TV time out on some runs and pass on others.
+  - **Impact**: a canary that is always red stops being read, so a real adapter break would go unnoticed.
+  - **Next action**: open each of the three pages by hand. If the page really changed, pick a new live sample on the same platform (the Google sample sheet first) and swap it into `CANARY_URLS`. If SLC shows a bot check from a runner instead, follow WO-1997 (skip, do not solve). Needs a session that can reach those hosts (this cloud environment cannot).
+  - **Constraint**: never add a platform to `CANARY_KNOWN_CI_BLOCKS` without a measured 403 bot check.
+  - **History**: found while checking the 2026-12-19 Archive health-check alert.
 
 ### Media-source reliability
 
