@@ -336,7 +336,11 @@ def direct_held_text(row: dict) -> str:
     lane has a line it could try (or carries no deferral numbers)."""
     hosts = row.get("deferred_hosts_now") or {}
     one_by_one = row.get("lines_set_aside_now") or 0
-    if row.get("workable_now") != 0 or not (hosts or one_by_one):
+    if (
+        row.get("workable_now") != 0
+        or not (hosts or one_by_one)
+        or row.get("not_in_drip_copy")
+    ):
         return ""
     parts = [
         f"{v['lines']} on {snap.HOST_NAMES.get(h, h)} until {v['until'][-5:]}"
@@ -345,6 +349,41 @@ def direct_held_text(row: dict) -> str:
     if one_by_one:
         parts.append(f"{one_by_one} set aside one by one")
     return f"all {row.get('waiting')} waiting lines are set aside ({', '.join(parts)})"
+
+
+def direct_nothing_text(row: dict) -> str:
+    """WO-2046: the direct drip has no line it can take in its own copy of
+    the queue (the snapshot's workable_now, from youtube_drip's own
+    direct_queue_summary()), and no host or line is set aside: every
+    waiting line is parked, already fed, or not in its copy yet. "" when
+    the row says otherwise."""
+    if row.get("workable_now") != 0 or not row.get("waiting"):
+        return ""
+    if row.get("deferred_hosts_now") or row.get("lines_set_aside_now"):
+        return ""
+    text = "its own copy of the queue has no line it can take"
+    n = row.get("not_in_drip_copy") or 0
+    if n:
+        text += (
+            f"; {n} line{'' if n == 1 else 's'} it could take"
+            f" {'is' if n == 1 else 'are'} on origin/main but not in the drip"
+            " worktree's copy yet"
+        )
+    return text
+
+
+def direct_nothing_action(row: dict, held: str) -> str:
+    """WO-2046: the action for direct_nothing_text()."""
+    action = (
+        f"The direct drip is waiting on purpose: {held}. It logs one"
+        " line when it starts waiting and nothing more until then."
+    )
+    if row.get("not_in_drip_copy"):
+        return action + (
+            " Bring the drip worktree up to main (docs/YOUTUBE_DRIP_RUNBOOK.md,"
+            " rule 3 and the drip-worktree note) so it sees the new lines."
+        )
+    return action + " Nothing to fix."
 
 
 def last_wait_line(lines: list[str]) -> str:
@@ -447,8 +486,11 @@ def check_running(row, drip, now, findings):
         )
         numbers["waiting_now"] = row.get("waiting")
         numbers["workable_now"] = row.get("workable_now")
+        if "not_in_drip_copy" in row:
+            numbers["not_in_drip_copy"] = row["not_in_drip_copy"]
         wait_line = last_wait_line(drip["lines"])
         held = direct_held_text(row)
+        nothing = direct_nothing_text(row)
         # WO-2023: the drip writes one "waiting" line (WO-2021) and then
         # nothing while the reason holds, so the quiet is read from that
         # line and the snapshot's numbers, not assumed to be the Render gate
@@ -464,6 +506,8 @@ def check_running(row, drip, now, findings):
                 " line when it starts waiting and nothing more until then."
                 " Nothing to fix."
             )
+        elif nothing:
+            action = direct_nothing_action(row, nothing)
         else:
             action = (
                 "Nothing in state.json explains this quiet: Render had"
@@ -793,6 +837,8 @@ def check_idle(row, hourly, blocks, drip, queue_lines, since, now, findings):
     }
     if lane == snap.LANE_DIRECT:
         numbers["workable_now"] = row.get("workable_now")
+        if "not_in_drip_copy" in row:
+            numbers["not_in_drip_copy"] = row["not_in_drip_copy"]
         numbers["render_pages_last_read"] = st.get("direct_backlog_count")
         if "parked_in_queue" in row:
             # WO-2023: lines still in the queue that this drip parked (the
@@ -868,6 +914,24 @@ def check_idle(row, hourly, blocks, drip, queue_lines, since, now, findings):
                 f" (the gate waits at {DIRECT_LOW_WATER} or more), so the"
                 " direct drip held back on purpose. Keep the gate, or raise"
                 " it if Render keeps up.",
+            )
+        )
+        return
+    nothing = direct_nothing_text(row) if lane == snap.LANE_DIRECT else ""
+    if nothing:
+        # WO-2046: every waiting line is parked, already fed, or not in the
+        # drip's copy of the queue yet; before this it read as "no
+        # deferral, block or gate explains these hours"
+        findings.append(
+            finding(
+                lane,
+                "idle with work: waiting on purpose",
+                "",
+                severity=lane_severity(row),
+                kind="one-off",
+                numbers=numbers,
+                examples=examples,
+                action=direct_nothing_action(row, nothing),
             )
         )
         return

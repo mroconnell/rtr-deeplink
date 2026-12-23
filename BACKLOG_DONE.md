@@ -72999,3 +72999,31 @@ The rest of WO-2035 is unchanged: the pacing gap, the 3-try rule, silent audio a
 **Tests.** `tests/test_youtube_drip_wo2045.py` (15 tests): a challenge is a strike and not a block; the lane moves on after the gap; 3 days set a page aside; one day counts once; the 3 tries are untouched; a passed video's challenge is a block; 3 fresh challenges in an hour are a block, and known or spread-out ones are not; the captions lane's strike, set-aside and block; the old key is dropped; the dashboard and diagnose. Real slugs, video ids and gov_ids from the Vimeo drip's `state.json`; results and request lists are synthetic, in their real shapes. The two WO-2035 tests of the old rule were removed.
 
 **Needs.** No deploy (drip-only code). A pull of the drip worktree, a `state.json` edit with the Vimeo drip stopped, and a restart.
+
+## [Done 2026-12-23] WO-2046: a drip lane whose only work is held on purpose gets a gray light, not red
+
+**What was wrong.** On 2026-12-23 the dashboard gave two lanes a red light: "It had work but less than one free hour to do it in." In both, the lane's only work was something it is rightly not allowed to do yet.
+
+| Lane | Waiting | What held it |
+|---|---|---|
+| Vimeo | 1 | The one page was set aside after a try until 2026-12-25 08:08 (`vimeo|<slug>` in its `deferred_until`) |
+| Direct files | 1 | Its own copy of the tier-3 queue had no line it could take (38 lines: 2 fed or parked, 36 for the feed lane) |
+
+**What was found.** The brief said the direct line was really parked or fed. It was not. It was a Granicus line (Yazoo City) re-queued on `origin/main` by PR #2325 on 2026-12-22. The snapshot reads the queue from `origin/main`. The direct drip reads the copy in its own worktree (`~/rtr-deeplink-drip-worktree`, branch `drip-local`), and that copy was last updated 2026-12-19. So the line was real work, but the drip could not see it yet.
+
+**What changed.**
+
+| Change | Where |
+|---|---|
+| The Vimeo lane counts which waiting items it could take now: a page held by `vimeo|<slug>`, a tier-3 line held by `feed|<url>`, a robots.txt-disallowed video never | `vimeo_waiting()` |
+| The direct lane's `workable_now` is the drip's own count: `youtube_drip.direct_queue_summary()`, run on the drip worktree's queue file with the drip's own fed, parked and deferred lists. A new `not_in_drip_copy` counts lines on `origin/main` it could take that its copy lacks | `direct_drip_view()` |
+| With nothing it can take now and under one hour it could work, the light is gray: "Nothing it can do now." With an hour or more it could work, the grade stands (WO-2023's rule) | `nothing_now_light()` |
+| Diagnose reads the direct lane's quiet and idle hours as "waiting on purpose". When a line is on `origin/main` but not in the drip's copy, it says to bring the drip worktree up to main | `drip_diagnose.py` |
+
+**Result on the real state of 2026-12-23 (snapshot run into a scratch folder).** Vimeo: gray, "1 set aside after a try, the first back at 2026-12-25 08:08." Direct files: gray, "1 line it could take is on origin/main but not in the drip worktree's copy yet." The old "idle with work: add a log line" finding is gone.
+
+**Caution.** The drip worktree was four days behind `main`. Runbook rule 3 asks for a daily pull. Until it is pulled, the direct drip cannot take the Yazoo City line.
+
+**Tests.** 6 in `tests/test_drip_dashboard_snapshot.py`, 3 in `tests/test_drip_diagnose.py`. Built from the real slug, URLs and counts above; the other 36 queue lines are synthetic YouTube lines.
+
+**Needs.** No deploy (dashboard scripts only).

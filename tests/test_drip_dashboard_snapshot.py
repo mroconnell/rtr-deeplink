@@ -926,3 +926,110 @@ def test_wo2035_start_lines_are_parsed_and_graded():
     assert g["work_done"] == 2
     assert g["work_hours"] == 1.0
     assert g["eff"] == 0.83
+
+
+# ---- WO-2046: a lane whose only work is held on purpose is gray -----------
+# Shapes from the real state of 2026-12-23 08:09: the Vimeo drip's one
+# waiting page was set aside until 2026-12-25 08:08 (`vimeo|<slug>` in its
+# deferred_until), and the direct drip's own copy of the tier-3 queue held
+# 38 lines (1 parked, 1 fed, 36 for the feed lane) while origin/main held
+# one more, a Granicus line re-queued by PR #2325.
+
+WO2046_NOW = datetime(2026, 12, 23, 8, 9, 34)
+VIMEO_SLUG = (
+    "city-of-new-brunswick-nj-2021-12-29-new-brunswick-city-council-meeting-december"
+)
+PARKED = "https://hamden.org/boe-meeting-agendas-minutes-2020"
+FED = "https://files.example.org/fed-meeting.mp4"
+REQUEUED = "https://yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238"
+NO_GRADE = {"eff": None, "blocked_hours": 0.0}
+RED = (
+    "Graded on the last 24 hours. It had work but less than one free hour to do it in."
+)
+
+
+def test_wo2046_vimeo_page_set_aside_is_not_workable():
+    back = datetime(2026, 12, 25, 8, 8, 53).timestamp()
+    state = {"deferred_until": {f"vimeo|{VIMEO_SLUG}": back}}
+    kept = {snap.Q_VIMEO_PAGES: [VIMEO_SLUG]}
+    v = snap.vimeo_waiting(kept, state, WO2046_NOW.timestamp())
+    assert v == {"workable": 0, "held": 1, "back": back, "robots": 0}
+    colour, reason = snap.nothing_now_light(
+        "red",
+        RED,
+        used=NO_GRADE,
+        waiting=1,
+        workable=v["workable"],
+        note=snap.vimeo_wait_sentence(v),
+    )
+    assert colour == "gray"
+    assert reason.startswith("Nothing it can do now.")
+    assert "1 set aside after a try, the first back at 2026-12-25 08:08" in reason
+
+
+def test_wo2046_vimeo_deferral_that_ended_is_workable_and_stays_red():
+    # the same page once its set-aside time has passed: real work, so red
+    state = {"deferred_until": {f"vimeo|{VIMEO_SLUG}": WO2046_NOW.timestamp() - 60}}
+    v = snap.vimeo_waiting(
+        {snap.Q_VIMEO_PAGES: [VIMEO_SLUG]}, state, WO2046_NOW.timestamp()
+    )
+    assert v["workable"] == 1
+    assert snap.nothing_now_light(
+        "red", RED, used=NO_GRADE, waiting=1, workable=1, note="x"
+    ) == ("red", RED)
+
+
+def test_wo2046_a_graded_lane_keeps_its_grade():
+    # an hour or more it could work: the grade stands (WO-2023's rule)
+    assert snap.nothing_now_light(
+        "red",
+        "Working at only 10%.",
+        used={"eff": 0.1},
+        waiting=1,
+        workable=0,
+        note="x",
+    ) == ("red", "Working at only 10%.")
+
+
+def _drip_queue():
+    lines = [PARKED + "\t\t", FED + "\t\t"]
+    lines += [f"https://www.youtube.com/watch?v=AAAAAAAAA{i:02d}" for i in range(36)]
+    return lines
+
+
+def test_wo2046_direct_uses_the_drips_own_count_on_its_own_copy():
+    from scripts import youtube_drip as yd
+
+    state = {"fed": [FED], "direct_parked": [PARKED], "deferred_until": {}}
+    drip_lines = _drip_queue()
+    main_lines = drip_lines + [REQUEUED + "\t\tcity:ms:yazoo-city"]
+    view = snap.direct_drip_view(
+        drip_lines, main_lines, state, yd.direct_queue_summary, WO2046_NOW.timestamp()
+    )
+    # the drip's own "nothing waiting" numbers, from its own function
+    s = view["summary"]
+    assert (s["lines"], s["done"], s["feed_lane"], s["workable"]) == (38, 2, 36, 0)
+    assert view["workable"] == 0
+    assert view["not_in_copy"] == 1
+    note = snap.direct_nothing_sentence(view)
+    assert "38 lines, 2 already fed or parked, 36 for the feed lane." in note
+    assert "1 line it could take is on origin/main but not in the drip" in note
+    colour, reason = snap.nothing_now_light(
+        "red", RED, used=NO_GRADE, waiting=1, workable=view["workable"], note=note
+    )
+    assert colour == "gray" and reason.startswith("Nothing it can do now.")
+
+
+def test_wo2046_direct_line_in_the_drips_copy_is_workable():
+    from scripts import youtube_drip as yd
+
+    state = {"fed": [FED], "direct_parked": [PARKED], "deferred_until": {}}
+    lines = _drip_queue() + [REQUEUED + "\t\t"]
+    view = snap.direct_drip_view(
+        lines, lines, state, yd.direct_queue_summary, WO2046_NOW.timestamp()
+    )
+    assert view["workable"] == 1 and view["not_in_copy"] == 0
+
+
+def test_wo2046_direct_view_needs_the_drips_file():
+    assert snap.direct_drip_view(None, [], {}, lambda *a, **k: {}, 0.0) is None
