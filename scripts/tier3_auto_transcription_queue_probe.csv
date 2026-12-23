@@ -15557,3 +15557,5 @@ https://www.utah.gov/pmn/sitemap/notice/1100919.html,utah_pmn,head+ffprobe,6260.
 https://www.utah.gov/pmn/sitemap/notice/1101279.html,utah_pmn,head+ffprobe,5639.07,2026-08-14,90225152,1,accept,,0.90,2026-12-22T23:33:55+00:00,,0
 https://www.utah.gov/pmn/sitemap/notice/1101279.html,utah_pmn,head+ffprobe,5639.07,2026-08-14,90225152,1,accept,,1.01,2026-12-22T23:33:56+00:00,feed_tier3_auto_transcription,0
 https://yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.14,2026-12-22T23:33:59+00:00,,0
+https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.15,2026-12-23T06:33:34+00:00,,0
+https://yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.11,2026-12-23T06:33:37+00:00,,0
