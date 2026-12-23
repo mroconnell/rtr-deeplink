@@ -15561,3 +15561,4 @@ https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,
 https://yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.11,2026-12-23T06:33:37+00:00,,0
 https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.08,2026-12-23T14:22:25+00:00,,0
 https://yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.09,2026-12-23T14:22:28+00:00,,0
+https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.12,2026-12-23T23:31:59+00:00,,0
