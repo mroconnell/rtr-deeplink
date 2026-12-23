@@ -727,3 +727,80 @@ def test_wo2025_stale_vimeo_log_is_the_drip_waiting_on_purpose():
     findings = []
     dx.check_running(row, _drip(lines), datetime(2026, 12, 16, 10, 40), findings)
     assert findings[0]["suggested_action"].startswith("Check the process is alive")
+
+
+# ---- WO-2046: the direct lane with no line it can take ---------------------
+# Shapes from the real row of 2026-12-23 08:09: one line waiting on
+# origin/main, none the drip can take in its own copy of the queue (1
+# parked, 1 fed, 36 for the feed lane), no host or line set aside, and the
+# drip quiet since its one "waiting" line two days before.
+
+WAIT_LINE = (
+    "[2026-12-12 08:08:54] waiting  no lane has work -- direct: nothing"
+    " waiting: 38 queue lines, 2 already fed or parked, 36 for the feed lane"
+    " (YouTube or Vimeo); checking again every 15 min (next 2026-12-12 08:23)"
+)
+
+
+def _direct_nothing_row(**kw):
+    row = _lane(
+        snap.LANE_DIRECT,
+        light="gray",
+        light_reason="Nothing it can do now.",
+        waiting=1,
+        workable_now=0,
+        not_in_drip_copy=1,
+        deferred_hosts_now={},
+        lines_set_aside_now=0,
+        parked_in_queue=1,
+        last_log_line="2026-12-12 08:08:54",
+    )
+    row.update(kw)
+    return row
+
+
+def _direct_state():
+    return {
+        "direct_backlog_count": 1,
+        "direct_parked": ["https://hamden.org/boe-meeting-agendas-minutes-2020"],
+        "deferred_until": {},
+    }
+
+
+def test_wo2046_direct_with_nothing_it_can_take_is_waiting_on_purpose():
+    res = dx.run_checks(
+        _dashboard([_direct_nothing_row()]),
+        {"direct_drip": _drip([WAIT_LINE], _direct_state())},
+    )
+    checks = {x["check"]: x for x in res["findings"] if x["lane"] == snap.LANE_DIRECT}
+    assert "idle with work" not in checks  # was "long-term: add a log line"
+    stale = checks["stale log"]
+    assert stale["severity"] == "yellow"
+    assert "waiting on purpose" in stale["suggested_action"]
+    assert "Nothing in state.json explains" not in stale["suggested_action"]
+    idle = checks["idle with work: waiting on purpose"]
+    assert idle["kind"] == "one-off"
+    assert "Bring the drip worktree up to main" in idle["suggested_action"]
+    assert idle["evidence"]["numbers"]["not_in_drip_copy"] == 1
+
+
+def test_wo2046_direct_with_nothing_on_main_either_has_nothing_to_fix():
+    row = _direct_nothing_row(not_in_drip_copy=0)
+    res = dx.run_checks(
+        _dashboard([row]), {"direct_drip": _drip([WAIT_LINE], _direct_state())}
+    )
+    f = [
+        x for x in res["findings"] if x["check"] == "idle with work: waiting on purpose"
+    ]
+    assert len(f) == 1
+    assert f[0]["suggested_action"].endswith("Nothing to fix.")
+
+
+def test_wo2046_direct_with_a_line_it_can_take_is_still_idle_with_work():
+    row = _direct_nothing_row(workable_now=1, not_in_drip_copy=0, light="red")
+    res = dx.run_checks(
+        _dashboard([row]), {"direct_drip": _drip([WAIT_LINE], _direct_state())}
+    )
+    checks = {x["check"] for x in res["findings"]}
+    assert "idle with work" in checks
+    assert "idle with work: waiting on purpose" not in checks

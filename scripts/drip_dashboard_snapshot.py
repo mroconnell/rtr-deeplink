@@ -1467,6 +1467,132 @@ def direct_light(
     return colour, f"{reason} Now: {note}"
 
 
+def vimeo_waiting(kept: dict, state: dict, now_epoch: float) -> dict:
+    """WO-2046: the Vimeo lane's waiting items, split by whether its drip
+    could take one right now, by the drip's own keys in state.json's
+    deferred_until: `vimeo|<slug>` for a page (lane_vimeo) and
+    `feed|<url>` for a tier-3 Vimeo line (lane_feed). A robots.txt-
+    disallowed video is never taken: the drip only files it there.
+
+    {"workable": n, "held": n, "back": first epoch a held item returns or
+    None, "robots": n}."""
+    until = state.get("deferred_until") or {}
+    out: dict = {"workable": 0, "held": 0, "back": None, "robots": 0}
+    keys = [f"vimeo|{s}" for s in kept.get(Q_VIMEO_PAGES, [])]
+    keys += [f"feed|{u}" for u in kept.get(Q_T3_VIMEO, [])]
+    for key in keys:
+        t = float(until.get(key, 0) or 0)
+        if t > now_epoch:
+            out["held"] += 1
+            out["back"] = t if out["back"] is None else min(out["back"], t)
+        else:
+            out["workable"] += 1
+    out["robots"] = len(kept.get(Q_ROBOTS, []))
+    return out
+
+
+def vimeo_wait_sentence(v: dict) -> str:
+    """WO-2046: why the Vimeo lane has nothing it can take now."""
+    parts = []
+    if v["held"]:
+        parts.append(
+            f"{v['held']} set aside after a try, the first back at"
+            f" {datetime.fromtimestamp(v['back']):%Y-%m-%d %H:%M}"
+        )
+    if v["robots"]:
+        parts.append(f"{v['robots']} that robots.txt disallows (no drip takes them)")
+    return "Every waiting item is held on purpose: " + "; ".join(parts) + "."
+
+
+def direct_drip_view(
+    drip_lines: list[str] | None,
+    main_lines: list[str] | None,
+    state: dict,
+    summary_fn,
+    now_epoch: float,
+) -> dict | None:
+    """WO-2046: the direct lane's work as its own drip counts it.
+
+    The direct drip reads the queue file in its own checkout
+    (DRIP_WORKTREE), not origin/main, and decides "nothing waiting" with
+    youtube_drip.direct_queue_summary(). This runs that same function on
+    that same file, with the drip's own fed, parked and deferred_until.
+    `not_in_copy` counts lines on origin/main the drip could take that its
+    copy does not hold yet: they reach it once that worktree is brought up
+    to main (runbook rule 3). On 2026-12-23 the drip's copy was four days
+    behind and one re-queued line (PR #2325) was counted as workable here
+    while the drip logged "nothing waiting".
+
+    None when the function or the drip's file cannot be read."""
+    if summary_fn is None or drip_lines is None:
+        return None
+    from app.platforms.queue_probe import parse_queue_entry
+
+    def summary(lines: list[str]) -> dict:
+        return summary_fn(
+            lines,
+            fed=set(state.get("fed") or []),
+            parked=set(state.get("direct_parked") or []),
+            deferred_until=state.get("deferred_until") or {},
+            now=now_epoch,
+        )
+
+    def url_of(ln: str) -> str | None:
+        s = ln.strip()
+        return parse_queue_entry(s).url if s and not s.startswith("#") else None
+
+    own = summary(drip_lines)
+    have = {url_of(ln) for ln in drip_lines} - {None}
+    missing = [ln for ln in main_lines or [] if url_of(ln) and url_of(ln) not in have]
+    return {
+        "workable": own["workable"],
+        "summary": own,
+        "not_in_copy": summary(missing)["workable"] if missing else 0,
+    }
+
+
+def direct_nothing_sentence(view: dict) -> str:
+    """WO-2046: the drip's own "nothing waiting" numbers, plus any line on
+    origin/main its copy of the queue does not hold yet."""
+    s = view["summary"]
+    held = sum(s["host_held"].values()) + s["line_held"]
+    text = (
+        f"Its own copy of the queue has no line it can take now: {s['lines']}"
+        f" lines, {s['done']} already fed or parked, {s['feed_lane']} for the"
+        " feed lane" + (f", {held} set aside" if held else "") + "."
+    )
+    n = view["not_in_copy"]
+    if n:
+        one = n == 1
+        text += (
+            f" {n} line{'' if one else 's'} it could take"
+            f" {'is' if one else 'are'} on origin/main but not in the drip"
+            " worktree's copy yet; the drip takes"
+            f" {'it' if one else 'them'} once that worktree is brought up to"
+            " main."
+        )
+    return text
+
+
+def nothing_now_light(
+    colour: str, reason: str, *, used: dict, waiting: int | None, workable, note: str
+) -> tuple[str, str]:
+    """WO-2046: gray, not red, when every waiting item is one the lane is
+    rightly not allowed to take yet (set aside, parked, already fed) and it
+    had under one hour it could work. Before this the Vimeo lane (one page
+    set aside until 2026-12-25) and the direct lane (no line in its own
+    queue) were red: "It had work but less than one free hour to do it
+    in." With an hour or more it could work, the grade stands (as in
+    direct_light(), WO-2023): a deferral now does not hide a day's work."""
+    if not waiting or workable != 0 or used.get("eff") is not None:
+        return colour, reason
+    return (
+        "gray",
+        f"Nothing it can do now. {note} It had under one hour it could work,"
+        " so no grade.",
+    )
+
+
 def tier3_done_sets(
     yt_state: dict, vimeo_state: dict, direct_state: dict
 ) -> tuple[set, set]:
@@ -2108,6 +2234,22 @@ def main() -> int:
         now.timestamp(),
     )
     direct_workable = direct_now["workable"]
+    # WO-2046: what the direct drip itself sees, on the queue file it reads
+    try:
+        drip_qtext = (DRIP_WORKTREE / QUEUE_REL).read_text()
+    except OSError:
+        drip_qtext = None
+        problems.append("the direct drip's own copy of the tier-3 queue not read")
+    drip_view = direct_drip_view(
+        drip_qtext.splitlines() if drip_qtext is not None else None,
+        (qtext or "").splitlines(),
+        direct_state,
+        getattr(drip_mod, "direct_queue_summary", None),
+        now.timestamp(),
+    )
+    if drip_view is not None:
+        direct_workable = drip_view["workable"]
+    vimeo_now = vimeo_waiting(assigned["kept"], vimeo_state, now.timestamp())
     unlisted = residual_unlisted(
         stats.get("backlog_no_transcript") if stats else None, named_pages
     )
@@ -2607,7 +2749,19 @@ def main() -> int:
                     pacing=_pacing,
                     phrase=_phrase,
                 )
+                if drip_view is not None and colour != "gray":
+                    colour, reason = nothing_now_light(
+                        colour,
+                        reason,
+                        used=used,
+                        waiting=row["waiting"],
+                        workable=drip_view["workable"],
+                        note=direct_nothing_sentence(drip_view),
+                    )
                 row["workable_now"] = direct_workable
+                if drip_view is not None:
+                    # WO-2046: lines on origin/main its copy does not hold yet
+                    row["not_in_drip_copy"] = drip_view["not_in_copy"]
                 row["deferred_hosts_now"] = {
                     h: {
                         "lines": v["lines"],
@@ -2621,6 +2775,17 @@ def main() -> int:
                 }
                 row["lines_set_aside_now"] = direct_now["lines_held"]
                 row["parked_in_queue"] = queues_now.get(Q_T3_PARKED)
+            elif lane == LANE_VIMEO:
+                colour, reason = nothing_now_light(
+                    colour,
+                    reason,
+                    used=used,
+                    waiting=row["waiting"],
+                    workable=vimeo_now["workable"],
+                    note=vimeo_wait_sentence(vimeo_now),
+                )
+                row["workable_now"] = vimeo_now["workable"]
+                row["items_set_aside_now"] = vimeo_now["held"]
             if work_from is not None:
                 # WO-2004: when its work first waited (vimeo_audio_work_from)
                 row["work_waiting_since"] = work_from.strftime(TS_FMT)
