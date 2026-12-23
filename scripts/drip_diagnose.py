@@ -1343,6 +1343,42 @@ def check_queues(queues, lanes_by_name, history, big, findings):
         )
 
 
+def check_code(row, findings):
+    """WO-2047: the snapshot's code checks for a drip lane (the worktree
+    behind origin/main, or a drip still on old code), with how to fix it."""
+    for c in row.get("code_checks") or []:
+        numbers = {k: v for k, v in c.items() if k not in ("check", "reason")}
+        if c["check"] == "worktree behind main":
+            action = (
+                "The drip's self-update has not brought its worktree up to"
+                " main. Read the drips' alerts.log for the self-update ALERT:"
+                " it names what stopped it (a local edit, or a drip-local"
+                " branch with its own commits). Fix that, or pull main into"
+                " ~/rtr-deeplink-drip-worktree by hand (runbook rule 3, the"
+                " manual fallback), then restart the drips between jobs."
+            )
+        else:
+            action = (
+                "This drip runs older code than its worktree. A self-updating"
+                " drip restarts after its running Whisper job; if it has not,"
+                " restart it by hand between jobs (SIGTERM, then the same"
+                " command; runbook 'Start it'). A drip started before WO-2047"
+                " has no self-update: restart it once with the new code."
+            )
+        findings.append(
+            finding(
+                row["lane"],
+                c["check"],
+                "",
+                severity="yellow",
+                kind="one-off",
+                numbers=numbers,
+                examples=[c["reason"]],
+                action=action,
+            )
+        )
+
+
 def check_meta(meta, real_now, findings):
     rec = meta.get("reconcile") or {}
     if rec and not rec.get("equal", True):
@@ -1498,6 +1534,7 @@ def run_checks(
                 now,
                 findings,
             )
+            check_code(row, findings)
         check_lane_reporting(row, findings)
     for row in lanes:
         if row["lane"] == snap.LANE_RENDER:

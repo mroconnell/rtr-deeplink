@@ -55,6 +55,13 @@ was spent running a job or waiting out that gap after a start ("vimeo-audio
 START" lines). Time it waited out a longer gap (a turn with many requests),
 a Vimeo block, or an empty queue is left out.
 
+WO-2047 (old code): a drip's lanes turn yellow when the drip worktree lacks
+a commit of origin/main that is over BEHIND_LIMIT_HOURS (24) old, or when
+the process runs older code than the worktree: new code has waited over
+RESTART_PENDING_LIMIT_HOURS for its restart (from the drip's own code.json),
+or, for a drip with no code.json, its process started before the
+worktree's last change to code. `code_checks` on the lane row says which.
+
 It makes no request to YouTube or Vimeo: it installs
 scripts/youtube_fetch_guard before importing the drip's own line classifier.
 
@@ -1018,6 +1025,106 @@ def running_processes() -> dict[str, dict]:
     return found
 
 
+# WO-2047: a drip worktree this far behind origin/main, or new code waiting
+# this long for a drip's restart, turns that drip's lanes yellow.
+BEHIND_LIMIT_HOURS = 24.0
+RESTART_PENDING_LIMIT_HOURS = 6.0
+
+
+def read_code_stamp(folder: str) -> dict:
+    """WO-2047: the code.json a self-updating drip writes each turn (the
+    commit its code was loaded from). Its `ps` start time does not change
+    on a self-restart (os.execv keeps the pid), so this is the only record
+    of when the running code was loaded."""
+    try:
+        return json.loads((STATE_ROOT / folder / "code.json").read_text())
+    except Exception:
+        return {}
+
+
+def code_findings(
+    lag: dict,
+    stamp: dict,
+    started: str | None,
+    now_epoch: float,
+    *,
+    behind_limit: float = BEHIND_LIMIT_HOURS,
+    pending_limit: float = RESTART_PENDING_LIMIT_HOURS,
+) -> list[dict]:
+    """WO-2047: [{"check", "reason", numbers...}] for one drip process.
+      "worktree behind main"  the worktree lacks a commit of origin/main
+                              that is over `behind_limit` hours old
+      "old code running"      the process runs code older than the
+                              worktree's: new code has waited over
+                              `pending_limit` hours for its restart, or (a
+                              drip with no code.json, from before WO-2047)
+                              it started before the worktree's last change
+                              to code
+    `lag` is drip_self_update.worktree_lag(); `started` is the process's
+    "%Y-%m-%d %H:%M" start time from `ps` (None when not running)."""
+    out: list[dict] = []
+    hours = lag.get("behind_hours")
+    if lag.get("behind") and hours is not None and hours > behind_limit:
+        out.append(
+            {
+                "check": "worktree behind main",
+                "reason": f"The drip worktree is {lag['behind']} commits behind"
+                f" origin/main; the oldest one it lacks is {hours:.0f} hours old.",
+                "commits_behind": lag["behind"],
+                "behind_hours": hours,
+            }
+        )
+    if not started:
+        return out
+    try:
+        started_epoch = datetime.strptime(started, "%Y-%m-%d %H:%M").timestamp()
+    except ValueError:
+        return out
+    loaded = float(stamp.get("loaded_at") or 0)
+    if stamp and loaded >= started_epoch:
+        since = stamp.get("pending_since")
+        if stamp.get("restart_pending") and since:
+            waited = (now_epoch - float(since)) / 3600
+            if waited > pending_limit:
+                out.append(
+                    {
+                        "check": "old code running",
+                        "reason": f"It runs code from"
+                        f" {str(stamp.get('code_commit'))[:8]}; newer code has"
+                        f" waited {waited:.0f} hours for it to restart.",
+                        "code_commit": str(stamp.get("code_commit"))[:8],
+                        "hours_waiting": round(waited, 1),
+                    }
+                )
+        return out
+    changed = lag.get("last_code_change_at")
+    if changed and started_epoch < changed:
+        out.append(
+            {
+                "check": "old code running",
+                "reason": f"Its process started {started}, before the"
+                " worktree's last code change at "
+                f"{datetime.fromtimestamp(changed).strftime('%Y-%m-%d %H:%M')}.",
+                "started": started,
+                "last_code_change": datetime.fromtimestamp(changed).strftime(
+                    "%Y-%m-%d %H:%M"
+                ),
+            }
+        )
+    return out
+
+
+def code_light(colour: str, reason: str, found: list[dict]) -> tuple[str, str]:
+    """WO-2047: green or gray turns yellow; yellow and red keep their colour.
+    Each finding's reason is added to the light's reason."""
+    if not found:
+        return colour, reason
+    words = " ".join(f["reason"] for f in found)
+    if colour in ("green", "gray"):
+        return "yellow", words
+    return colour, f"{reason} {words}".strip()
+
+
 def read_state(folder: str) -> dict:
     try:
         return json.loads((STATE_ROOT / folder / "state.json").read_text())
@@ -1027,8 +1134,9 @@ def read_state(folder: str) -> dict:
 
 def git_show_main(rel: str) -> str | None:
     """The file as it is on origin/main (after a fetch, which changes no
-    working tree). The drip worktree's own copy is not updated while the
-    drips run, so it is not the current queue."""
+    working tree). The drip worktree's own copy can lag it (by up to an
+    hour since WO-2047's self-update, longer after a refused update), so
+    it is not the current queue."""
     r = subprocess.run(
         ["git", "-C", str(MAIN_REPO), "cat-file", "-p", f"origin/main:{rel}"],
         capture_output=True,
@@ -2382,6 +2490,16 @@ def main() -> int:
     def proc(word: str) -> dict:
         return running.get(word) or {}
 
+    # WO-2047: how far the drip worktree is behind origin/main (fetched
+    # above), for each drip's code check
+    try:
+        from scripts.drip_self_update import worktree_lag
+
+        lag = worktree_lag(DRIP_WORKTREE)
+    except Exception as e:
+        lag = {}
+        problems.append(f"drip worktree lag not read: {type(e).__name__}")
+
     def turns_capacity(word: str) -> float:
         sp = proc(word).get("spacing") or spacing_default
         return round(86400 / (sp + jitter / 2), 1)
@@ -2817,6 +2935,18 @@ def main() -> int:
                 light=colour,
                 light_reason=reason,
             )
+            # WO-2047: a worktree behind main, or a process on old code
+            found = code_findings(
+                lag,
+                read_code_stamp(folder),
+                proc(word).get("started") if is_running else None,
+                epoch_now,
+            )
+            if found:
+                row["light"], row["light_reason"] = code_light(
+                    row["light"], row["light_reason"], found
+                )
+                row["code_checks"] = found
             if lane in CAPPED_LANES:
                 # WO-2025: graded on downloads made, each one daily slot
                 row["work_done_label"] = (
@@ -2907,7 +3037,11 @@ def main() -> int:
             "since_restart_expected": "Work expected since the restart",
             "since_restart_efficiency": "Work done / work expected, since the restart",
             "light_window": "Which hours the light is graded on",
+            "code_checks": "Old code: worktree behind main, or a drip not"
+            " restarted on new code (WO-2047)",
         },
+        # WO-2047: the drip worktree against origin/main
+        "drip_worktree": {k: lag.get(k) for k in ("head", "behind", "behind_hours")},
         "reconcile": reconcile(queues, assigned, {Q_UNLISTED: unlisted}),
         "resting_rules": dict(resting_rules),
         "wanted_lists_read": sorted(wanted),

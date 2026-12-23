@@ -100,8 +100,37 @@ later. It does not exit. This is also routine.
    Mac must not run the daily caption job or any YouTube script.
 2. **Don't change the pacing.** Faster is how the daily job got blocked
    every morning. If it seems slow, that is the design.
-3. **Pull `main` once a day** so the feed lane sees new queue lines, and
-   run `advance` (below) so the queue file stays honest.
+3. **The drips pull `main` themselves (WO-2047); run `advance` (below)
+   once a day** so the queue file stays honest.
+   - **What happens on its own.** Between two turns, at most once an hour,
+     one of the three drips (whichever holds `~/.rtr/drip_update.lock`)
+     runs `git fetch origin main` in the drip worktree and fast-forwards
+     it. The probe CSV, which this Mac rewrites, comes out as main's lines
+     first, then every line only the local copy has; a row main removed
+     stays removed. The old local copy is saved in
+     `~/.rtr/drip_update_backups/` first. A tracked file whose local copy
+     is the same as main's is fine too. The queue files are read from disk
+     every turn, so new lines are used on the next turn.
+   - **New code.** When a `.py` file a drip imported changed (or a data
+     file under `app/`), that drip restarts itself with the same command.
+     It waits for a safe point: the end of a turn's wait, with no Whisper
+     job running. While it waits, no new Whisper job starts. The pid stays
+     the same, so `caffeinate -is` keeps the Mac awake. `drip.log` shows
+     `self-update: updating the worktree <old> -> <new>` before an update
+     and `self-update: restarting on new code <old> -> <new>` before a
+     restart, then a new `drip start` line with `code=<commit>`.
+   - **The ALERT case.** If the update needs anything more than a
+     fast-forward plus that CSV merge (another local edit, a staged
+     change, a `drip-local` with its own commits, a fast-forward git
+     refuses), nothing changes and the drip writes `!!! DRIP ALERT:
+     self-update refused: <why>` to `drip.log` and `alerts.log` (once a
+     day for the same reason). The dashboard turns the drips yellow once
+     the worktree is over 24 hours behind.
+   - **The manual fallback** (after an ALERT, or with `--no-self-update`):
+     in `~/rtr-deeplink-drip-worktree`, fix what the ALERT names, then
+     `git stash`, `git merge --ff-only origin/main`, rebuild the probe CSV
+     as main's lines plus every local-only line, `git stash drop`, and
+     restart the drips between jobs.
 4. **The audio lane shares the CPU** with any manual Whisper run on this
    Mac (a tier-3 batch never touches YouTube, so that is the only
    interaction). Start the drip with `--lanes captions,feed` during a big
@@ -166,9 +195,15 @@ Stop it with Ctrl-C; start it again the same way. It resumes.
 ## Once a day
 
 ```bash
-git pull
 .venv/bin/python scripts/youtube_drip.py advance
 ```
+
+(No `git pull` first since WO-2047: the drips keep the worktree on `main`,
+rule 3.) `advance` edits the queue file in the worktree, which the
+self-update counts as a local edit: it raises the ALERT and waits until the
+local copy matches main's. Once the advance PR has merged, run
+`git checkout -- scripts/tier3_auto_transcription_queue.txt` in the drip
+worktree and the next hourly update goes through.
 
 `advance` removes the queue lines the feed lane has already handled,
 tells the Archive the new remaining count, and folds the feed lane's
@@ -227,8 +262,9 @@ this Mac confirmed it runs the tolerant readers.
 **This Mac runs the drip from its own worktree, not its main checkout:
 `~/rtr-deeplink-drip-worktree`, branch `drip-local` (confirmed
 2026-09-23).** Pulling `main` in the main checkout does not update the
-drip. To update the drip, bring that worktree to the current `main`
-commit, then restart the drip. On 2026-09-23 it was 136 commits behind,
+drip. Since WO-2047 the drips update that worktree and restart themselves
+(rule 3); by hand, bring that worktree to the current `main` commit, then
+restart the drip. On 2026-09-23 it was 136 commits behind,
 and Ctrl-C (SIGINT) did not stop the drip; SIGTERM did. No diagnosis yet
 — note it if it happens again.
 
@@ -498,6 +534,7 @@ work it spent running a job or waiting out the gap after a start.
 --model-size small                         Whisper model for the audio lane (default: sized from RAM)
 --dry-run                                  do everything except write to the site
 --once                                     one step, then exit (for a quick check)
+--no-self-update                           WO-2047: no hourly fetch, no worktree update, no restart on new code (on by default; off with --once and --dry-run)
 ```
 
 ## Leads lane: where the identity guard reads (WO-1178)
