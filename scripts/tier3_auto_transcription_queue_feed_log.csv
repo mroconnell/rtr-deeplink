@@ -2582,3 +2582,5 @@ timestamp,url,tag,detail
 2026-12-22T23:33:52+00:00,https://www.utah.gov/pmn/sitemap/notice/1100919.html,OK,https://www.utah.gov/pmn/sitemap/notice/1100919.html -> /m/timpanogos-school-district-ut-2026-08-12-timpanogos-school-district-study-sessio
 2026-12-22T23:33:56+00:00,https://www.utah.gov/pmn/sitemap/notice/1101279.html,OK,https://www.utah.gov/pmn/sitemap/notice/1101279.html -> /m/aspen-peaks-school-district-ut-2026-08-13-aspen-peaks-school-district-study-sess
 2026-12-22T23:33:59+00:00,https://yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238,NOT-REACHABLE-FROM-GITHUB,hls-403: HLS master playlist returned HTTP 403 (https://yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238)
+2026-12-23T06:33:34+00:00,https://hamden.org/boe-meeting-agendas-minutes-2020,NOT-REACHABLE-FROM-GITHUB,hls-403: HEAD/ranged-GET on the media file returned HTTP 403 (https://hamden.org/boe-meeting-agendas-minutes-2020)
+2026-12-23T06:33:37+00:00,https://yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238,NOT-REACHABLE-FROM-GITHUB,hls-403: HLS master playlist returned HTTP 403 (https://yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238)
