@@ -130,6 +130,17 @@ WO-248, the feed lane appended straight to the tracked sidecar CSV live,
 hours ahead of that one daily commit, while `main` kept growing the same
 file through merged sweeps -- a merge conflict on every `git pull` on the
 drip Mac, append-only so nothing was lost, but hand-resolved every day.
+
+WO-2047 (2026-12-23): the one exception to "never rewrites a tracked file".
+Between turns, at most once an hour across the three drips, one of them
+fetches origin/main and fast-forwards this worktree, keeping the probe CSV's
+local-only lines (scripts/drip_self_update.py). Anything more than that
+raises an ALERT and changes nothing. The queue files are read from disk on
+every turn (lane_feed, lane_direct, needs_youtube_lines, lane_leads), so new
+lines are seen on the next turn with no restart. When a .py file this
+process imported changed (or a data file under app/), the drip restarts
+itself with os.execv at the next safe point: no Whisper job running, state
+saved. --no-self-update turns all of it off.
 """
 
 import argparse
@@ -166,6 +177,7 @@ load_dotenv()
 from app.platforms.base import UnsupportedPlatformError, detect_platform  # noqa: E402
 from app.platforms.queue_probe import DEFAULT_SIDECAR_PATH  # noqa: E402
 from app.platforms.youtube import YOUTUBE_CAPTIONS_DISABLED_MARKER  # noqa: E402
+from scripts import drip_self_update  # noqa: E402
 from scripts import youtube_fetch_guard  # noqa: E402
 
 logger = logging.getLogger("youtube_drip")
@@ -1693,6 +1705,23 @@ class Drip:
         self.audio_job_timeout = AUDIO_JOB_TIMEOUT_SECONDS
         self.audio_request_slots = AUDIO_REQUEST_SLOTS_PER_DAY
         self._audio_requests_cache: Optional[Tuple[float, List[dict]]] = None
+        # WO-2047: set when new code waits for a restart. No new Whisper job
+        # starts, so the running one ends and the drip reaches a safe point.
+        self.hold_new_jobs = False
+
+    def safe_to_restart(self) -> bool:
+        """WO-2047: no Whisper job running or waiting to be recorded, and no
+        early-woken Vimeo turn half done. Downloads and ingests happen inside
+        a tick, so between ticks none is running."""
+        return self._audio_task is None and self._turn_due_at is None
+
+    def _holding_for_restart(self, lane: str) -> bool:
+        if not self.hold_new_jobs:
+            return False
+        self._wait_notes[lane] = (
+            "no new Whisper job until the drip restarts on new code (WO-2047)"
+        )
+        return True
 
     # -- the YouTube gate (WO-1990)
     def _gate_wait_seconds(self) -> float:
@@ -2072,6 +2101,8 @@ class Drip:
         d = self.state.data
         queue = d.setdefault("vimeo_audio_queue", [])
         now = time.time()
+        if self._audio_task is None and self._holding_for_restart("vimeo-audio"):
+            return False, None
         if self._audio_task is not None:
             self._wait_notes["vimeo-audio"] = (
                 f"{len(queue)} queued, a Whisper job is running"
@@ -3147,6 +3178,8 @@ class Drip:
         d = self.state.data
         if self._audio_task is not None:
             return False, None  # Whisper is still busy with the last one
+        if self._holding_for_restart("audio"):
+            return False, None
         if d["today"].get("audio_downloads", 0) >= self.audio_per_day:
             return False, None
         if d["audio_blocked_until"] > time.time():
@@ -4118,6 +4151,7 @@ async def run(args) -> None:
     drip.fed_pages_csv = state_dir / "fed_pages.csv"
     drip.dead_videos_csv = state_dir / "dead_videos.csv"
     drip.alerts_path = state_dir / "alerts.log"
+    updater = make_self_updater(args, drip, state_dir)
     async with aiohttp.ClientSession() as session:
         if args.seed_audio_from_site:
             logger.info(
@@ -4154,7 +4188,8 @@ async def run(args) -> None:
                     e,
                 )
         logger.info(
-            "drip start: lanes=%s spacing=%.0fs audio/day=%d dry_run=%s state=%s%s",
+            "drip start: lanes=%s spacing=%.0fs audio/day=%d dry_run=%s state=%s%s"
+            " code=%s self-update=%s",
             ",".join(lanes),
             spacing,
             args.audio_per_day,
@@ -4166,6 +4201,8 @@ async def run(args) -> None:
             )
             if "vimeo" in lanes
             else "",
+            updater.code_commit[:8] if updater else "?",
+            "on" if updater else "off",
         )
         while True:
             sleep_for = await drip.safe_tick(session, status_csv, reraise=args.once)
@@ -4173,6 +4210,58 @@ async def run(args) -> None:
                 await drip.drain()
                 return
             await drip.sleep(sleep_for)
+            if updater is not None:
+                await between_turns(updater, drip)
+
+
+def make_self_updater(args, drip: "Drip", state_dir: Path):
+    """WO-2047: the self-update helper for a long-running drip, or None
+    (--no-self-update, --once, --dry-run, or not run from a worktree root)."""
+    if args.no_self_update or args.once or args.dry_run:
+        return None
+    if not drip_self_update.is_worktree_root(REPO_ROOT):
+        logger.warning(
+            "self-update off: %s is not the top of a git worktree", REPO_ROOT
+        )
+        return None
+    try:
+        return drip_self_update.SelfUpdater(
+            REPO_ROOT,
+            log=logger.info,
+            alert=drip._alert,
+            stamp_path=state_dir / "code.json",
+        )
+    except Exception as e:  # never stop the drip over this
+        logger.warning("self-update off: %s: %s", type(e).__name__, e)
+        return None
+
+
+async def between_turns(updater, drip: "Drip") -> None:
+    """WO-2047: after a turn's wait, before the next turn (the state was
+    saved at the end of the tick). Fetch and update at most once an hour
+    (one drip does it, under the shared lock); restart on new code only at
+    a safe point. While a Whisper job runs, no new one starts, so the
+    restart follows that job."""
+    try:
+        result = await asyncio.to_thread(updater.check)
+    except Exception as e:
+        logger.warning("self-update check failed: %s: %s", type(e).__name__, e)
+        return
+    if not result.restart:
+        drip.hold_new_jobs = False
+        return
+    if not drip.safe_to_restart():
+        if not drip.hold_new_jobs:
+            logger.info(
+                "self-update: new code at %s (%s); restarting after the running"
+                " Whisper job, no new job starts meanwhile",
+                result.head[:8],
+                ", ".join(result.restart[:5]),
+            )
+        drip.hold_new_jobs = True
+        return
+    drip.state.save()
+    updater.restart()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -4268,6 +4357,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--once", action="store_true", help="one scheduling step, then exit")
+    p.add_argument(
+        "--no-self-update",
+        action="store_true",
+        help=(
+            "WO-2047: do not fetch origin/main, update this worktree or "
+            "restart on new code (on by default for a long-running drip)"
+        ),
+    )
     return p
 
 

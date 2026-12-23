@@ -1,5 +1,64 @@
 # Backlog — done
 
+## [Done 2026-12-23] WO-2047: the drips keep their worktree on `main` and restart on new code
+
+**What happened.** The three drips (YouTube, Vimeo, direct) run
+`scripts/youtube_drip.py` from one worktree, `~/rtr-deeplink-drip-worktree`
+(branch `drip-local`). A person pulled `main` into it by hand. On
+2026-12-23 it was found 4 days behind `main`. Two things followed:
+
+- A queue line re-added on `main` was invisible to the direct drip: #2325
+  re-queued the Yazoo City MS Granicus meeting
+  (`yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238`). The direct
+  drip added it at 08:41 that morning, right after the hand pull.
+- The running processes kept old code for days after fixes merged. `ps`
+  that morning: the Vimeo drip had started 2026-12-19 13:15, the direct
+  drip 2026-12-21 08:08, the YouTube drip 2026-12-22 23:32.
+
+Every pull also conflicted on
+`scripts/tier3_auto_transcription_queue_probe.csv`, which the drip Mac
+rewrites locally. The hand fix was: keep main's lines plus every
+local-only line, then reset the file and drop the stash. That morning the
+local copy held 306 lines main lacked, and main had no line the local copy
+lacked; 4,048 of main's lines end in CRLF, the local copy's in LF.
+
+**Fix.** New `scripts/drip_self_update.py`, called by the drip between
+turns:
+
+- At most once an hour across the three drips, the one holding
+  `~/.rtr/drip_update.lock` (fcntl, non-blocking) fetches `origin/main` in
+  the worktree the script lives in and fast-forwards it. The probe CSV
+  becomes main's bytes unchanged, then each line the local copy added (in
+  neither the old commit's copy nor main's, line endings ignored). The old
+  copy is saved in `~/.rtr/drip_update_backups/`. A tracked file whose
+  local copy equals main's is accepted. Anything else (another local edit,
+  a staged change, a diverged `drip-local`, a fast-forward git refuses)
+  changes nothing and raises an ALERT, once a day per reason.
+- The queue files were already read from disk every turn (`lane_feed`,
+  `lane_direct`, `needs_youtube_lines`, `lane_leads`), so no change was
+  needed for new lines.
+- Each drip compares the worktree's HEAD with the commit its code was
+  loaded from. A changed `.py` it imported, or a data file under `app/`,
+  makes it hold new Whisper jobs and restart with `os.execv` at the next
+  safe point (after a turn's wait, no Whisper job running, state saved).
+  Checked 2026-12-23 with `pmset -g assertions`: on macOS `caffeinate -is
+  <cmd>` runs as a child of the pid it asserts for, and the assertion
+  stays across an execv of that pid.
+- Each drip writes `code.json` in its state folder (the commit it loaded).
+  `drip_dashboard_snapshot.py` turns a drip's lanes yellow when the
+  worktree lacks a `main` commit over 24 hours old, or new code has waited
+  over 6 hours for a restart, or (no `code.json`) the process started
+  before the worktree's last code change. `drip_diagnose.py` reports it as
+  a one-off with the fix.
+- `--no-self-update` turns it off; `--once` and `--dry-run` never update.
+
+**Verified.** `tests/test_drip_self_update.py` runs against a temporary
+origin, clone and worktree: fast-forward, the probe CSV merge (main's CRLF
+bytes kept, a row main removed stays removed), refusal on another local
+edit, a staged change, a diverged branch and an untracked-file collision
+(the probe file put back), the lock, the once-a-day ALERT, and a mocked
+execv.
+
 ## [Done 2026-12-14] WO-1997: Vimeo's human check on one video no longer pauses the whole Vimeo lane
 
 **What happened.** The Vimeo drip paused its whole lane (up to 4 hours)
