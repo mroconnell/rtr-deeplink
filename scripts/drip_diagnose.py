@@ -70,6 +70,7 @@ LANE_FOLDER = {
     snap.LANE_VIMEO: "vimeo_drip",
     snap.LANE_VIMEO_AUDIO: "vimeo_drip",
     snap.LANE_DIRECT: "direct_drip",
+    snap.LANE_RESTING: "direct_drip",  # WO-2048: runs in the direct process
 }
 # a YouTube block pauses the audio lane too (as in the snapshot)
 BLOCK_LANES = {
@@ -79,6 +80,8 @@ BLOCK_LANES = {
     # WO-2004: only a whole-process block pauses it (snap.BLOCK_ALSO)
     snap.LANE_VIMEO_AUDIO: {snap.LANE_VIMEO_AUDIO},
     snap.LANE_DIRECT: {snap.LANE_DIRECT},
+    # WO-2048: a direct block pauses the whole process (snap.BLOCK_ALSO)
+    snap.LANE_RESTING: {snap.LANE_RESTING},
 }
 # WO-2004: the deferred_until key prefixes each lane writes (youtube_drip:
 # "vimeo|<slug>", "vimeo-audio|<slug>", "direct|<url>", "direct-host|<host>"),
@@ -88,6 +91,7 @@ DEFER_PREFIXES = {
     snap.LANE_VIMEO: {"vimeo"},
     snap.LANE_VIMEO_AUDIO: {"vimeo-audio"},
     snap.LANE_DIRECT: {"direct", "direct-host"},
+    snap.LANE_RESTING: {"resting"},  # WO-2048: "resting|<slug>"
 }
 # scripts/youtube_drip.py DEFAULT_DIRECT_LOW_WATER: the direct drip waits
 # while Render has this many pages or more
@@ -1470,6 +1474,8 @@ def check_meta(meta, real_now, findings):
 def lane_triggered(row: dict) -> bool:
     if row["lane"] == snap.LANE_NONE:
         return False  # its queues are judged by "needs a lane"
+    if row.get("status") == "off":
+        return False  # WO-2048: a lane its drip was not started with
     light = row.get("light")
     return light in ("yellow", "red") or (light == "gray" and bool(row.get("waiting")))
 

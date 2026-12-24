@@ -1057,3 +1057,172 @@ def test_wo2046_direct_line_in_the_drips_copy_is_workable():
 
 def test_wo2046_direct_view_needs_the_drips_file():
     assert snap.direct_drip_view(None, [], {}, lambda *a, **k: {}, 0.0) is None
+
+
+# ---- WO-2048: the resting lane (Whisper on this Mac, direct process) -------
+# Synthetic: no real run of the lane exists yet. Each line is built in the
+# exact shape youtube_drip.py's lane_resting(), _reap_resting() and
+# _resting_refresh() write ("resting  %-8s %s   %s" for a job's end); the
+# slugs and gov_ids are made up.
+
+WO2048_NOW = datetime(2026, 12, 25, 8, 0, 0)
+WO2048_SINCE = WO2048_NOW - timedelta(hours=24)
+
+
+def _resting_end(ts: str, status: str, slug: str, detail: str) -> str:
+    return f"[{ts}] " + "resting  %-8s %s   %s" % (status.upper(), slug, detail)
+
+
+def _resting_start(ts: str, slug: str, gov: str, n: int) -> str:
+    return f"[{ts}] resting  START    {slug} ({gov}) -- try {n} of 2"
+
+
+def _wo2048_lines() -> list[str]:
+    return [
+        "[2026-12-24 09:00:00] drip start: lanes=direct,resting spacing=180s"
+        " audio/day=3 dry_run=False state=/x/direct_drip code=abcd1234"
+        " self-update=on",
+        "[2026-12-24 09:00:05] resting  queue rebuilt: 9 page(s) to try; left"
+        " out: 2 another lane's host, 1 government covered",
+        _resting_start("2026-12-24 09:00:06", "town-a-2026-11-03", "city:ks:a", 1),
+        _resting_end("2026-12-24 10:10:00", "ingested", "town-a-2026-11-03", "812"),
+        _resting_start("2026-12-24 10:10:01", "town-b-2026-10-01", "city:ks:b", 1),
+        _resting_end("2026-12-24 10:40:00", "skipped", "town-b-2026-10-01", "x"),
+        _resting_start("2026-12-24 10:40:01", "town-c-2026-09-09", "city:ks:c", 1),
+        _resting_end("2026-12-24 11:30:00", "failed", "town-c-2026-09-09", "y"),
+        _resting_start("2026-12-24 11:30:01", "town-d-2026-08-08", "city:ks:d", 1),
+        # this job raised: no outcome line, only the strike, and its slot
+        # was still used
+        "[2026-12-24 12:00:00] item failure 1/3 (resting job raised)"
+        " resting|town-d-2026-08-08: RuntimeError: boom",
+        _resting_start("2026-12-24 12:00:01", "town-e-2026-07-07", "city:ks:e", 1),
+        _resting_end("2026-12-24 13:00:00", "ingested", "town-e-2026-07-07", "z"),
+        _resting_start("2026-12-24 13:00:01", "town-f-2026-06-06", "city:ks:f", 1),
+        "[2026-12-24 13:05:00] waiting  no lane has work -- direct: nothing"
+        " waiting; resting: 3 queued, a Whisper job is running; checking"
+        " again every 15 min (next 2026-12-24 13:20)",
+        _resting_end("2026-12-24 14:00:00", "ingested", "town-f-2026-06-06", "z"),
+        "[2026-12-24 14:00:05] waiting  no lane has work -- direct: nothing"
+        " waiting; resting: 3 queued, daily cap of 6 used (resets at midnight);"
+        " checking again every 15 min (next 2026-12-24 14:15)",
+    ]
+
+
+def test_wo2048_default_cap_matches_the_drip():
+    from scripts import youtube_drip as yd
+
+    assert snap.DEFAULT_RESTING_PER_DAY == yd.RESTING_PER_DAY
+
+
+def test_wo2048_resting_lane_is_a_capped_wait_lane():
+    assert snap.LANE_RESTING in snap.CAPPED_LANES
+    assert snap.WAIT_LANES["resting"] == snap.LANE_RESTING
+    assert snap.QUEUE_LANE[snap.Q_RESTING_LOCAL] == snap.LANE_RESTING
+    # a direct block pauses the whole direct process, this lane too
+    assert snap.BLOCK_ALSO[("direct_drip", "blocked_until")] == snap.LANE_RESTING
+
+
+def test_wo2048_resting_lines_are_turns_slots_and_waits():
+    p = snap.parse_log(_wo2048_lines(), "direct_drip", WO2048_SINCE)
+    turns = [t for t in p["turns"] if t[1] == snap.LANE_RESTING]
+    assert [(t[3], t[4]) for t in turns] == [
+        ("done", "page:town-a-2026-11-03"),
+        ("skipped", "page:town-b-2026-10-01"),
+        ("failed", "page:town-c-2026-09-09"),
+        ("done", "page:town-e-2026-07-07"),
+        ("done", "page:town-f-2026-06-06"),
+    ]
+    # every START used one of the day's slots, the job that raised too
+    dl = [(t, i) for t, lane, i in p["downloads"] if lane == snap.LANE_RESTING]
+    assert len(dl) == 6
+    assert dl[3] == (datetime(2026, 12, 24, 11, 30, 1), "page:town-d-2026-08-08")
+    assert p["start_lanes"] == [
+        (datetime(2026, 12, 24, 9, 0, 0), ["direct", "resting"])
+    ]
+    # the queue-rebuilt line is not a turn
+    assert not any("queue" in t[4] for t in turns)
+
+    busy, capped = p["waits"]
+    assert snap.wait_note_idle("resting", busy["notes"]["resting"], busy) == ("", None)
+    assert snap.wait_note_idle("resting", capped["notes"]["resting"], capped) == (
+        "cap",
+        datetime(2026, 12, 25, 0, 0, 5),
+    )
+
+
+def test_wo2048_resting_waiting_notes():
+    def note(text: str):
+        w = snap.parse_wait_line(
+            "[2026-12-24 15:00:00] waiting  no lane has work -- resting:"
+            f" {text}; checking again every 15 min (next 2026-12-24 15:15)"
+        )
+        return snap.wait_note_idle("resting", w["notes"]["resting"], w)
+
+    assert note("queue empty") == ("empty", None)
+    assert note("4 queued, all set aside") == ("empty", None)
+    # a failed read of the Archive is not "nothing to do"
+    assert note(
+        "the Archive's resting list could not be read (tried again in 15 min)"
+    ) == ("", None)
+
+
+def test_wo2048_resting_lane_graded_on_its_daily_cap():
+    p = snap.parse_log(_wo2048_lines(), "direct_drip", WO2048_SINCE)
+    dl = [(t, i) for t, lane, i in p["downloads"] if lane == snap.LANE_RESTING]
+    caps = snap.cap_used_intervals([t for t, _ in dl], 6, WO2048_SINCE, WO2048_NOW)
+    # the 6th START, at 13:00:01, used the last slot until midnight
+    assert caps == [(datetime(2026, 12, 24, 13, 0, 1), datetime(2026, 12, 25))]
+    start = datetime(2026, 12, 24, 9, 0, 0)
+    g = snap.capped_grade(
+        downloads=dl,
+        cap=6,
+        start=start,
+        end=WO2048_NOW,
+        up_from=start,
+        up_to=WO2048_NOW,
+        blocked=[],
+        not_workable=[],
+        cap_intervals=caps,
+    )
+    # Dec 24: all 6 slots used. Dec 25: 8 hours it could work, 6 x 8 / 24
+    # = 2 expected, none started yet: 6 of 8 expected
+    assert (g["work_done"], g["expected"], g["eff"]) == (6, 8.0, 0.75)
+    assert g["repeats"] == 0
+
+
+def test_wo2048_resting_per_day_comes_from_the_process_line():
+    lanes, s = snap.parse_process_line(
+        "Thu Dec 24 09:00:00 2026 python -u scripts/youtube_drip.py run"
+        " --lanes direct,resting --resting-per-day 4"
+    )
+    assert lanes == ["direct", "resting"]
+    assert s["resting_per_day"] == 4.0
+    _, s = snap.parse_process_line(
+        "Thu Dec 24 09:00:00 2026 python scripts/youtube_drip.py --lanes direct"
+    )
+    assert s["resting_per_day"] is None
+
+
+def test_wo2048_resting_lane_off_unless_the_direct_drip_runs_it():
+    started = datetime(2026, 12, 24, 9, 0)
+    assert snap.resting_lane_on({"direct": {}, "resting": {}}, [])
+    # the direct drip runs without it: off, whatever an old start line says
+    assert not snap.resting_lane_on({"direct": {}}, [(started, ["direct", "resting"])])
+    # the direct drip stopped: its last start line says
+    assert snap.resting_lane_on({}, [(started, ["direct", "resting"])])
+    assert not snap.resting_lane_on({}, [(started, ["direct"])])
+    assert not snap.resting_lane_on({}, [])
+
+
+def test_wo2048_a_queued_resting_page_is_counted_in_one_queue_only():
+    ident = snap.page_identity("town-g-2026-05-05")
+    members = [
+        (snap.Q_RESTING, ident, "town-g-2026-05-05"),
+        (snap.Q_RESTING_LOCAL, ident, "town-g-2026-05-05"),
+        (snap.Q_RESTING, snap.page_identity("town-h"), "town-h"),
+    ]
+    out = snap.assign_once(members)
+    assert out["queues"][snap.Q_RESTING_LOCAL] == 1
+    assert out["queues"][snap.Q_RESTING] == 1
+    order = snap.PRECEDENCE
+    assert order.index(snap.Q_RESTING_LOCAL) < order.index(snap.Q_RESTING)

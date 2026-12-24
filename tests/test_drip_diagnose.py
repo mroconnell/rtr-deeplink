@@ -804,3 +804,29 @@ def test_wo2046_direct_with_a_line_it_can_take_is_still_idle_with_work():
     checks = {x["check"] for x in res["findings"]}
     assert "idle with work" in checks
     assert "idle with work: waiting on purpose" not in checks
+
+
+# ---- WO-2048: the resting lane ----------------------------------------------
+# Synthetic: hand-built rows in the shape the snapshot writes for the new
+# lane (no real run of it exists yet).
+
+
+def test_wo2048_resting_lane_reads_the_direct_drip():
+    assert dx.LANE_FOLDER[snap.LANE_RESTING] == "direct_drip"
+    assert dx.DEFER_PREFIXES[snap.LANE_RESTING] == {"resting"}
+
+
+def test_wo2048_resting_lane_that_is_off_is_not_checked():
+    off = _lane(snap.LANE_RESTING, status="off", light="gray", waiting=4)
+    assert not dx.lane_triggered(off)
+    on = _lane(snap.LANE_RESTING, light="gray", waiting=4)
+    assert dx.lane_triggered(on)
+
+
+def test_wo2048_resting_block_comes_from_a_direct_block_line():
+    line = (
+        f"{_ts(NOW - timedelta(hours=2))} BLOCK (blocked_until): sleeping 60 min"
+        " -- HTTP 429 from files.example.gov"
+    )
+    events = dx.block_events([line], "direct_drip", SINCE, NOW)
+    assert {e[2] for e in events} == {snap.LANE_DIRECT, snap.LANE_RESTING}
