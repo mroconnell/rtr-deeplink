@@ -149,7 +149,7 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
 Needs a human — dashboard, prod, or product call `[HUMAN]`  (38)
   [HUMAN] Deploy the Archive and worker, then post the WO-2042 bodies…
   [HUMAN] Run 10 group-C meetings from an office Mac: Render cannot…
-  [HUMAN] [WAIT] Deploy the Render worker so resting pages with video…
+  [WAIT] Count what the two extra-try rounds for resting pages brought…
   [HUMAN] Mint the three new Utah school districts (Lake Mountain,…
   [HUMAN] [WAIT] Delete the covered stuck YouTube pages only if they…
   [HUMAN] Retry the Drive meetings the direct drip wrongly logged dead…
@@ -971,11 +971,12 @@ of human step they need.
   - **Constraint**: one heavy job per office connection. None of these hosts is YouTube or Vimeo.
   - **History**: WO-2040.
 
-- **[HUMAN] [WAIT] Deploy the Render worker so resting pages with video get their one extra try, then count what came back (WO-2028, 2026-12-16).**
-  - **Issue**: the WO-2028 PR lets the batch top-up (`rtr-transcription-worker`, the one with `BULK_TOPUP_ENABLED`) fill its leftover slots with resting pages whose newest job failed and whose stored video Render may fetch: 133 pages on 2026-12-16 (`crud.list_second_chance_candidates()`). It is merged code only until the worker is deployed.
-  - **Impact**: 133 pages without a transcript wait up to 30 days each for their next ordinary retry while the workers run at a fraction of capacity.
-  - **Next action**: Ryan deploys `rtr-transcription-worker`. About two days later, re-run `/internal/transcription-backlog?include_resting=true` and count, for the 133, how many have a good transcript, how many failed again, and with what error. Then move this entry to `BACKLOG_DONE.md`.
-  - **Constraint**: each page gets one extra try only: any job made after `crud.SECOND_CHANCE_CUTOFF` (2026-12-17) ends it. YouTube, Vimeo, Viebit and PDF links are never offered. Pages resting after a completed try (97) or with no stored video (124) are not included.
+- **[WAIT] Count what the two extra-try rounds for resting pages brought back (WO-2028, WO-2050).**
+  - **Issue**: the batch top-up (`rtr-transcription-worker`, the one with `BULK_TOPUP_ENABLED`) fills leftover slots with resting pages whose newest job failed and whose stored video Render may fetch (`crud.list_second_chance_candidates()`). Round 1 (WO-2028) ran 2026-12-17 03:53-13:30 PT on about 130 pages. Round 2 (WO-2050, Ryan 2026-12-23: "one more round, then stop") moves `crud.SECOND_CHANCE_CUTOFF` to 2026-12-24 for the 111 pages still resting.
+  - **Impact**: pages without a transcript otherwise wait up to 30 days each for their next ordinary retry while the worker sits idle.
+  - **Next action**: about two days after the round-2 worker deploy, re-run `/internal/transcription-backlog?include_resting=true` and count, for the resting pages, how many have a good transcript, how many failed again, and with what error. Then move this entry to `BACKLOG_DONE.md`.
+  - **Constraint**: Ryan said stop after round 2: do not move the cutoff again without asking. The cutoff must be at or before the deploy time (see the comment above it). YouTube, Vimeo, Viebit and PDF links are never offered. Pages resting after a completed try or with no stored video are not included.
+  - **History**: WO-2028 (#2275), deployed 2026-12-17 (#2283); WO-2050.
 
 - **[HUMAN] Mint the three new Utah school districts (Lake Mountain, Aspen Peaks, Timpanogos) so their parked meetings can be queued (WO-2034, 2026-12-17).**
   - **Issue**: three lines in `scripts/tier3_long_meetings_deferred.txt` are Utah PMN notices for school districts created by the Alpine School District split (Lake Mountain, Aspen Peaks, Timpanogos). The registry has no row for any of them, so there is no real `gov_id` to send.

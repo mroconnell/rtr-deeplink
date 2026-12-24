@@ -11639,7 +11639,15 @@ async def find_auto_transcription_candidate() -> Optional[dict]:
 # ordinary cooldown above and never gets a second extra try. Pages that
 # start resting after this moment are not covered -- this is a one-time
 # catch-up, not a new rule.
-SECOND_CHANCE_CUTOFF = datetime(2026, 12, 17, tzinfo=timezone.utc)
+#
+# WO-2050 (2026-12-23): Ryan chose "one more round, then stop" for the
+# 111 pages still resting after the Dec 17 round. Moving the cutoff to
+# 2026-12-24 00:00 UTC gives every resting page with a fetchable video one
+# more try, whatever it got on Dec 17; the job that try makes is after the
+# new cutoff, so it again closes the door. The cutoff must stay at or
+# before the deploy time: a cutoff in the future would let a page made
+# eligible by a failed try be offered again on every pass until then.
+SECOND_CHANCE_CUTOFF = datetime(2026, 12, 24, tzinfo=timezone.utc)
 
 # Media the Render workers must never pick or fetch (WO-2028, widened to
 # every worker pick path by WO-2041): only the drip Mac fetches YouTube
