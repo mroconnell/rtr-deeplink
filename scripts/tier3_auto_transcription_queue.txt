@@ -31,3 +31,4 @@ https://vimeo.com/1253767107	https://www.espmediasn.com/columbia-township	us:cou
 https://vimeo.com/1243086369	https://www.espmediasn.com/city-of-reading	us:place:3965732
 https://www.youtube.com/watch?v=AumDIgXZnBc		rtr:ca:ns:municipality-of-the-county-of-pictou	Council meeting 2025-11-18
 https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
+https://corinthtx.new.swagit.com/videos/404242	https://corinthtx.new.swagit.com/videos/404242	us:place:4816696	City Council Workshop and Regular Session	2026-10-15	City Council
