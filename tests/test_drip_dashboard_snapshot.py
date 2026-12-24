@@ -330,6 +330,30 @@ def test_render_lane_is_graded_in_chunks_and_gray_when_starved():
     assert "209 chunks" in row["light_reason"]
 
 
+def test_render_lane_says_when_the_chunk_counter_fell_after_deletes():
+    """WO-2049: real numbers from the 2026-12-24 snapshot. The counter went
+    72,114 -> 71,839 after the 2026-12-23 Archive deletes; the row showed
+    "-275 chunks" and an efficiency of -0.15."""
+    stats = {
+        "active_jobs": 0,
+        "remaining_chunks_in_active_jobs": 0,
+        "cumulative_chunks_completed_all_time": 71_839,
+        "cumulative_jobs_completed_all_time": 5_921,
+    }
+    prev = {"render_chunks_completed_all_time": 72_114}
+    starved = snap.render_lane(
+        stats=stats, prev_counters=prev, waiting=4, had_work=True
+    )
+    assert starved["work_done_24h"] is None
+    assert starved["efficiency"] is None
+    assert starved["light"] == "gray"
+    assert "-275" not in starved["light_reason"]
+    assert "fell by 275" in starved["light_reason"]
+    full = snap.render_lane(stats=stats, prev_counters=prev, waiting=400, had_work=True)
+    assert full["work_done_24h"] is None and full["light"] == "gray"
+    assert full["light_reason"].startswith("The all-time chunk count fell by 275")
+
+
 def test_render_lane_with_a_full_queue_gets_a_real_light():
     stats = {
         "active_jobs": 2,
