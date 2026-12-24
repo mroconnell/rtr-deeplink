@@ -34,6 +34,11 @@ the daily launchd burst was blocked within 9-38 pages every morning):
             (GET /internal/youtube-audio-requests) go first, but take at
             most AUDIO_REQUEST_SLOTS_PER_DAY (1) of the daily downloads;
             see pick_audio_page().
+  resting   (WO-2048) Archive pages resting after failed Render jobs, on
+            hosts no other lane owns -> local Whisper via
+            transcribe_backlog_locally.process_one(), one job at a time,
+            --resting-per-day a day. Runs in the direct process
+            (--lanes direct,resting); see resting_lane_picks().
 
 leads     (WO-1027) one channel from the leads file per turn. A video that
             looks like a meeting is added as a page on the next turn
@@ -390,6 +395,25 @@ AUDIO_MAX_STRIKES = 3
 # value it keeps the page out of every requeue; the dashboard counts it
 # apart from the pages Whisper tried (drip_dashboard_snapshot mirrors it).
 AUDIO_DROPPED_COVERED = "dropped-covered"
+
+# WO-2048 (Ryan, 2026-12-24): the resting lane. Archive pages the Render
+# workers failed on and now rest after failed tries ("job_history" in
+# GET /internal/transcription-backlog?include_resting=true) are transcribed
+# by Whisper on this Mac, the path WO-2044's local runs proved (7 of 10
+# ingested). It runs in the direct process (--lanes direct,resting). Pages
+# another lane owns are left to it: YouTube (the audio lane requeues its
+# resting pages on start, WO-2005), Vimeo (the Vimeo lanes) and Viebit
+# (its media is CDN-gated for every plain client). Ryan's rule applies:
+# one page per government, none for a government already covered.
+RESTING_REFRESH_SECONDS = 6 * 3600
+# WO-2048: with pages queued, the list is read again before a job when it is
+# older than this, so a page the Render workers took up again (WO-2050's
+# extra-try round works the same resting pages) is not also done here.
+RESTING_RECHECK_BEFORE_JOB_SECONDS = 3600
+RESTING_RETRY_READ_SECONDS = 15 * 60
+RESTING_PER_DAY = 6
+RESTING_MAX_STRIKES = 2
+RESTING_OTHER_LANES = ("youtube", "vimeo", "viebit")
 
 # WO-1992: skip reasons that mean the page was dropped before any download.
 NO_DOWNLOAD_SKIP_PREFIXES = (
@@ -1525,6 +1549,11 @@ def _empty_state() -> dict:
         # is cached (see DIRECT_BACKLOG_CACHE_SECONDS) rather than
         # re-checked every tick.
         "direct_parked": [],
+        # WO-2048: the resting lane's queue, its results ({slug: status})
+        # and when the Archive was last read for it.
+        "resting_queue": [],
+        "resting_done": {},
+        "resting_checked_at": 0.0,
         "direct_backlog_count": 0,
         "direct_backlog_checked_at": 0.0,
         # WO-1175: per-item failure bookkeeping, keyed "lane|item".
@@ -1652,8 +1681,11 @@ class Drip:
         jitter: float = SPACING_JITTER_SECONDS,
         vimeo_audio_per_day: Optional[int] = VIMEO_AUDIO_DOWNLOADS_PER_DAY,
         vimeo_audio_gap: float = VIMEO_AUDIO_MIN_GAP_SECONDS,
+        resting_per_day: int = RESTING_PER_DAY,
     ):
         self.state = state
+        # WO-2048: the resting lane's daily cap of Whisper jobs.
+        self.resting_per_day = resting_per_day
         self.vimeo_audio_per_day = vimeo_audio_per_day
         # WO-2035: the Vimeo Whisper lane's limiter (see the constant).
         self.vimeo_audio_gap = vimeo_audio_gap
@@ -3167,6 +3199,166 @@ class Drip:
             self._engine = FasterWhisperEngine(model_size=size, cpu_threads=threads)
         return self._engine
 
+    async def _resting_refresh(self, session: aiohttp.ClientSession) -> bool:
+        """WO-2048: rebuild the resting queue from the Archive every
+        RESTING_REFRESH_SECONDS (RESTING_RECHECK_BEFORE_JOB_SECONDS when
+        pages are queued; it is called only before a job could start): the
+        resting backlog rows and the coverage list. A page that stopped resting leaves the queue (the Render
+        workers may take it again). False when the Archive could not be
+        read; it is read again RESTING_RETRY_READ_SECONDS later."""
+        from scripts import fetch_youtube_transcripts as fetch
+
+        d = self.state.data
+        now = time.time()
+        age = now - float(d.get("resting_checked_at") or 0)
+        due = RESTING_REFRESH_SECONDS
+        if d.get("resting_queue") and not d.get("resting_read_failed"):
+            due = RESTING_RECHECK_BEFORE_JOB_SECONDS
+        if age < due:
+            return not d.get("resting_read_failed")
+        try:
+            async with session.get(
+                f"{fetch._base_url()}/internal/transcription-backlog",
+                headers=fetch._headers(),
+                params={"include_resting": "true", "limit": "2000"},
+                timeout=aiohttp.ClientTimeout(total=300),
+            ) as r:
+                r.raise_for_status()
+                pages = (await r.json()).get("pages") or []
+            covered = await fetch_covered_gov_pages(session)
+        except Exception as e:
+            d["resting_checked_at"] = (
+                now - RESTING_REFRESH_SECONDS + RESTING_RETRY_READ_SECONDS
+            )
+            d["resting_read_failed"] = True
+            logger.warning("resting  could not read the Archive: %s", e)
+            return False
+        d["resting_read_failed"] = False
+        queue, counts = resting_lane_picks(pages, covered, d["resting_done"])
+        d["resting_queue"] = queue
+        d["resting_checked_at"] = now
+        left_out = ", ".join(f"{n} {why}" for why, n in sorted(counts.items()))
+        logger.info(
+            "resting  queue rebuilt: %d page(s) to try; left out: %s",
+            len(queue),
+            left_out or "none",
+        )
+        return True
+
+    async def lane_resting(
+        self, session: aiohttp.ClientSession
+    ) -> Tuple[bool, Optional[float]]:
+        """WO-2048 (Ryan, 2026-12-24): Whisper on this Mac for an Archive
+        page resting after failed Render jobs, one job at a time, at most
+        `resting_per_day` a day. Each page is tried once; a job that raises
+        or times out is tried RESTING_MAX_STRIKES times in all."""
+        d = self.state.data
+        d.setdefault("resting_queue", [])
+        d.setdefault("resting_done", {})
+        if self._audio_task is not None:
+            self._wait_notes["resting"] = (
+                f"{len(d['resting_queue'])} queued, a Whisper job is running"
+            )
+            return False, None
+        if self._holding_for_restart("resting"):
+            return False, None
+        cap = self.resting_per_day
+        if d["today"].get("resting_downloads", 0) >= cap:
+            self._wait_notes["resting"] = (
+                f"{len(d['resting_queue'])} queued, daily cap of {cap} used"
+                " (resets at midnight)"
+            )
+            return False, None
+        if not await self._resting_refresh(session):
+            self._wait_notes["resting"] = (
+                "the Archive's resting list could not be read (tried again in 15 min)"
+            )
+            return False, None
+        picked = d.setdefault("audio_picked_today", [])
+        page = next(
+            (
+                p
+                for p in d["resting_queue"]
+                if p["slug"] not in d["resting_done"]
+                and f"resting|{p['slug']}" not in picked
+                and not self.state.is_deferred(f"resting|{p['slug']}")
+            ),
+            None,
+        )
+        if page is None:
+            n = len(d["resting_queue"])
+            self._wait_notes["resting"] = (
+                f"{n} queued, all set aside" if n else "queue empty"
+            )
+            return False, None
+        from scripts import transcribe_backlog_locally as tbl
+
+        key = f"resting|{page['slug']}"
+        self.state.bump("resting_downloads")
+        picked.append(key)
+        tries = d.get("strikes", {}).get(key, 0)
+        logger.info(
+            "resting  START    %s (%s) -- try %d of %d",
+            page["slug"],
+            page.get("gov_id"),
+            tries + 1,
+            RESTING_MAX_STRIKES,
+        )
+
+        async def job():
+            try:
+                return await asyncio.wait_for(
+                    tbl.process_one(
+                        session,
+                        self._get_engine(),
+                        page,
+                        dry_run=self.dry_run,
+                        chunk_seconds_override=None,
+                        promote=True,
+                    ),
+                    timeout=self.audio_job_timeout,
+                )
+            except asyncio.TimeoutError:
+                return None
+
+        self._audio_task = asyncio.create_task(job())
+        self._audio_job = (page, "resting")
+        self.current_item = None
+        return True, None
+
+    def _reap_resting(self, task: "asyncio.Task", page: dict) -> Optional[float]:
+        """WO-2048: record a finished resting-lane job."""
+        d = self.state.data
+        slug = page["slug"]
+        key = f"resting|{slug}"
+        self.current_item = key
+        if task.cancelled():
+            return None
+        exc = task.exception()
+        result = None if exc is not None else task.result()
+        if exc is not None or result is None:
+            what = "resting job raised" if exc is not None else "resting job timed out"
+            detail = (
+                f"{type(exc).__name__}: {exc}"
+                if exc is not None
+                else f"over {self.audio_job_timeout / 3600:.0f}h"
+            )
+            self._item_failed(what, detail, RESTING_MAX_STRIKES + 1)
+            if d.get("strikes", {}).get(key, 0) >= RESTING_MAX_STRIKES:
+                d["resting_done"][slug] = "failed"
+                self.state.clear_strikes(key)
+                self.state.bump("resting_failed")
+                logger.info("resting  FAILED   %s   %s", slug, detail[:180])
+            return None
+        status = result["status"]
+        detail = " ".join(str(result.get("detail") or "").split())
+        d["resting_done"][slug] = status
+        d["resting_queue"] = [p for p in d["resting_queue"] if p["slug"] != slug]
+        self.state.clear_strikes(key)
+        self.state.bump(f"resting_{status}")
+        logger.info("resting  %-8s %s   %s", status.upper(), slug, detail[:180])
+        return None
+
     async def lane_audio(
         self, session: aiohttp.ClientSession
     ) -> Tuple[bool, Optional[float]]:
@@ -3287,6 +3479,8 @@ class Drip:
         self._audio_job = None
         if source == "vimeo":
             return self._reap_vimeo_audio(task, page)
+        if source == "resting":
+            return self._reap_resting(task, page)
         d = self.state.data
         self.current_item = f"audio|{page['slug']}"
         if task.cancelled():
@@ -3535,6 +3729,8 @@ class Drip:
         # those at all.
         if "direct" in self.lanes:
             order.append(self.lane_direct)
+        if "resting" in self.lanes:
+            order.append(self.lane_resting)
         if "audio" in self.lanes:
             order.append(self.lane_audio)
         if "leads" in self.lanes:
@@ -3714,10 +3910,14 @@ def check_lane_mix(lanes: Tuple[str, ...]) -> None:
     vimeo each run alone (vimeo with its own feed lane), so a slow or failing
     one cannot hold up the gate."""
     s = set(lanes)
-    if "direct" in s and s != {"direct"}:
+    if "resting" in s and "direct" not in s:
         raise SystemExit(
-            "--lanes direct must run on its own, as its own process "
-            "(it does not use the YouTube gate)"
+            "--lanes resting runs in the direct process (--lanes direct,resting)"
+        )
+    if "direct" in s and not s <= {"direct", "resting"}:
+        raise SystemExit(
+            "--lanes direct must run on its own (optionally with resting), "
+            "as its own process (it does not use the YouTube gate)"
         )
     if "vimeo" in s and not s <= {"vimeo", "feed"}:
         raise SystemExit(
@@ -3906,6 +4106,73 @@ def vimeo_audio_item(page: dict) -> dict:
     if page.get("gov_id"):
         item["gov_id"] = page["gov_id"]
     return item
+
+
+def resting_lane_picks(
+    pages: List[dict],
+    covered: Dict[str, List[str]],
+    done: Dict[str, str],
+) -> Tuple[List[dict], Dict[str, int]]:
+    """WO-2048: (queue, counts) for the resting lane from the Archive's
+    backlog rows. A page is queued when it rests after failed Render jobs
+    (rule "job_history"; a "local_transcript" page was already tried on a
+    Mac), no other lane owns its host (RESTING_OTHER_LANES), it has a real
+    gov_id, that government is not covered, and no earlier page of the same
+    government is queued. A page this lane already tried (`done`) is never
+    queued again. counts says how many pages each reason left out."""
+    from urllib.parse import urlparse
+
+    queue: List[dict] = []
+    counts: Dict[str, int] = {}
+    govs: set = set()
+
+    def skip(reason: str) -> None:
+        counts[reason] = counts.get(reason, 0) + 1
+
+    for p in pages:
+        resting = p.get("resting") or {}
+        slug = p.get("slug")
+        if not resting or not slug:
+            continue
+        if resting.get("rule") != "job_history":
+            skip("already tried on a Mac")
+            continue
+        if slug in done:
+            skip("tried by this lane")
+            continue
+        hosts = " ".join(
+            (urlparse(u or "").hostname or "")
+            for u in (p.get("video_url"), p.get("source_url_normalized"))
+        ).lower()
+        platform = str(p.get("platform") or "").lower()
+        if any(w == platform or w in hosts for w in RESTING_OTHER_LANES):
+            skip("another lane's host")
+            continue
+        gov = p.get("gov_id")
+        if not gov or gov.startswith("rtr:unknown"):
+            skip("no government")
+            continue
+        if gov in covered:
+            skip("government covered")
+            continue
+        if gov in govs:
+            skip("second page of a government")
+            continue
+        govs.add(gov)
+        item = {
+            k: p.get(k)
+            for k in (
+                "slug",
+                "platform",
+                "external_id",
+                "source_url_normalized",
+                "video_url",
+                "video_format",
+            )
+        }
+        item["gov_id"] = gov
+        queue.append(item)
+    return queue, counts
 
 
 async def fetch_covered_gov_pages(
@@ -4145,6 +4412,7 @@ async def run(args) -> None:
         direct_low_water=args.direct_low_water,
         vimeo_audio_per_day=args.vimeo_audio_per_day,
         vimeo_audio_gap=args.vimeo_audio_gap_seconds,
+        resting_per_day=args.resting_per_day,
     )
     drip.vimeo_coverage_path = state_dir / "vimeo_coverage.json"
     drip.audio_coverage_path = state_dir / "audio_coverage.json"
@@ -4297,8 +4565,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--lanes",
         default="captions,feed,audio",
         help=(
-            "comma-separated subset of captions,feed,audio,leads,vimeo,direct "
-            "-- vimeo (WO-1147) and direct (WO-1168) are opt-in and NOT in "
+            "comma-separated subset of captions,feed,audio,leads,vimeo,direct,"
+            "resting -- vimeo (WO-1147), direct (WO-1168) and resting (WO-2048,"
+            " with direct only) are opt-in and NOT in "
             "the default, since each is a new lane Ryan should add "
             "explicitly the first time it's wanted (e.g. "
             "--lanes captions,feed,audio,vimeo,direct)"
@@ -4314,6 +4583,15 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     p.add_argument("--audio-per-day", type=int, default=AUDIO_DOWNLOADS_PER_DAY)
+    p.add_argument(
+        "--resting-per-day",
+        type=int,
+        default=RESTING_PER_DAY,
+        help=(
+            "resting lane only (WO-2048): Whisper jobs a day for Archive pages"
+            f" resting after failed Render jobs (default {RESTING_PER_DAY})"
+        ),
+    )
     p.add_argument(
         "--vimeo-audio-gap-seconds",
         type=float,

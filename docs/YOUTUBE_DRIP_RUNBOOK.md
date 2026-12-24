@@ -51,7 +51,15 @@ Vimeo lines).
 |---|---|---|
 | YouTube | `--lanes captions,feed,audio,leads` | `~/.rtr/youtube_drip/` |
 | Vimeo | `--lanes vimeo,feed` | `~/.rtr/vimeo_drip/` |
-| Non-YouTube adds | `--lanes direct` | `~/.rtr/direct_drip/` |
+| Non-YouTube adds, and Whisper for resting pages | `--lanes direct,resting` | `~/.rtr/direct_drip/` |
+
+The `resting` lane (WO-2048) runs only in the direct process. It takes
+Archive pages that rest after failed Render jobs, on hosts no other lane
+owns (not YouTube, Vimeo or Viebit), and runs Whisper on this Mac: one job
+at a time, `--resting-per-day` (default 6) a day, one page per government,
+none for a government already covered. Each page is tried once (twice if
+the job raises or times out); results are in `resting_done` in the state
+file.
 
 The Vimeo and `direct` processes install `youtube_fetch_guard`, so they
 make no YouTube request. A `direct` line that turns out to embed YouTube is
