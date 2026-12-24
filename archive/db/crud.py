@@ -284,7 +284,11 @@ _VIMEO_PERMANENT_TRANSCRIPT_FAILURE_MARKERS = (_VIMEO_NO_CAPTIONS_CONFIRMED_MARK
 #
 # Written by hand, via POST /internal/pages/{slug}/video-status
 # (transcript_marker), only after the source was checked. Use the full
-# warning text below so readers see a sentence, not a fragment.
+# warning text below so readers see a sentence, not a fragment. Since
+# WO-2051 the "no sound" note is also added by both transcription paths,
+# when coverage_check.recording_is_silent() finds every sample silent
+# (app/platforms/coverage_check.py holds a copy of its text; a test checks
+# the two match).
 _NO_SOUND_MARKER = "recording has no sound at the source"
 _SOURCE_UNAVAILABLE_MARKER = "video source is no longer available"
 NO_SOUND_WARNING = (
@@ -12015,6 +12019,7 @@ async def report_chunk_result(
     chunk_index: Optional[int] = None,
     finished_transcript_warnings: Optional[list] = None,
     source_ended: bool = False,
+    recording_silent: bool = False,
 ) -> dict:
     """Called by the worker after attempting one chunk. On success, appends
     already-offset segments and advances progress; if that was the last
@@ -12068,6 +12073,12 @@ async def report_chunk_result(
     _source_ends_in_chunk()), so this successful chunk is the last one
     there will ever be. The job's total_chunks is cut to match and the job
     finishes now, instead of failing the chunks after it on every try.
+
+    `recording_silent` (WO-2051, default False): the worker sampled the
+    whole recording and every sample is silent (coverage_check.
+    recording_is_silent()). The job finishes now, whatever chunks are left,
+    and the new version carries NO_SOUND_WARNING. The note is only added
+    when there is no transcript text.
     """
     async with async_session() as session:
         job = await session.get(TranscriptionJob, job_id)
@@ -12139,7 +12150,7 @@ async def report_chunk_result(
         )
         job.partial_segments = [*kept_previous, *(shifted_segments or [])]
         job.chunks_completed += 1
-        if source_ended and not job.chunk_plan:
+        if recording_silent or (source_ended and not job.chunk_plan):
             job.total_chunks = job.chunks_completed
 
         if job.chunks_completed >= job.total_chunks:
@@ -12172,6 +12183,8 @@ async def report_chunk_result(
                 kept_notes = [
                     w for w in (previous_warnings or []) if _NO_SOUND_MARKER in w
                 ]
+                if recording_silent and not kept_notes:
+                    kept_notes = [NO_SOUND_WARNING]
             version = TranscriptVersion(
                 meeting_page_id=job.meeting_page_id,
                 language=language,

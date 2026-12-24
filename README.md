@@ -1517,6 +1517,16 @@ number of concurrent worker processes.
    next chunk. Checkpointed after every chunk specifically so a worker
    restart or redeploy loses at most one in-flight chunk, never the whole
    job.
+   **A recording with no sound is not transcribed (WO-2051).** When the
+   first chunk is silent, the worker reads 30-second samples across the
+   whole recording (at least five, at most five minutes apart). If every
+   one can be read and is under -60 dB, the job ends there and the page
+   says the recording has no sound at the source, so it is retried after
+   180 days, not 30. A job that ran and found no speech gets the same
+   check before it gets that note. An unreadable sample never counts as
+   silence. The shared rule is `coverage_check.recording_is_silent()`,
+   also used by `scripts/transcribe_backlog_locally.py`.
+   `RTR_SILENCE_CHECK=0` switches it off.
 4. **Completion** — the finished transcript becomes a new
    `TranscriptVersion` (`source="transcribed"`, language detected from its
    own real text the same way every scraped-caption adapter already does)

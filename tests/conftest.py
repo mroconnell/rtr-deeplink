@@ -60,6 +60,9 @@ os.environ.setdefault("CLERK_PUBLISHABLE_KEY", "pk_test_fake_for_tests")
 # passes through a registered finder. Tests of the check itself switch it
 # on with monkeypatch and inject a fake probe.
 os.environ.setdefault("RTR_PARTIAL_TRANSCRIPT_CHECK", "0")
+# WO-2051: same reason. The silent-recording check would run ffmpeg on every
+# fake chunk; tests/test_silent_recording_check.py switches it on.
+os.environ.setdefault("RTR_SILENCE_CHECK", "0")
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 

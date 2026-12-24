@@ -44,7 +44,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import os
+from pathlib import Path
 from typing import Awaitable, Callable, Optional, Sequence
 
 from . import media_probe
@@ -330,6 +332,110 @@ async def no_audio_after(
                 media_url,
             )
             return False
+    return True
+
+
+# --- A recording with no sound at all (WO-2051) ---------------------------
+#
+# Some recordings are silent from start to end at the source. Transcribing
+# one costs the whole job and yields nothing: job 15057 (a Yazoo City MS test
+# clip, 2026-12-23) spent about 19 minutes on 24 chunks at -87 dB.
+#
+# Byte-identical to archive/db/crud.py's NO_SOUND_WARNING: nothing here may
+# import from archive/, so tests/test_silent_recording_check.py checks the
+# two match.
+NO_SOUND_WARNING = (
+    "This recording has no sound at the source: every part we checked is "
+    "silent, so there is nothing to transcribe."
+)
+SILENCE_MIN_SAMPLES = 5
+# A long recording gets more than five samples. Five spread over a 4-hour
+# file sit 48 minutes apart, so a 20-minute meeting before hours of dead air
+# would fall between them and be labelled silent.
+SILENCE_MAX_SAMPLE_GAP_SECONDS = 300.0
+
+
+def silence_check_enabled() -> bool:
+    return os.environ.get("RTR_SILENCE_CHECK", "1") != "0"
+
+
+def silence_sample_points(duration_seconds: float) -> list[float]:
+    """Centres of the 30-second samples, evenly spread over the recording:
+    at least five, and never more than five minutes apart. The middle comes
+    first: a recording with sound is most likely to have it there, and the
+    first sample with sound ends the check."""
+    count = max(
+        SILENCE_MIN_SAMPLES,
+        math.ceil(duration_seconds / SILENCE_MAX_SAMPLE_GAP_SECONDS),
+    )
+    points = [duration_seconds * (i + 0.5) / count for i in range(count)]
+    middle = points.pop(count // 2)
+    return [middle, *points]
+
+
+async def recording_is_silent(
+    media_url: Optional[str],
+    *,
+    duration_seconds: Optional[float],
+    source_page_url: str,
+    chunk_plan: Optional[Sequence[dict]] = None,
+    first_chunk_path: Optional[Path] = None,
+) -> bool:
+    """True only when every sample across the whole recording was read and
+    every one is silent (`media_probe.is_silent_mean_volume()`, -60 dB).
+    Used by both transcription paths: `worker/main.py` and `scripts/
+    transcribe_backlog_locally.py`.
+
+    An unreadable sample, an unknown length, or any error gives False: no
+    reading is not a finding, and the job then runs as it always did.
+
+    `first_chunk_path` is the first chunk's audio, already on local disk.
+    When given, it is measured first, and if it has sound the answer is
+    False with no network request. So an ordinary meeting pays one local
+    decode. A silent first chunk alone proves nothing (a meeting can open
+    with a long wait), so the rest is then sampled.
+
+    `media_url` may be a local file. For a multi-clip meeting pass
+    `chunk_plan`; each sample is mapped onto the clip that holds it."""
+    if not silence_check_enabled() or not duration_seconds or duration_seconds <= 0:
+        return False
+    try:
+        if first_chunk_path is not None:
+            _decodable, volume = await media_probe._mean_volume_db(first_chunk_path)
+            if not media_probe.is_silent_mean_volume(volume):
+                return False
+        points = silence_sample_points(duration_seconds)
+        for point in points:
+            start = max(0.0, point - media_probe.TAIL_SILENCE_SAMPLE_SECONDS / 2)
+            read_url, read_start = media_url, start
+            if chunk_plan:
+                located = media_probe.media_position_in_chunk_plan(chunk_plan, start)
+                read_url, read_start = located if located else (None, start)
+            if not read_url:
+                return False
+            volume = await media_probe.sample_mean_volume_db(
+                read_url, start=read_start, source_page_url=source_page_url
+            )
+            if not media_probe.is_silent_mean_volume(volume):
+                logger.info(
+                    "Silence check of %s: %s at %.0fs -- not a silent recording",
+                    source_page_url,
+                    "no reading" if volume is None else f"{volume:.1f} dB",
+                    start,
+                )
+                return False
+    except Exception:
+        logger.warning(
+            "Silence check of %s failed -- treating it as not silent",
+            source_page_url,
+            exc_info=True,
+        )
+        return False
+    logger.info(
+        "Silence check of %s: all %d samples are silent -- no sound at the source",
+        source_page_url,
+        len(points),
+    )
     return True
 
 
