@@ -113,7 +113,8 @@ run picks up those corrected inputs automatically. The publishing agent
 must rerun the source-of-truth pipeline and review its output rather than
 trust another session's claims about production writes. Research repairs
 are separate from the read-only production export; this refresh does not
-itself change production or repair `jurisdiction_coverage.csv`.
+itself change production, and it changes `jurisdiction_coverage.csv` only
+when run with `--write-research` (the daily run does; see below).
 
 #### Sources and interpretation
 
@@ -165,14 +166,30 @@ itself change production or repair `jurisdiction_coverage.csv`.
 - A scheduled task ("Daily coverage registry refresh", 7:09 local, runs
   while the desktop app is open) refreshes it, republishes the hosted
   page, and commits the outputs. Both scheduled and manual refreshes follow
-  the required procedure above. **`jurisdiction_coverage.csv`'s own `transcribed` column drifts
-  from the Archive** (pages get deleted or re-keyed, and nothing else
-  writes it back) — `research/refresh_transcribed_flag.py` (WO-301,
-  2026-09-12) corrects it against a fresh archive-inventory export and
-  is a separate research repair, not an extra required refresh command;
-  see that script's own docstring and
-  `ENUMERATION_METHODS.md` §311 for the join rules and the caution on
-  its `queued`/`parked` columns undercounting shared-host queue lines.
+  the required procedure above. **The daily run also passes
+  `--write-research`**, which keeps the `transcribed` and `queued` columns
+  of `jurisdiction_coverage.csv` in step with the Archive and the tier-3
+  queue, through `research/refresh_transcribed_flag.py` (WO-301; it clears
+  marks as well as adding them since 2026-12-23). The rules:
+  - It marks a row `transcribed` when the government has an Archive page.
+  - It clears `transcribed` when the government's last page is gone: a
+    registry committed in the last 30 days shows a page, and today's
+    inventory shows none. The government can then be searched again.
+  - It clears `queued` when the government is not in the queue on
+    `origin/main` and the mark is at least 7 days old. With no Archive
+    page, YouTube/Vimeo rows and governments on a drip lead list keep the
+    mark, because the drip Mac has its own queues.
+  - It clears nothing if the inventory looks cut off (under 98% of the
+    last run's pages). If more than 25 rows would lose one mark, it clears
+    none of them for that mark and prints `NOT CLEARING`. A person must
+    then check why and rerun with a higher `--max-clear`. After a bulk page
+    delete, do this within 30 days, or the page history runs out and the
+    rows stay marked.
+  - It is skipped if the research file has uncommitted edits.
+  - Every cleared mark is listed in `research/cleared_reasons_<date>.csv`.
+  See the script's docstring and `ENUMERATION_METHODS.md` §311 for the join
+  rules and the caution on `queued`/`parked` undercounting shared-host
+  queue lines.
 
 ### Reading them together
 
@@ -227,8 +244,9 @@ reasons. That is how every sweep below was scoped.
   6 of 51 such rows cross-checking cleanly to another `gov_id` on the
   same host — e.g. a consolidated city-county's page sitting under the
   place-level id while the county-level research row still says
-  `transcribed=true`). `research/refresh_transcribed_flag.py` never
-  blanks these on its own; it lists them for a human backfill decision.
+  `transcribed=true`). The daily write-back clears the mark only when a
+  registry from the last 30 days shows the page that is now gone (rules in
+  §2's Gov Coverage part). It lists the rest for a person to decide.
 - **A consolidated city-county (or a borough of a bigger city) is not a
   "wrong government" finding — check `consolidated_governments.csv`
   first.** `app/utils/jurisdiction_data/consolidated_governments.csv`
