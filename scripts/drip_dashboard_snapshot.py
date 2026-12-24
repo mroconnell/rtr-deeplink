@@ -1351,7 +1351,13 @@ def render_lane(
     prev = prev_counters.get(COUNTER_KEY)
     done = None
     scaled_note = ""
-    if cur is not None and prev is not None and prev_hours:
+    fell_by = None
+    if cur is not None and prev is not None and prev_hours and cur < prev:
+        # WO-2049: the counter is a sum over the job rows that still exist,
+        # so deleting Archive pages lowers it (2026-12-24: -275 after the
+        # 2026-12-23 deletes). A fall says nothing about the work done.
+        fell_by = prev - cur
+    elif cur is not None and prev is not None and prev_hours:
         done = cur - prev
         if abs(prev_hours - 24) >= 0.1:
             raw = done
@@ -1371,6 +1377,12 @@ def render_lane(
     )
     starved = work_waiting is not None and work_waiting < capacity
     done_txt = f"{done}" if done is not None else "an unknown number of"
+    fell_note = (
+        f" The all-time chunk count fell by {fell_by}, because pages were"
+        " deleted from the Archive, so this day cannot be measured."
+        if fell_by is not None
+        else ""
+    )
     if not stats:
         colour, reason = light(
             capacity_per_day=capacity,
@@ -1383,8 +1395,10 @@ def render_lane(
         colour = "gray"
         reason = (
             f"Starved: only {waiting or 0} pages it can take; it finished"
-            f" {done_txt} chunks in the last 24 hours{scaled_note}."
+            f" {done_txt} chunks in the last 24 hours{scaled_note}.{fell_note}"
         )
+    elif fell_by is not None:
+        colour, reason = "gray", fell_note.strip()
     elif done is None:
         colour, reason = (
             "gray",
