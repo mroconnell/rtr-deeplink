@@ -2587,3 +2587,4 @@ timestamp,url,tag,detail
 2026-12-23T14:22:25+00:00,https://hamden.org/boe-meeting-agendas-minutes-2020,NOT-REACHABLE-FROM-GITHUB,hls-403: HEAD/ranged-GET on the media file returned HTTP 403 (https://hamden.org/boe-meeting-agendas-minutes-2020)
 2026-12-23T14:22:28+00:00,https://yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238,NOT-REACHABLE-FROM-GITHUB,hls-403: HLS master playlist returned HTTP 403 (https://yazoo.granicus.com/MediaPlayer.php?view_id=1&clip_id=238)
 2026-12-23T23:31:59+00:00,https://hamden.org/boe-meeting-agendas-minutes-2020,NOT-REACHABLE-FROM-GITHUB,hls-403: HEAD/ranged-GET on the media file returned HTTP 403 (https://hamden.org/boe-meeting-agendas-minutes-2020)
+2026-12-24T06:44:26+00:00,https://hamden.org/boe-meeting-agendas-minutes-2020,NOT-REACHABLE-FROM-GITHUB,hls-403: HEAD/ranged-GET on the media file returned HTTP 403 (https://hamden.org/boe-meeting-agendas-minutes-2020)
