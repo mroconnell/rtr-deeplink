@@ -159,6 +159,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
+from urllib.parse import quote
 
 import certifi
 
@@ -183,9 +184,11 @@ from app.platforms import register_all_finders  # noqa: E402
 from app.platforms.base import UnsupportedPlatformError, detect_platform, get_finder  # noqa: E402
 from app.platforms.youtube import YouTubeAssetFinder  # noqa: E402
 from app.platforms.coverage_check import (  # noqa: E402
+    NO_SOUND_WARNING,
     is_source_end_failure,
     no_audio_after,
     own_transcript_early_end_warning,
+    recording_is_silent,
 )
 from app.platforms.queue_probe import (  # noqa: E402
     BARE_VIDEO_LINK_PLATFORMS,
@@ -929,6 +932,27 @@ async def _ingest(session: aiohttp.ClientSession, body: dict) -> dict:
     )
 
 
+async def _mark_no_sound(session: aiohttp.ClientSession, slug: str) -> str:
+    """Puts the "no sound" note on a silent recording's page (WO-2051), so
+    readers see why there is no transcript and the page is tried again after
+    180 days, not 30. Returns a short note for the run's log. Never raises:
+    a page that does not exist yet (a `--urls-file` line) answers 404, and
+    then there is nothing to mark."""
+    try:
+        await _request_json(
+            session,
+            "POST",
+            f"{_base_url()}/internal/pages/{quote(slug, safe='')}/video-status",
+            label=f"no-sound note for {slug}",
+            json={"transcript_marker": NO_SOUND_WARNING},
+            headers=_headers(),
+            timeout=INGEST_TIMEOUT,
+        )
+    except Exception as e:
+        return f"page not marked: {str(e)[:200]}"
+    return "page marked"
+
+
 async def _promote(session: aiohttp.ClientSession, slug: str, version_id: int) -> dict:
     """POST /internal/transcript-version/promote -- makes `version_id` the
     page's default TranscriptVersion. Added 2026-08-16 alongside
@@ -1017,6 +1041,15 @@ VIMEO_NO_MEDIA_URL_REASON = (
     "no Vimeo media URL: the headless player page gave none, and the player"
     " page itself is not media, so it was not probed"
 )
+
+
+# WO-2051: what transcribe_meeting() returns for a recording with no sound.
+# process_one() puts the "no sound" note on the page when it sees `silent`.
+SILENT_RECORDING_RESULT = {
+    "ok": False,
+    "silent": True,
+    "reason": "the recording has no sound at the source",
+}
 
 
 async def transcribe_meeting(
@@ -1500,6 +1533,15 @@ async def transcribe_meeting(
                 if youtube_audio_path is not None
                 else Path(tmpdir) / "full_audio.mp3"
             )
+
+            def _local_or_source_url() -> Optional[str]:
+                """What to read volume samples from: this meeting's audio on
+                disk when there is any, else its media URL, but never a
+                youtube.com URL (None)."""
+                if whole_audio_path.exists():
+                    return str(whole_audio_path)
+                return None if youtube_audio_path is not None else source_media_url
+
             try:
                 for idx in range(first_chunk, total_chunks):
                     chunk_wall_start = time.time()
@@ -1594,6 +1636,21 @@ async def transcribe_meeting(
                         )
                         return {"ok": False, "reason": reason + _checkpoint(reason)}
 
+                    # WO-2051, the same rule as worker/main.py: a recording
+                    # with no sound anywhere is not transcribed at all.
+                    if (
+                        extracted
+                        and idx == 0
+                        and await recording_is_silent(
+                            _local_or_source_url(),
+                            duration_seconds=duration,
+                            source_page_url=source_url,
+                            chunk_plan=chunk_plan,
+                            first_chunk_path=audio_path,
+                        )
+                    ):
+                        return dict(SILENT_RECORDING_RESULT)
+
                     raw_segments = (
                         await engine.transcribe_chunk(audio_path) if extracted else []
                     )
@@ -1656,12 +1713,7 @@ async def transcribe_meeting(
             # downloaded YouTube audio) is still on disk: a local read, no
             # network. A YouTube meeting with no local audio is never sampled
             # from its youtube.com URL (CLAUDE.md's drip-Mac rule).
-            if whole_audio_path.exists():
-                tail_sample_url: Optional[str] = str(whole_audio_path)
-            elif youtube_audio_path is not None:
-                tail_sample_url = None
-            else:
-                tail_sample_url = source_media_url
+            tail_sample_url = _local_or_source_url()
             early_end_warning = (
                 await own_transcript_early_end_warning(
                     all_segments,
@@ -1673,6 +1725,13 @@ async def transcribe_meeting(
                 if all_segments
                 else None
             )
+            # WO-2051: no speech found. Say "no sound" only when that is why.
+            silent = not all_segments and await recording_is_silent(
+                tail_sample_url,
+                duration_seconds=duration,
+                source_page_url=source_url,
+                chunk_plan=chunk_plan,
+            )
     finally:
         if youtube_audio_tmpdir is not None:
             youtube_audio_tmpdir.cleanup()
@@ -1682,6 +1741,8 @@ async def transcribe_meeting(
     # re-transcription of an already-finished page must start fresh).
     _clear_partial_progress(source_url)
 
+    if silent:
+        return dict(SILENT_RECORDING_RESULT)
     if not all_segments:
         return {"ok": False, "reason": "transcription produced no usable segments"}
 
@@ -1904,7 +1965,14 @@ async def process_one(
         allow_youtube_fallback=allow_youtube_fallback,
     )
     if not result["ok"]:
-        return {"slug": slug, "status": "skipped", "detail": result["reason"]}
+        detail = result["reason"]
+        if result.get("silent"):
+            detail += (
+                " -- [dry-run] page not marked"
+                if dry_run
+                else f" -- {await _mark_no_sound(session, slug)}"
+            )
+        return {"slug": slug, "status": "skipped", "detail": detail}
 
     # transcript_warnings can also carry the early-end warning, which is not
     # a hallucination -- label each kind for what it is.

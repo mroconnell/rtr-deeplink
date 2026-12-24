@@ -58,6 +58,7 @@ from app.platforms.coverage_check import (
     is_source_end_failure,
     no_audio_after,
     own_transcript_early_end_warning,
+    recording_is_silent,
 )
 from app.platforms.embedded_captions import EMBEDDED_CAPTIONS_MARKER
 from app.platforms.media_probe import (
@@ -993,9 +994,27 @@ async def process_next_chunk(engine: TranscriptionEngine) -> bool:
                 await _handle_job_failure_result(job_id, failure_result)
                 return True
 
+            # WO-2051: before spending a whole job on a recording with no
+            # sound, check. Only on the first chunk, and an ordinary chunk
+            # with sound costs one local decode.
+            recording_silent = (
+                extracted
+                and chunk_index == 0
+                and await _recording_is_silent(
+                    job_id=job_id,
+                    media_url=media_url,
+                    source_url=source_url,
+                    total_duration=total_duration,
+                    chunk_plan=chunk_plan,
+                    first_chunk_path=audio_path,
+                )
+            )
+
             try:
                 raw_segments = (
-                    await engine.transcribe_chunk(audio_path) if extracted else []
+                    await engine.transcribe_chunk(audio_path)
+                    if extracted and not recording_silent
+                    else []
                 )
             except Exception as e:
                 logger.exception(
@@ -1025,7 +1044,25 @@ async def process_next_chunk(engine: TranscriptionEngine) -> bool:
         claim.get("partial_segments") or [], shifted
     )
     finished_warnings = None
-    is_last_chunk = source_ended or chunk_index + 1 >= total_chunks
+    is_last_chunk = source_ended or recording_silent or chunk_index + 1 >= total_chunks
+    if (
+        is_last_chunk
+        and not recording_silent
+        and not any(
+            (s.get("text") or "").strip()
+            for s in [*(claim.get("partial_segments") or []), *shifted]
+        )
+    ):
+        # The job ran and found no speech. Say "no sound" only when that is
+        # why; music, or a voice filter that is too strict, is not silence.
+        async with _keeping_claim_alive(job_id):
+            recording_silent = await _recording_is_silent(
+                job_id=job_id,
+                media_url=media_url,
+                source_url=source_url,
+                total_duration=total_duration,
+                chunk_plan=chunk_plan,
+            )
     if is_last_chunk:
         finished_warnings = await _finished_transcript_warnings(
             job_id=job_id,
@@ -1053,6 +1090,7 @@ async def process_next_chunk(engine: TranscriptionEngine) -> bool:
         drop_previous_tail=drop_previous_tail,
         finished_transcript_warnings=finished_warnings,
         **({"source_ended": True} if source_ended else {}),
+        **({"recording_silent": True} if recording_silent else {}),
     )
     if drop_previous_tail:
         logger.info(
@@ -1129,6 +1167,27 @@ async def _source_ends_in_chunk(
             exc_info=True,
         )
         return False
+
+
+async def _recording_is_silent(
+    *,
+    job_id: int,
+    media_url: str,
+    source_url: str,
+    total_duration: Optional[float],
+    chunk_plan: Optional[list],
+    first_chunk_path: Optional[Path] = None,
+) -> bool:
+    """coverage_check.recording_is_silent() for this job, reading the job's
+    whole-audio cache when this worker has one (a local file, no network)."""
+    cached = _job_audio_cache_path(job_id)
+    return await recording_is_silent(
+        str(cached) if (not chunk_plan and cached.exists()) else media_url,
+        duration_seconds=total_duration,
+        source_page_url=source_url,
+        chunk_plan=chunk_plan,
+        first_chunk_path=first_chunk_path,
+    )
 
 
 async def _finished_transcript_warnings(

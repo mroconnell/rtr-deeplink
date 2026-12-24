@@ -73086,3 +73086,35 @@ The rest of WO-2035 is unchanged: the pacing gap, the 3-try rule, silent audio a
 **Tests.** 6 in `tests/test_drip_dashboard_snapshot.py`, 3 in `tests/test_drip_diagnose.py`. Built from the real slug, URLs and counts above; the other 36 queue lines are synthetic YouTube lines.
 
 **Needs.** No deploy (dashboard scripts only).
+
+## [Done 2026-12-24] WO-2051: a recording with no sound is not transcribed, and its page says so
+
+Was the backlog entry "Check for silence before transcribing, and mark silent pages automatically" (#2334). Built and tested; not live until both transcription workers are deployed (no migration).
+
+**Why.** The cloud worker transcribed every chunk of a silent recording. Job 15057 (Yazoo City MS test clip, 2026-12-23) spent about 19 minutes on 24 chunks at -87 dB and saved nothing. The page got no note, so it would have been tried again every 30 days.
+
+**What changed.** One shared rule, `coverage_check.recording_is_silent()`, used by `worker/main.py` and `scripts/transcribe_backlog_locally.py`:
+- After the first chunk's audio is cut and before it is transcribed, its volume is read from local disk. If it has sound, the check ends: an ordinary meeting makes no extra request.
+- If the first chunk is silent, 30-second samples are read across the whole recording, the middle first. The first one with sound ends the check. If all can be read and all are under -60 dB, the job ends without transcribing and the page gets `NO_SOUND_WARNING`.
+- A job that ran and found no speech gets the same samples. The note is added only if they are silent. Music, or a voice filter that is too strict, leaves the page as before.
+- `report_chunk_result(recording_silent=True)` ends the job and adds the note. The local script posts the note to `/internal/pages/{slug}/video-status` (never on `--dry-run`).
+- `RTR_SILENCE_CHECK=0` switches it off.
+
+**One change from the plan.** The entry asked for about 5 samples. Five spread over a 4-hour file sit 48 minutes apart, so a 20-minute meeting before hours of dead air would be called silent. The rule is at least 5 samples and at most 5 minutes apart. Only recordings that keep reading silent pay for the extra ones.
+
+**Checked live from the office Mac, 2026-12-24, read-only (volume samples, nothing written).** Pages with no transcript in the 2026-10-17 inventory, plus recordings that have one. Of the 44 blank pages that finished:
+
+| Result | Count of 44 pages with no transcript |
+|---|---|
+| Has sound (found on the first sample) | 24 |
+| Silent in every sample (-72 to -91 dB) | 8 |
+| Every sample so far silent, but my 400-second test limit ran out | 5 |
+| Could not be read, so not called silent | 7 |
+
+All 9 recordings that have a transcript and could be read (5 in an earlier pass, 4 in this one) came back as having sound, on the first sample. The longest silent one that finished, Harrison Charter Township MI (3 hours), took 145 seconds for 37 samples.
+
+**Caution.** On a long silent stream each sample took about 4 to 17 seconds, because a quiet sample is also tried on the left channel and other tracks. A 5-hour silent recording can therefore take 7 minutes or more to confirm.
+
+**Not done.** Existing silent pages are not marked in bulk; each is marked when it is next tried. A visitor who asked for a silent recording still gets the ordinary "ready" email with an empty excerpt, as before.
+
+**Tests.** `tests/test_silent_recording_check.py`.

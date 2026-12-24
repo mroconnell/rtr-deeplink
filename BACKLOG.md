@@ -278,7 +278,7 @@ Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (86)
   16 pins in `tenant_overrides.csv` name a minted id with no registry…
   Four TelVue pages for special bodies would be re-keyed to a town or…
 
-Reliability, ops & cost  (10)
+Reliability, ops & cost  (9)
   `[EASY]` The drip's captions lane never retries a page whose captions…
   A drip restart during an audio job downloads that page again on the…
   `[BIG]` Make BACKLOG.md a generated doc: one file per entry
@@ -286,8 +286,7 @@ Reliability, ops & cost  (10)
     `[EXAMPLE]` The adapter canary has been red every day since…
   Media-source reliability  (1)
     `[NEEDS-AUDIT]` The 120s ffmpeg timeout is a flat value that doesn't…
-  Transcription queue & workers  (2)
-    [IMPROVEMENT-ROUND] `[EASY]` Check for silence before transcribing,…
+  Transcription queue & workers  (1)
     [LATER] `list_transcription_backlog_candidates()` still does a real…
   Search Console, structured data & SEO plumbing  (1)
     [NEEDS-AUDIT] Search Console "Missing field" flags (Videos…
@@ -2221,13 +2220,6 @@ actionability sections above.
   WO-1995 (2026-12-11): split-on-timeout, see `BACKLOG_DONE.md`.
 
 ### Transcription queue & workers
-
-- **[IMPROVEMENT-ROUND] `[EASY]` Check for silence before transcribing, and mark silent pages automatically.**
-  - **Issue**: the cloud worker transcribes every chunk of a recording that has no sound. `extract_chunk_audio()` measures each chunk's volume and logs "suspiciously quiet", but only to retry the left channel. When the job ends with no speech, `report_chunk_result()` (`archive/db/crud.py`) saves an empty version and makes it the default. It keeps an existing `NO_SOUND_WARNING` but never adds one, so the note is only ever written by hand (`POST /internal/pages/{slug}/video-status`).
-  - **Impact**: job 15057 (Yazoo City MS test clip, 2026-12-23) spent about 19 minutes on 24 chunks at -87 dB and saved nothing. An unmarked silent page is tried again every 30 days, not every 180. On 2026-12-18 the Archive export held 20 pages with an empty Whisper transcript, 17 of them silent on every channel and track sampled (WO-2041). How many silent jobs run per month is not measured. An empty result is already not counted as a good transcript (`_has_good_transcript()`).
-  - **Next action**: (1) before the first chunk, read about 5 samples spread across the whole recording with `media_probe.sample_mean_volume_db()`. If every sample reads and every one passes `is_silent_mean_volume()` (-60 dB), end the job without transcribing and add `NO_SOUND_WARNING`. (2) When a job that did run ends with no speech, add the note only if the same samples are silent; otherwise leave the page as it is today. Use one shared helper in the worker and `scripts/transcribe_backlog_locally.py`.
-  - **Constraint**: an unreadable sample is not silence. Sample with that function, not a bare ffmpeg volume read: it tries the left channel and other audio tracks, which hold the only speech on New Berlin WI and Chabot-Las Positas CCD. Never decide from the start alone: meetings can open with a long silent wait. Keep the -60 dB line: speech measured -22 to -41 dB, and Hamburg MI's silent recording about -63 dB, so a -80 dB line would miss it. "No speech found" with audible sound is a different case (music, or the voice filter being too strict) and must not get the "no sound" note.
-  - **History**: `BACKLOG_DONE.md`, WO-2042 part C (the note and the 180-day rule), WO-2041 (quiet-audio rescue and the count) and WO-2035 (silent Vimeo audio).
 
 - **[LATER] `list_transcription_backlog_candidates()` still does a real N+1 query pattern.**
   - **Issue**: it scans pages oldest-first and calls `_has_good_transcript()` once per page (`archive/db/crud.py`), unlike `find_auto_transcription_candidate()`, which became one SQL predicate on 2026-08-17.
