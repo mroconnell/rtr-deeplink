@@ -69,6 +69,8 @@ Which queue a meeting is counted in (PRECEDENCE, first match wins). This is
 the order a meeting really flows, read backwards: a meeting is counted at
 the furthest step it has reached.
   1. YouTube audio queue (on this Mac): the drip will download its audio.
+     Then the Vimeo audio queue and (WO-2048) the resting pages queued for
+     Whisper on this Mac (the direct drip's resting_queue).
   2. An Archive page waiting for a transcript, by what can take it
      (video_format, the same field the lanes and the Render worker read):
      YouTube pages (never tried / stuck), Vimeo pages, then pages the
@@ -120,6 +122,9 @@ DEFAULT_JITTER = 60.0
 DEFAULT_AUDIO_PER_DAY = 3
 DEFAULT_VIMEO_AUDIO_PER_DAY = None  # WO-2035: no cap; the gap is the limit
 DEFAULT_VIMEO_AUDIO_GAP = 300.0
+# WO-2048: youtube_drip.RESTING_PER_DAY, the resting lane's daily cap of
+# Whisper jobs. A test keeps the two equal.
+DEFAULT_RESTING_PER_DAY = 6
 
 # WO-2001: the Render workers' capacity, in audio chunks a day. A MEASURED
 # FLOOR, not a limit: the most chunks the two workers finished in one day
@@ -134,6 +139,8 @@ LINE_RE = re.compile(r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] +(\S+) +(\S+)"
 BLOCK_RE = re.compile(r"BLOCK \((\w+)\): sleeping (\d+) min")
 # WO-2004: "drip start: lanes=..." is logged once per process start
 RESTART_RE = re.compile(r"^\[[^\]]+\] +drip start: ")
+# WO-2048: the lanes a drip started with, from that line
+START_LANES_RE = re.compile(r"drip start: lanes=(\S+)")
 # WO-1990/WO-2004: a lead's second fetch is a real YouTube request with its
 # own paced turn, logged only as this gate line
 SECOND_FETCH_RE = re.compile(r"gate +waiting \d+s before this lead's second fetch")
@@ -187,6 +194,10 @@ LANE_VIMEO = "Vimeo"
 # since WO-2035 a gap between Vimeo turns and one Whisper job at a time.
 LANE_VIMEO_AUDIO = "Vimeo audio downloads"
 LANE_DIRECT = "Direct files"
+# WO-2048: Archive pages resting after failed Render jobs, sent to local
+# Whisper by the direct drip (--lanes direct,resting). Its bottleneck is a
+# daily cap of Whisper jobs (--resting-per-day), one job at a time.
+LANE_RESTING = "Resting pages (Whisper on this Mac)"
 LANE_RENDER = "Render workers"
 LANE_NONE = "No lane yet"
 LANES = (
@@ -195,20 +206,29 @@ LANES = (
     LANE_VIMEO,
     LANE_VIMEO_AUDIO,
     LANE_DIRECT,
+    LANE_RESTING,
     LANE_RENDER,
     LANE_NONE,
 )
 # WO-2025: the lane word in a waiting line -> the dashboard lane whose idle
 # hours it explains (the direct lane has its own reading, WO-2023)
-WAIT_LANES = {"vimeo": LANE_VIMEO, "vimeo-audio": LANE_VIMEO_AUDIO}
+WAIT_LANES = {
+    "vimeo": LANE_VIMEO,
+    "vimeo-audio": LANE_VIMEO_AUDIO,
+    "resting": LANE_RESTING,  # WO-2048
+}
 # WO-2025: the lanes whose bottleneck is a daily download cap. WO-2035: the
-# Vimeo audio lane left it (graded by gap_grade() instead).
-CAPPED_LANES = (LANE_AUDIO,)
+# Vimeo audio lane left it (graded by gap_grade() instead). WO-2048: the
+# resting lane's cap is of Whisper jobs, each one slot when it starts.
+CAPPED_LANES = (LANE_AUDIO, LANE_RESTING)
 
 # ---- queues: (name, lane, unit), in PRECEDENCE order ----------------------
 
 Q_AUDIO = "YouTube audio queue (on this Mac)"
 Q_VIMEO_AUDIO = "Vimeo audio queue (on this Mac)"
+# WO-2048: the direct drip's resting_queue. Ahead of Q_RESTING, so a resting
+# page the lane has queued is counted here only.
+Q_RESTING_LOCAL = "Resting pages queued for Whisper (on this Mac)"
 Q_YT_STUCK = "YouTube pages stuck (captions skipped or failed, in no queue)"
 Q_YT_NEW = "YouTube pages not yet tried for captions"
 Q_VIMEO_PAGES = "Vimeo pages waiting for captions"
@@ -231,6 +251,7 @@ QUEUES: tuple[tuple[str, str, str], ...] = (
     # WO-1997: ahead of "Vimeo pages waiting for captions", so a gated page
     # waiting for Whisper is counted here only.
     (Q_VIMEO_AUDIO, LANE_VIMEO_AUDIO, "meetings"),
+    (Q_RESTING_LOCAL, LANE_RESTING, "meetings"),
     (Q_YT_STUCK, LANE_NONE, "meetings"),
     (Q_YT_NEW, LANE_YT, "meetings"),
     (Q_VIMEO_PAGES, LANE_VIMEO, "meetings"),
@@ -371,6 +392,19 @@ _rules(
         "direct HANDED": "",
     },
 )
+# WO-2048: one line per finished resting-lane job ("resting  %-8s %s   %s",
+# youtube_drip._reap_resting). Its START line is the slot (download_event()),
+# not a turn: a job is one unit of work, counted once.
+_rules(
+    "direct_drip",
+    LANE_RESTING,
+    "resting",
+    {
+        "resting INGESTED": "done",
+        "resting SKIPPED": "skipped",
+        "resting FAILED": "failed",
+    },
+)
 
 # a block line is the turn that hit the block: folder -> {state key: lane}
 BLOCK_LANE = {
@@ -384,6 +418,9 @@ BLOCK_LANE = {
 BLOCK_ALSO = {
     ("vimeo_drip", "blocked_until"): LANE_VIMEO_AUDIO,
     ("vimeo_drip", "vimeo_blocked_until"): LANE_VIMEO_AUDIO,
+    # WO-2048: a direct block pauses the whole direct process (tick()), so
+    # the resting lane too
+    ("direct_drip", "blocked_until"): LANE_RESTING,
 }
 
 
@@ -464,6 +501,8 @@ def parse_log(
       downloads (time, lane, item) for every audio download that used one
                 of the day's slots (WO-2025, see download_event())
       waits     parse_wait_line() of every "waiting" line (WO-2025)
+      start_lanes (time, lane words) of every "drip start: lanes=" line
+                (WO-2048)
 
     A turn is one paced request to the bottleneck host: an outcome line, a
     retry-later line, a BLOCK line (the request that was refused), or a
@@ -475,6 +514,7 @@ def parse_log(
     downloads: list[tuple[datetime, str, str]] = []
     starts: list[tuple[datetime, str]] = []
     waits: list[dict] = []
+    start_lanes: list[tuple[datetime, list[str]]] = []
     pending_fetch: list[int] = []  # second fetches waiting for their verdict
     lead_channels = lead_channels or {}
     prior_s = (since - timedelta(hours=24)).strftime(TS_FMT)
@@ -491,6 +531,9 @@ def parse_log(
         rest = line[m.end() :]
         if RESTART_RE.match(line):
             restarts.append(ts)
+            sl = START_LANES_RE.search(line)
+            if sl:
+                start_lanes.append((ts, sl.group(1).split(",")))
             continue
         b = BLOCK_RE.search(line[:80])
         if b and b.group(1) in BLOCK_LANE.get(folder, {}):
@@ -573,6 +616,7 @@ def parse_log(
         "downloads": downloads,
         "starts": starts,
         "waits": waits,
+        "start_lanes": start_lanes,
     }
 
 
@@ -589,7 +633,11 @@ def download_event(
                line follows) and "item failure n/m (audio job timed out)
                audio|<slug>". A skip whose detail is a
                NO_DOWNLOAD_SKIP_PREFIXES text gave its slot back.
-      Vimeo    "vimeo-audio INGESTED|FAILED <slug>" (one per job)."""
+      Vimeo    "vimeo-audio INGESTED|FAILED <slug>" (one per job).
+      Resting  (WO-2048) "resting  START    <slug> (<gov_id>) -- try N of 2":
+               the drip counts the slot (today.resting_downloads) as it
+               logs this line, so the start is the slot. A job that raised
+               logs no outcome line, a try's start still used its slot."""
     rest = rest.strip()
     if folder == "youtube_drip":
         if word in ("audio", "audio-req") and word2 in (
@@ -609,6 +657,8 @@ def download_event(
     if folder == "vimeo_drip" and word == "vimeo-audio":
         if word2 in ("INGESTED", "FAILED"):
             return LANE_VIMEO_AUDIO, "page:" + rest.split(" ", 1)[0]
+    if folder == "direct_drip" and word == "resting" and word2 == "START":
+        return LANE_RESTING, "page:" + rest.split(" ", 1)[0]
     return None
 
 
@@ -652,7 +702,8 @@ def wait_note_idle(word: str, note: str, wait: dict) -> tuple[str, datetime | No
           "all done"   every wanted page is done
           "empty"      its queue is empty, or every queued item set aside
           "cap"        the daily download cap is used (optional for Vimeo
-                       since WO-2035)
+                       since WO-2035; WO-2048: the resting lane's cap of
+                       Whisper jobs)
           "gap"        waiting out the gap between Vimeo turns (WO-2035)"""
     gap = GAP_RE.search(note)
     if word in ("vimeo", "vimeo-audio") and gap:
@@ -670,7 +721,11 @@ def wait_note_idle(word: str, note: str, wait: dict) -> tuple[str, datetime | No
             back = datetime.strptime(m.group(3), "%Y-%m-%d %H:%M")
             return "set aside", _first_check_after(wait, back + timedelta(minutes=1))
         return "", None
-    if word == "vimeo-audio":
+    if word in ("vimeo-audio", "resting"):
+        # WO-2048: the resting lane's notes have the same shapes ("N
+        # queued, all set aside", "queue empty", "N queued, daily cap of C
+        # used (resets at midnight)"). "a Whisper job is running" and "the
+        # Archive's resting list could not be read" are not idle.
         if note == "queue empty" or note.endswith("all set aside"):
             return "empty", None
         if CAP_RE.search(note):
@@ -939,6 +994,7 @@ def read_log(folder: str, since: datetime) -> dict:
             "downloads": [],
             "starts": [],
             "waits": [],
+            "start_lanes": [],
         }
     channels = (
         load_lead_channels(STATE_ROOT / folder / "leads_results.jsonl")
@@ -1006,7 +1062,23 @@ def parse_process_line(line: str) -> tuple[list[str], dict]:
         "audio_per_day": _flag(line, "audio-per-day"),
         "vimeo_audio_per_day": _flag(line, "vimeo-audio-per-day"),
         "vimeo_audio_gap": _flag(line, "vimeo-audio-gap-seconds"),
+        # WO-2048: the resting lane's daily cap of Whisper jobs
+        "resting_per_day": _flag(line, "resting-per-day"),
     }
+
+
+def resting_lane_on(
+    running: dict[str, dict], direct_starts: list[tuple[datetime, list[str]]]
+) -> bool:
+    """WO-2048: whether the resting lane is on. It runs only in the direct
+    process (--lanes direct,resting). With the direct drip running, its own
+    command line says; with it stopped, the lanes on its last "drip start"
+    line read from the log. No start line read means off."""
+    if "resting" in running:
+        return True
+    if "direct" in running or not direct_starts:
+        return False
+    return "resting" in direct_starts[-1][1]
 
 
 def running_processes() -> dict[str, dict]:
@@ -2145,6 +2217,7 @@ def main() -> int:
     vimeo_audio_gap = getattr(
         drip_mod, "VIMEO_AUDIO_MIN_GAP_SECONDS", DEFAULT_VIMEO_AUDIO_GAP
     )
+    resting_per_day = getattr(drip_mod, "RESTING_PER_DAY", DEFAULT_RESTING_PER_DAY)
 
     all_turns: list[tuple[datetime, str, str, str, str]] = []
     blocks: list[tuple[datetime, datetime, str]] = []
@@ -2152,8 +2225,10 @@ def main() -> int:
     downloads: dict[str, list[tuple[datetime, str]]] = {}
     vimeo_starts: list[tuple[datetime, str]] = []
     not_workable: dict[str, list[tuple[datetime, datetime, str]]] = {}
+    start_lanes: dict[str, list[tuple[datetime, list[str]]]] = {}
     for folder in ("youtube_drip", "vimeo_drip", "direct_drip"):
         parsed = read_log(folder, since)
+        start_lanes[folder] = parsed.get("start_lanes") or []
         all_turns += parsed["turns"]
         blocks += parsed["blocks"]
         restarted[folder] = last_restart(parsed["restarts"], since, now)
@@ -2246,6 +2321,26 @@ def main() -> int:
                 if url_identity(u):
                     alias.setdefault(url_identity(u), page_identity(slug))
 
+    # WO-2048: resting pages the direct drip queued for Whisper (its
+    # resting_queue). A page it finished leaves the queue; one it gave up on
+    # stays there until the next rebuild, so resting_done is checked too.
+    resting_done = direct_state.get("resting_done") or {}
+    resting_local = [
+        a
+        for a in direct_state.get("resting_queue") or []
+        if a.get("slug") not in resting_done
+    ]
+    in_resting_local = {a.get("slug") for a in resting_local}
+    for a in resting_local:
+        slug = a.get("slug")
+        ident = page_identity(slug) if slug else None
+        members.append((Q_RESTING_LOCAL, ident, slug or "?"))
+        if slug:
+            named_pages.add(slug)
+            for u in (a.get("video_url"), a.get("source_url_normalized")):
+                if url_identity(u):
+                    alias.setdefault(url_identity(u), page_identity(slug))
+
     resting_rules: Counter = Counter()
     if backlog is not None:
         for p in backlog:
@@ -2267,8 +2362,9 @@ def main() -> int:
                 resting_rules[str(p["resting"].get("rule") or "?")] += 1
                 if q == Q_RENDER:  # the Render workers skip a resting page
                     q = Q_RESTING
-            # an audio-queue page is already counted there
-            if q not in (Q_AUDIO, Q_VIMEO_AUDIO):
+            # an audio-queue page is already counted there; WO-2048: so is
+            # a resting page the resting lane has queued
+            if q not in (Q_AUDIO, Q_VIMEO_AUDIO) and slug not in in_resting_local:
                 members.append((q, page_identity(slug) if slug else None, slug or "?"))
             if slug:
                 named_pages.add(slug)
@@ -2524,6 +2620,9 @@ def main() -> int:
     # WO-2035: the Vimeo audio lane's limit is its gap; a cap is optional
     vimeo_gap = proc("vimeo").get("vimeo_audio_gap") or vimeo_audio_gap
     vimeo_audio_cap = proc("vimeo").get("vimeo_audio_per_day")
+    # WO-2048: the resting lane runs in the direct process
+    resting_cap = proc("resting").get("resting_per_day") or resting_per_day
+    resting_on = resting_lane_on(running, start_lanes.get("direct_drip") or [])
 
     # lane -> (process word, log folder, state, state block keys, bottleneck,
     #          unit)
@@ -2578,6 +2677,14 @@ def main() -> int:
             "10 or more pages to do",
             "direct-file turns",
         ),
+        LANE_RESTING: (
+            "resting",
+            "direct_drip",
+            direct_state,
+            ("blocked_until",),
+            f"At most {resting_cap:.0f} Whisper jobs a day on this Mac, one at a time",
+            "Whisper jobs",
+        ),
     }
     block_lanes = {
         LANE_YT: {LANE_YT},
@@ -2586,6 +2693,8 @@ def main() -> int:
         # WO-2004/WO-2035: a whole-process or Vimeo block (BLOCK_ALSO)
         LANE_VIMEO_AUDIO: {LANE_VIMEO_AUDIO},
         LANE_DIRECT: {LANE_DIRECT},
+        # WO-2048: a direct block pauses the whole process (BLOCK_ALSO)
+        LANE_RESTING: {LANE_RESTING},
     }
     epoch_now = now.timestamp()
     lanes = []
@@ -2646,6 +2755,8 @@ def main() -> int:
             )
             if lane == LANE_AUDIO:
                 capacity: float | None = float(audio_cap)
+            elif lane == LANE_RESTING:
+                capacity = float(resting_cap)
             elif lane == LANE_VIMEO_AUDIO:
                 # WO-2035: the most jobs the gap allows a day (a ceiling;
                 # Whisper's own time is the usual limit)
@@ -2676,9 +2787,10 @@ def main() -> int:
             idle_spans = not_workable.get(lane, [])
             cap_spans: list[tuple[datetime, datetime]] = []
             if lane in CAPPED_LANES:
-                today_key = (
-                    "audio_downloads" if lane == LANE_AUDIO else "vimeo_audio_downloads"
-                )
+                today_key = {
+                    LANE_AUDIO: "audio_downloads",
+                    LANE_RESTING: "resting_downloads",
+                }.get(lane, "vimeo_audio_downloads")
                 cap_spans = cap_used_intervals(
                     [t for t, _ in downloads.get(lane, [])],
                     capacity or 0,
@@ -2688,6 +2800,8 @@ def main() -> int:
                     today_count=int((st.get("today") or {}).get(today_key) or 0),
                 )
             out_spans = [(a, b) for a, b, _w in idle_spans] + cap_spans
+            # WO-2048: what one of the day's slots is, in words
+            slots = "Whisper jobs" if lane == LANE_RESTING else "downloads"
 
             def left_out(lo: datetime | None) -> tuple[float, str]:
                 """(hours of [lo, now] taken out as not workable, a
@@ -2702,7 +2816,7 @@ def main() -> int:
                 if caps:
                     at = " and ".join(f"{a:%H:%M} on {a:%b} {a.day}" for a in caps)
                     whys.append(
-                        f"the daily cap of {capacity:.0f} downloads was used"
+                        f"the daily cap of {capacity:.0f} {slots} was used"
                         f" (at {at}) until midnight"
                     )
                 kinds = {w for a, b, w in idle_spans if b > lo}
@@ -2782,8 +2896,12 @@ def main() -> int:
                         cg.update(work_hours=0.0, expected=0.0, eff=None)
                     if cg["repeats"]:
                         note += (
-                            f" {cg['repeats']} of its {cg['work_done']} downloads"
-                            " were repeat tries on an item already downloaded."
+                            f" {cg['repeats']} of its {cg['work_done']} {slots}"
+                            " were repeat tries on an item already tried."
+                            if lane == LANE_RESTING
+                            else f" {cg['repeats']} of its {cg['work_done']}"
+                            " downloads were repeat tries on an item already"
+                            " downloaded."
                         )
                     return {
                         "hours": round((now - start).total_seconds() / 3600, 1),
@@ -2964,8 +3082,11 @@ def main() -> int:
             if lane in CAPPED_LANES:
                 # WO-2025: graded on downloads made, each one daily slot
                 row["work_done_label"] = (
-                    "Audio downloads made in the last 24 hours (each used one"
+                    "Whisper jobs started in the last 24 hours (each used one"
                     " of the day's slots)"
+                    if lane == LANE_RESTING
+                    else "Audio downloads made in the last 24 hours (each used"
+                    " one of the day's slots)"
                 )
             # WO-2025: the stretches taken out of its hours, with why, so
             # drip_diagnose.py does not report them as unexplained idle
@@ -2981,6 +3102,17 @@ def main() -> int:
                 for a, b, w in sorted(spans)
                 if b > since and a < now
             ]
+            if lane == LANE_RESTING and not resting_on:
+                # WO-2048: the direct drip was not started with this lane
+                row.update(
+                    status="off",
+                    light="gray",
+                    light_window=None,
+                    light_reason="The resting lane is off: the direct drip was"
+                    " not started with resting in --lanes (--lanes"
+                    " direct,resting turns it on).",
+                )
+                row.pop("code_checks", None)
         elif lane == LANE_RENDER:
             row.update(
                 status=f"{stats.get('active_jobs', 0)} jobs running"
