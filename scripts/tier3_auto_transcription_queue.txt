@@ -5,21 +5,17 @@ https://vimeo.com/1231005435		us:place:2970000
 https://player.vimeo.com/video/784792836?h=e33e8fbaac&byline=0		us:county:13247
 https://vimeo.com/674532228		us:place:4121250
 https://vimeo.com/1227369039	https://alexandrianh.com/departments/selectmens-office/4335-2/	us:cousub:3300900580
-https://vimeo.com/445341588		us:place:0125840	city council meeting
 https://vimeo.com/579900171/3456a8bbbc		us:sd:0640150
 https://vimeo.com/1204263399		us:sd:1803270
 https://vimeo.com/1231704583		us:sd:1810620
 https://vimeo.com/1198496789		us:sd:1805190
-https://vimeo.com/968207320		us:sd:1921660
 https://vimeo.com/1226757494/b2d1e3d73e		us:sd:2010710
 https://vimeo.com/1189202805		us:sd:3904353
 https://vimeo.com/688628360		us:sd:4103690
-https://vimeo.com/510929312		us:sd:4109120
 https://vimeo.com/1224115030/54a030a3f8		us:sd:4219170
 https://vimeo.com/1163416696		us:sd:4800003
 https://vimeo.com/416435693		us:sd:4835370
 https://vimeo.com/1232152919		us:sd:5100780
-https://vimeo.com/279319632		us:sd:5102910
 https://vimeo.com/1234443327		us:place:0946450
 https://vimeo.com/1200206061		us:sd:0626280
 https://vimeo.com/1234474057		us:sd:0620250
