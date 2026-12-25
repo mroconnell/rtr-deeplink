@@ -59,7 +59,8 @@ owns (not YouTube, Vimeo or Viebit), and runs Whisper on this Mac: one job
 at a time, `--resting-per-day` (default 6) a day, one page per government,
 none for a government already covered. Each page is tried once (twice if
 the job raises or times out); results are in `resting_done` in the state
-file.
+file. A job that ends before Whisper runs (no source, unreadable media, a
+clip too short, silence) gives its daily slot back (WO-2052).
 
 The Vimeo and `direct` processes install `youtube_fetch_guard`, so they
 make no YouTube request. A `direct` line that turns out to embed YouTube is

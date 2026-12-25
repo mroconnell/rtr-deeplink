@@ -565,6 +565,20 @@ def parse_log(
             # WO-2035: when a Vimeo Whisper job (and its download) started
             starts.append((ts, "page:" + rest.strip().split(" ", 1)[0]))
             continue
+        if (
+            folder == "direct_drip"
+            and m.group(2) == "resting"
+            and m.group(3) == "SLOT-BACK"
+        ):
+            # WO-2052: the job ended before Whisper ran and gave its daily
+            # slot back (youtube_drip.RESTING_NO_WHISPER_SKIP_PREFIXES), so
+            # its START no longer counts against the cap.
+            item = "page:" + rest.strip().split(" ", 1)[0]
+            for i in range(len(downloads) - 1, -1, -1):
+                if downloads[i][1] == LANE_RESTING and downloads[i][2] == item:
+                    del downloads[i]
+                    break
+            continue
         dl = download_event(folder, m.group(2), m.group(3), rest)
         if dl is not None:
             downloads.append((ts, *dl))
@@ -637,7 +651,9 @@ def download_event(
       Resting  (WO-2048) "resting  START    <slug> (<gov_id>) -- try N of 2":
                the drip counts the slot (today.resting_downloads) as it
                logs this line, so the start is the slot. A job that raised
-               logs no outcome line, a try's start still used its slot."""
+               logs no outcome line, a try's start still used its slot.
+               WO-2052: a later "resting  SLOT-BACK <slug>" line takes that
+               slot back off (parse_log())."""
     rest = rest.strip()
     if folder == "youtube_drip":
         if word in ("audio", "audio-req") and word2 in (

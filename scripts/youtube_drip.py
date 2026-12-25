@@ -422,6 +422,17 @@ NO_DOWNLOAD_SKIP_PREFIXES = (
     "unsupported platform",
 )
 
+# WO-2052: a resting job that ends on one of these skips never ran Whisper
+# (no source, media ffprobe cannot read, a clip too short, silence), so it
+# gives its daily slot back and logs "resting  SLOT-BACK <slug>". On
+# 2026-12-24/25, 10 of the lane's first 12 jobs ended this way in about 3
+# minutes each, and the cap of 6 then held the lane idle until midnight.
+RESTING_NO_WHISPER_SKIP_PREFIXES = NO_DOWNLOAD_SKIP_PREFIXES + (
+    "ffprobe couldn't read the media",
+    "implausible duration",
+    "the recording has no sound at the source",
+)
+
 # WO-1991: a YouTube-tool error, not a dead video (seen 2026-12-09/10 with
 # yt-dlp 2026.8.19). Nothing that hits it is consumed; it is retried later.
 RELOAD_ERROR_TEXT = "page needs to be reloaded"
@@ -3357,6 +3368,9 @@ class Drip:
         self.state.clear_strikes(key)
         self.state.bump(f"resting_{status}")
         logger.info("resting  %-8s %s   %s", status.upper(), slug, detail[:180])
+        if status == "skipped" and detail.startswith(RESTING_NO_WHISPER_SKIP_PREFIXES):
+            self.state.bump("resting_downloads", -1)
+            logger.info("resting  SLOT-BACK %s   Whisper did not run", slug)
         return None
 
     async def lane_audio(
