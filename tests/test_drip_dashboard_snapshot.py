@@ -1226,3 +1226,49 @@ def test_wo2048_a_queued_resting_page_is_counted_in_one_queue_only():
     assert out["queues"][snap.Q_RESTING] == 1
     order = snap.PRECEDENCE
     assert order.index(snap.Q_RESTING_LOCAL) < order.index(snap.Q_RESTING)
+
+
+def test_wo2052_a_slot_given_back_is_not_counted():
+    """WO-2052: Tucson AZ's START and SKIPPED lines and Fort Myers Beach
+    FL's START line are real lines of 2026-12-24 from
+    ~/.rtr/direct_drip/drip.log. Synthetic: the SLOT-BACK line (the shape
+    youtube_drip._reap_resting() now writes after such a skip) and Fort
+    Myers Beach's "ingested" end (it really ended on an ffprobe skip)."""
+    lines = [
+        "[2026-12-24 11:10:39] drip start: lanes=direct,resting spacing=180s"
+        " audio/day=3 dry_run=False state=/x/direct_drip code=a340fee9"
+        " self-update=on",
+        _resting_start(
+            "2026-12-24 11:15:19",
+            "tucson-az-2026-08-05-regular-meeting",
+            "us:place:0477000",
+            1,
+        ),
+        _resting_end(
+            "2026-12-24 11:18:35",
+            "skipped",
+            "tucson-az-2026-08-05-regular-meeting",
+            "no usable audio/video source on re-resolve",
+        ),
+        "[2026-12-24 11:18:35] resting  SLOT-BACK"
+        " tucson-az-2026-08-05-regular-meeting   Whisper did not run",
+        _resting_start(
+            "2026-12-24 11:18:35",
+            "town-of-fort-myers-beach-fl-2020-01-21-town-council-regular-meeting",
+            "us:place:1224150",
+            1,
+        ),
+        _resting_end(
+            "2026-12-24 11:21:50",
+            "ingested",
+            "town-of-fort-myers-beach-fl-2020-01-21-town-council-regular-meeting",
+            "599 segments",
+        ),
+    ]
+    p = snap.parse_log(lines, "direct_drip", WO2048_SINCE)
+    dl = [i for _, lane, i in p["downloads"] if lane == snap.LANE_RESTING]
+    assert dl == [
+        "page:town-of-fort-myers-beach-fl-2020-01-21-town-council-regular-meeting"
+    ]
+    turns = [t for t in p["turns"] if t[1] == snap.LANE_RESTING]
+    assert [t[3] for t in turns] == ["skipped", "done"]

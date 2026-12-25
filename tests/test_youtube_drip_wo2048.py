@@ -297,3 +297,43 @@ def test_the_list_is_read_again_before_a_job_after_an_hour(tmp_path, monkeypatch
     _ticks(drip, session, tmp_path, n=1)
     assert session.reads == 1
     assert calls == [NORTHBRIDGE["slug"]]
+
+
+def test_wo2052_a_skip_before_whisper_gives_the_slot_back(tmp_path, monkeypatch):
+    """Real details of 2026-12-24/25 (~/.rtr/direct_drip/drip.log): Tucson's
+    "no usable audio/video source on re-resolve" and Fort Myers Beach's
+    "ffprobe couldn't read the media ..." skips took 3 minutes each and
+    never ran Whisper. Osage Nation's "transcription produced no usable
+    segments" did run Whisper, so it keeps its slot."""
+    rows = [TUCSON, NORTHBRIDGE, WHITEHORSE]
+    results = [
+        {
+            "slug": TUCSON["slug"],
+            "status": "skipped",
+            "detail": "no usable audio/video source on re-resolve",
+        },
+        {
+            "slug": NORTHBRIDGE["slug"],
+            "status": "skipped",
+            "detail": "ffprobe couldn't read the media (unreachable, or not real"
+            " media)",
+        },
+        {
+            "slug": WHITEHORSE["slug"],
+            "status": "skipped",
+            "detail": "transcription produced no usable segments",
+        },
+    ]
+    drip, calls = _drip(tmp_path, monkeypatch, results)
+    drip.resting_per_day = 1
+    session = _Session(rows)
+    _ticks(drip, session, tmp_path, n=6)
+    d = drip.state.data
+    assert calls == [TUCSON["slug"], NORTHBRIDGE["slug"], WHITEHORSE["slug"]]
+    assert d["today"]["resting_downloads"] == 1
+    assert set(d["resting_done"]) == {s["slug"] for s in rows}
+
+
+def test_wo2052_prefixes_include_the_youtube_lane_s():
+    for p in yd.NO_DOWNLOAD_SKIP_PREFIXES:
+        assert p in yd.RESTING_NO_WHISPER_SKIP_PREFIXES
