@@ -32,15 +32,6 @@ https://vimeo.com/1243086369	https://www.espmediasn.com/city-of-reading	us:place
 https://www.youtube.com/watch?v=AumDIgXZnBc		rtr:ca:ns:municipality-of-the-county-of-pictou	Council meeting 2025-11-18
 https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
 https://corinthtx.new.swagit.com/videos/404242	https://corinthtx.new.swagit.com/videos/404242	us:place:4816696	City Council Workshop and Regular Session	2026-10-15	City Council
-https://marthasvineyard.cablecast.tv/internetchannel/show/17168	https://marthasvineyard.cablecast.tv/internetchannel/show/17168	us:cousub:2500713800	Chilmark SB + Planning 8.24.26	2026-08-24	Select Board
-https://marthasvineyard.cablecast.tv/internetchannel/show/17218	https://marthasvineyard.cablecast.tv/internetchannel/show/17218	us:cousub:2500721150	Edgartown SB 9.14.26	2026-09-14	Select Board
-https://marthasvineyard.cablecast.tv/internetchannel/show/17272	https://marthasvineyard.cablecast.tv/internetchannel/show/17272	us:cousub:2500769940	Tisbury SB Joint Planning Board 10.7.26	2026-10-07	Select Board
-https://marthasvineyard.cablecast.tv/internetchannel/show/17203	https://marthasvineyard.cablecast.tv/internetchannel/show/17203	us:cousub:2500778235	West Tisbury SB 9.9.26	2026-09-09	Select Board
-https://videoplayer.telvue.com/player/lfzlfeW2jHTLCtEU2AKNyEA0B8A5stMI/media/1008758	https://videoplayer.telvue.com/player/lfzlfeW2jHTLCtEU2AKNyEA0B8A5stMI/media/1008758	us:cousub:3609566641	Town of Sharon 3_4_26	2026-03-04
-https://archive.org/details/catv6ct-Sharon_Board_of_Education_May_13	https://archive.org/details/catv6ct-Sharon_Board_of_Education_May_13	us:sd:0904020	Sharon Board of Education May 13	2013-05-14	Board of Education
 https://cityofstamford.granicus.com/MediaPlayer.php?view_id=3&clip_id=16235	https://cityofstamford.granicus.com/MediaPlayer.php?view_id=3&clip_id=16235	us:sd:0904320	BOE Policy Committee Meeting	2026-09-16	Board of Education
 https://sciotownship.granicus.com/MediaPlayer.php?view_id=28&clip_id=2103	https://sciotownship.granicus.com/MediaPlayer.php?view_id=28&clip_id=2103	rtr:us:mi:loch-alpine-sanitary-authority	LASA Operating Committee	2026-09-10	Operating Committee
 https://drive.google.com/file/d/1dHIHjMENUePKxMLJI0woirgG0sidbTg3/preview		us:sd:0903420	Board of Education meeting	2026-07-13	Board of Education
-https://drive.google.com/file/d/1HZXugwu7qW5jH0CPvrMf3OLLzyqImOwp/view?usp=sharing		us:sd:3414100	Board of Education meeting	2025-10-15	Board of Education
-https://drive.google.com/file/d/1vrBSECS9G9gmziehdBx_p2IoipkRApl2/view?usp=sharing		us:sd:4700330	Board of Education meeting	2026-09-16	Board of Education
-https://drive.google.com/file/d/145uuL5lD9eegC_6isH1Q1ZSJ8oP6V0fg/view?usp=drive_link		us:sd:3172390	Board of Education meeting		Board of Education

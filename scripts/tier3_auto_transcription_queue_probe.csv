@@ -15566,3 +15566,22 @@ https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,
 https://corinthtx.new.swagit.com/videos/404242,swagit,hls-master+variant,984.37,,,1,accept,,3.77,2026-12-24T16:26:02+00:00,,0
 https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.07,2026-12-24T19:15:37+00:00,,0
 https://corinthtx.new.swagit.com/videos/404242,swagit,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.07,2026-12-24T19:15:39+00:00,,0
+https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.12,2026-12-25T06:59:34+00:00,,0
+https://corinthtx.new.swagit.com/videos/404242,swagit,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.09,2026-12-25T06:59:36+00:00,,0
+https://marthasvineyard.cablecast.tv/internetchannel/show/17168,cablecast,cablecast-api,2632.00,2026-08-24,,1,accept,,0.03,2026-12-25T06:59:38+00:00,,0
+https://marthasvineyard.cablecast.tv/internetchannel/show/17168,cablecast,cablecast-api,2632.00,2026-08-24,,1,accept,,0.02,2026-12-25T06:59:38+00:00,feed_tier3_auto_transcription,0
+https://marthasvineyard.cablecast.tv/internetchannel/show/17218,cablecast,cablecast-api,2021.00,2026-09-14,,1,accept,,0.03,2026-12-25T06:59:41+00:00,,0
+https://marthasvineyard.cablecast.tv/internetchannel/show/17218,cablecast,cablecast-api,2021.00,2026-09-14,,1,accept,,0.02,2026-12-25T06:59:41+00:00,feed_tier3_auto_transcription,0
+https://marthasvineyard.cablecast.tv/internetchannel/show/17272,cablecast,cablecast-api,4380.00,2026-10-07,,1,accept,,0.03,2026-12-25T06:59:43+00:00,,0
+https://marthasvineyard.cablecast.tv/internetchannel/show/17272,cablecast,cablecast-api,4380.00,2026-10-07,,1,accept,,0.02,2026-12-25T06:59:43+00:00,feed_tier3_auto_transcription,0
+https://marthasvineyard.cablecast.tv/internetchannel/show/17203,cablecast,cablecast-api,2498.00,2026-09-09,,1,accept,,0.03,2026-12-25T06:59:46+00:00,,0
+https://marthasvineyard.cablecast.tv/internetchannel/show/17203,cablecast,cablecast-api,2498.00,2026-09-09,,1,accept,,0.02,2026-12-25T06:59:46+00:00,feed_tier3_auto_transcription,0
+https://videoplayer.telvue.com/player/lfzlfeW2jHTLCtEU2AKNyEA0B8A5stMI/media/1008758,telvue,telvue-page-json,1773.00,,,1,accept,,0.16,2026-12-25T06:59:48+00:00,,0
+https://videoplayer.telvue.com/player/lfzlfeW2jHTLCtEU2AKNyEA0B8A5stMI/media/1008758,telvue,telvue-page-json,1773.00,,,1,accept,,0.15,2026-12-25T06:59:49+00:00,feed_tier3_auto_transcription,0
+https://archive.org/details/catv6ct-Sharon_Board_of_Education_May_13,archiveorg,head+ffprobe,3641.24,2023-01-04,353374444,1,accept,,3.10,2026-12-25T06:59:54+00:00,,0
+https://archive.org/details/catv6ct-Sharon_Board_of_Education_May_13,archiveorg,head+ffprobe,3641.24,2023-01-04,353374444,1,accept,,2.83,2026-12-25T06:59:57+00:00,feed_tier3_auto_transcription,0
+https://cityofstamford.granicus.com/MediaPlayer.php?view_id=3&clip_id=16235,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.02,2026-12-25T07:00:00+00:00,,0
+https://sciotownship.granicus.com/MediaPlayer.php?view_id=28&clip_id=2103,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.02,2026-12-25T07:00:03+00:00,,0
+https://drive.google.com/file/d/1HZXugwu7qW5jH0CPvrMf3OLLzyqImOwp/view?usp=sharing,direct_file,head+ffprobe,2447.17,2025-10-21,2792028834,1,accept,,1.53,2026-12-25T07:00:08+00:00,,0
+https://drive.google.com/file/d/1vrBSECS9G9gmziehdBx_p2IoipkRApl2/view?usp=sharing,direct_file,head+ffprobe,2669.63,2026-09-17,747178125,1,accept,,1.04,2026-12-25T07:00:11+00:00,,0
+https://drive.google.com/file/d/145uuL5lD9eegC_6isH1Q1ZSJ8oP6V0fg/view?usp=drive_link,direct_file,head+ffprobe,1910.17,2026-09-21,125148128,1,accept,,0.70,2026-12-25T07:00:14+00:00,,0
