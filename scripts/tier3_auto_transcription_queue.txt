@@ -31,7 +31,4 @@ https://vimeo.com/1253767107	https://www.espmediasn.com/columbia-township	us:cou
 https://vimeo.com/1243086369	https://www.espmediasn.com/city-of-reading	us:place:3965732
 https://www.youtube.com/watch?v=AumDIgXZnBc		rtr:ca:ns:municipality-of-the-county-of-pictou	Council meeting 2025-11-18
 https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
-https://corinthtx.new.swagit.com/videos/404242	https://corinthtx.new.swagit.com/videos/404242	us:place:4816696	City Council Workshop and Regular Session	2026-10-15	City Council
-https://cityofstamford.granicus.com/MediaPlayer.php?view_id=3&clip_id=16235	https://cityofstamford.granicus.com/MediaPlayer.php?view_id=3&clip_id=16235	us:sd:0904320	BOE Policy Committee Meeting	2026-09-16	Board of Education
-https://sciotownship.granicus.com/MediaPlayer.php?view_id=28&clip_id=2103	https://sciotownship.granicus.com/MediaPlayer.php?view_id=28&clip_id=2103	rtr:us:mi:loch-alpine-sanitary-authority	LASA Operating Committee	2026-09-10	Operating Committee
 https://drive.google.com/file/d/1dHIHjMENUePKxMLJI0woirgG0sidbTg3/preview		us:sd:0903420	Board of Education meeting	2026-07-13	Board of Education
