@@ -15589,3 +15589,6 @@ https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,
 https://corinthtx.new.swagit.com/videos/404242,swagit,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.13,2026-12-25T19:01:45+00:00,,0
 https://cityofstamford.granicus.com/MediaPlayer.php?view_id=3&clip_id=16235,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.02,2026-12-25T19:01:49+00:00,,0
 https://sciotownship.granicus.com/MediaPlayer.php?view_id=28&clip_id=2103,granicus,hls-master+variant,,,,0,reject-dead,HLS master playlist returned HTTP 403,0.02,2026-12-25T19:01:53+00:00,,0
+https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.12,2026-12-26T06:41:00+00:00,,0
+https://corinthtx.new.swagit.com/videos/404242,swagit,hls-master+variant,984.37,,,1,accept,,0.92,2026-12-26T06:41:03+00:00,,0
+https://corinthtx.new.swagit.com/videos/404242,swagit,hls-master+variant,984.37,,,1,accept,,0.06,2026-12-26T06:41:03+00:00,feed_tier3_auto_transcription,0
