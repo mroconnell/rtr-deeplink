@@ -1103,14 +1103,42 @@ def running_processes() -> dict[str, dict]:
     out = subprocess.run(
         ["ps", "-axo", "lstart=,command="], capture_output=True, text=True
     ).stdout
+    return pick_processes(out.splitlines())
+
+
+def pick_processes(lines: list[str]) -> dict[str, dict]:
+    """lane word -> settings, from `ps -o lstart=,command=` lines.
+
+    WO-2057: when two processes claim a lane, the one started first wins.
+    A short-lived process whose command line names youtube_drip.py with no
+    --lanes (a child run around the hourly self-update, say) reads as the
+    default lanes with no flags. Last-one-wins let it replace the real
+    drip's settings, so the 08:07 snapshot on 2026-12-27 graded the YouTube
+    audio lane on the built-in cap of 3 instead of --audio-per-day 6
+    ("200% of its pace"). The long-running drip is always the oldest."""
     found: dict[str, dict] = {}
-    for line in out.splitlines():
+    for line in lines:
         if "youtube_drip.py" not in line or "caffeinate" in line:
             continue
         lanes, settings = parse_process_line(line)
         for lane in lanes:
-            found[lane] = settings
+            have = found.get(lane)
+            if have is None or _started_before(settings, have):
+                found[lane] = settings
     return found
+
+
+def _started_before(a: dict, b: dict) -> bool:
+    """True when process a started strictly before process b. Start times
+    are "%Y-%m-%d %H:%M" strings (they sort as text); an unparsed one
+    never wins against a parsed one."""
+    sa, sb = a.get("started") or "", b.get("started") or ""
+    parsed = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$")
+    if not parsed.match(sa):
+        return False
+    if not parsed.match(sb):
+        return True
+    return sa < sb
 
 
 # WO-2047: a drip worktree this far behind origin/main, or new code waiting
