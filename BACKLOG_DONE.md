@@ -68,6 +68,28 @@ browser: Santa Rosa item 5.3 seeks to 2:28:58; event 1590 lists 8 items.
 **Left alone.** A few customers leave headings at 0 while other marks are
 real; on otherwise normal pages those still show as [0:00].
 
+**Live, 2026-12-27.** PR #2358 was merged and deployed to the resolver and
+the Archive. Then, with Ryan's OK, agenda items were re-ingested on the
+live site. Only agenda items and basic details were sent, so transcripts
+were not touched. Each page was checked live: the number of agenda links
+matched, and none goes past the end of its video.
+
+| What was done | Pages |
+|---|---|
+| Wrong agenda times fixed (of the 28) | 26 |
+| Held back: 720 and 1204, filing in question | 2 |
+| YouTube pages given their CivicClerk agenda list (of 31 matches) | 25 |
+| YouTube pages given only a link to the original agenda | 3 |
+| YouTube matches left alone | 3 |
+
+The YouTube matches were checked by hand first: date, body, the exact video
+id where CivicClerk names one, and the agenda against the transcript. The
+three left alone: 4759 and 6817 have no published agenda; 15072's title and
+stored date disagree.
+
+A page's public address can show the old copy for a while after a
+re-ingest, because Cloudflare caches it. Add `?v=2` to see the new one.
+
 ## [Done 2026-12-23] WO-2047: the drips keep their worktree on `main` and restart on new code
 
 **What happened.** The three drips (YouTube, Vimeo, direct) run
