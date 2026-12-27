@@ -1790,6 +1790,12 @@ class TranscriptSegmentIn(BaseModel):
         return data
 
 
+class AgendaItemIn(TranscriptSegmentIn):
+    # The source lists this item but gives no trusted time for it (WO-2056;
+    # see app/platforms/models.py's AgendaItem). Shown with no seek link.
+    untimed: bool = False
+
+
 class AlternateTranscriptIn(BaseModel):
     # Mirrors app/platforms/models.py's AlternateTranscript: a second
     # caption track the resolver found but did not make the transcript
@@ -1857,7 +1863,7 @@ class IngestRequest(BaseModel):
     # A meeting recorded as several files (see VideoPartIn).
     video_segments: List[VideoPartIn] = []
     segments: List[TranscriptSegmentIn] = []
-    agenda_items: List[TranscriptSegmentIn] = []
+    agenda_items: List[AgendaItemIn] = []
     transcript_language: Optional[str] = None
     transcript_warnings: List[str] = []
     # Mirrors ResolvedMeeting.alternate_transcripts. The resolver has sent
@@ -2141,7 +2147,7 @@ class ResolvedMeetingIn(BaseModel):
     # A meeting recorded as several files (see VideoPartIn).
     video_segments: List[VideoPartIn] = []
     segments: List[TranscriptSegmentIn] = []
-    agenda_items: List[TranscriptSegmentIn] = []
+    agenda_items: List[AgendaItemIn] = []
     transcript_language: Optional[str] = None
     transcript_warnings: List[str] = []
     # Added alongside IngestRequest.best_effort (2026-08-21, WO-21) rather

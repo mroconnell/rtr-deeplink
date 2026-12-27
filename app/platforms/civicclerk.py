@@ -1,11 +1,14 @@
 import html
 import logging
 import re
+from datetime import datetime
 from typing import List, Optional, Tuple
 from urllib.parse import urlparse
 
 import aiohttp
+from bs4 import BeautifulSoup
 
+from . import media_probe
 from .base import (
     AssetFinder,
     CalendarCandidate,
@@ -14,7 +17,7 @@ from .base import (
     resolve_via_platform,
 )
 from .boxcast import BoxcastAssetFinder, parse_boxcast_id
-from .models import AlternateTranscript, ResolvedMeeting, TranscriptSegment
+from .models import AgendaItem, AlternateTranscript, ResolvedMeeting, TranscriptSegment
 from .youtube import YouTubeAssetFinder
 from ..utils import jurisdiction_enrich
 from ..utils.vtt_parser import (
@@ -28,6 +31,12 @@ from ..utils.vtt_parser import (
 logger = logging.getLogger("rtr_deeplink.civicclerk")
 
 TARGET_LANGUAGE = "en"
+
+# Bookmark times (WO-2056), see _bookmark_offsets(). The five real pages where
+# the conversion was confirmed differ by 0 to 18 s; the nearest page where it
+# can't be confirmed differs by 106 s.
+_LIVE_WINDOW_TOLERANCE_SECONDS = 30
+_TIME_OF_DAY_FLOOR_SECONDS = 6 * 3600
 
 # Portal-root pick-list (a government page that iframes the bare portal,
 # e.g. vallejo.gov -> vallejoca.portal.civicclerk.com/, 2026-10-05): how
@@ -144,6 +153,157 @@ _YOUTUBE_HOSTS = frozenset(
 )
 
 
+def _agenda_title(raw: Optional[str]) -> str:
+    """Plain text of an agenda title. Many customers paste markup into them
+    (`<span style=...>`, `<strong>`, `<br>`, links). Struck-out text is
+    dropped, since it is what the clerk removed: "One Hundred <s>Eight</s>
+    Twelve Thousand" (Los Altos Hills CA, event 4567)."""
+    text = raw or ""
+    if "<" in text or "&" in text:
+        soup = BeautifulSoup(text, "html.parser")
+        for struck in soup.find_all(["s", "strike", "del"]):
+            struck.decompose()
+        for br in soup.find_all("br"):
+            br.replace_with(" ")
+        text = soup.get_text()
+    return " ".join(text.split())
+
+
+def _outline_items(items: Optional[list]) -> List[AgendaItem]:
+    """Flatten a `Meetings/{id}` item tree, parents before children, each
+    with its own outline number ("1.", "A.", "a.") when it has one."""
+    out: List[AgendaItem] = []
+    for item in items or []:
+        title = _agenda_title(item.get("agendaObjectItemName"))
+        if title:
+            number = (item.get("agendaObjectItemOutlineNumber") or "").strip()
+            text = f"{number} {title}" if number else title
+            out.append(AgendaItem(start=0, end=0, text=text, untimed=True))
+        out.extend(_outline_items(item.get("childItems")))
+    return out
+
+
+def _seconds(value) -> float:
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _bookmarks_need_video_length(bookmarks: list, event: dict) -> bool:
+    """Whether the bookmarks' times can only be judged by measuring the
+    video. `durationMin` holds the length in SECONDS despite its name (136
+    of 140 real events matched ffprobe within 5 s, 2026-12-27) but is 0 on
+    about a third of events. When it already covers the last mark there is
+    nothing to check, so the common case costs no extra request."""
+    latest = max((_seconds(b.get("markerTimeStart")) for b in bookmarks), default=0)
+    return latest > _seconds(event.get("durationMin"))
+
+
+def _live_window(event: dict) -> Optional[Tuple[float, float]]:
+    """(local time of day the live stream started, seconds it ran), or None.
+    The API labels these local times "Z"; an unset one is year 1900."""
+    try:
+        start, end = (
+            datetime.fromisoformat((event.get(k) or "")[:19])
+            for k in ("liveStartTime", "liveEndTime")
+        )
+    except ValueError:
+        return None
+    if start.year < 2000 or end <= start:
+        return None
+    midnight = start.replace(hour=0, minute=0, second=0)
+    return (start - midnight).total_seconds(), (end - start).total_seconds()
+
+
+def _bookmark_offsets(
+    marks: List[float], event: dict, duration: Optional[float]
+) -> List[Optional[float]]:
+    """Each bookmark's place in the video in seconds, or None when its
+    `markerTimeStart` can't be trusted (WO-2056).
+
+    Usually the field is seconds into the video. Measured 2026-12-27 on the
+    216 archived CivicClerk pages that have bookmarks, it is also:
+
+    * all zero, never filled in (22 pages);
+    * the time of day the clerk clicked, in seconds since midnight, in some
+      cases plus whole extra days (Lawton OK 66152, Santa Rosa County FL
+      463042, Herndon VA 673551);
+    * past the end of the video for one or a few marks.
+
+    A time of day is converted only when the recording is the whole live
+    stream, i.e. the stream ran as long as the video lasts: then video time
+    is `mark - stream start`. Checked by listening at several marks in Santa
+    Rosa 1231/1247 and Herndon 2432, and against transcripts made from the
+    audio for Lawton 23 and St. Joseph MO 1310. Without that length check it
+    is wrong: Chickasha OK 1584 streamed 2,120 s but kept 1,956 s of video,
+    and the rule is off by about two and a half minutes there.
+    """
+    timed = [m for m in marks if m > 0]
+    if not timed:
+        # One mark at 0:00 is an ordinary first chapter; several are unset.
+        return [None] * len(marks) if len(marks) > 1 else list(marks)
+
+    if duration is None:
+        # Nothing to check against. A first item six hours in is a time of day.
+        if min(timed) >= _TIME_OF_DAY_FLOOR_SECONDS:
+            return [None] * len(marks)
+        return list(marks)
+
+    if min(timed) <= duration:
+        return [m if m <= duration else None for m in marks]
+
+    window = _live_window(event)
+    if (
+        window
+        and len(timed) > 1
+        and abs(window[1] - duration) <= _LIVE_WINDOW_TOLERANCE_SECONDS
+    ):
+        converted = [(m - window[0]) % 86400 if m > 0 else None for m in marks]
+        if all(c is None or c <= duration for c in converted):
+            return converted
+    return [None] * len(marks)
+
+
+def _agenda_items_from_bookmarks(
+    bookmarks: list, event: dict, duration: Optional[float]
+) -> List[TranscriptSegment]:
+    """`eventBookmarks` as agenda items, timed only where the time is real.
+
+    Fully timed lists are in time order, as before. Once any item has no
+    time, the list is in the agenda's own order (`sortorder`), so an untimed
+    heading stays above the items under it."""
+    marks = [
+        (_seconds(b.get("markerTimeStart")), b)
+        for b in bookmarks
+        if _agenda_title(b.get("markerTitle") or b.get("markerText"))
+    ]
+    offsets = _bookmark_offsets([m for m, _ in marks], event, duration)
+    entries = [
+        (
+            offset,
+            b.get("sortorder") or 0,
+            _agenda_title(b.get("markerTitle") or b.get("markerText")),
+        )
+        for offset, (_, b) in zip(offsets, marks)
+    ]
+    starts = sorted(o for o, _, _ in entries if o is not None)
+    any_untimed = len(starts) < len(entries)
+    entries.sort(key=lambda e: e[1] if any_untimed else e[0])
+
+    items: List[TranscriptSegment] = []
+    for i, (offset, _, text) in enumerate(entries):
+        if offset is None:
+            items.append(AgendaItem(start=0, end=0, text=text, untimed=True))
+            continue
+        if any_untimed:
+            end = next((s for s in starts if s > offset), offset)
+        else:
+            end = entries[i + 1][0] if i + 1 < len(entries) else offset
+        items.append(TranscriptSegment(start=offset, end=end, text=text))
+    return items
+
+
 def _is_youtube_host(url: str) -> bool:
     return (urlparse(url).hostname or "").lower() in _YOUTUBE_HOSTS
 
@@ -186,7 +346,7 @@ class CivicClerkAssetFinder(AssetFinder):
         empty, `externalVideoUrl` pointing to a file hosted on the city's own
         site (seen for Highland, CA — an MP3 audio recording, not video).
       - `EventsMedia.eventBookmarks`: agenda-item markers with `markerTitle`
-        and `markerTimeStart` (seconds). Used here as a deep-link fallback
+        and `markerTimeStart` (usually seconds; see _bookmark_offsets()). Used here as a deep-link fallback
         when there's no real transcript — deep-linking to a moment is this
         app's primary goal, so "no captions" shouldn't mean "no deep links."
       - `EventsMedia.closedCaptionUrl` / `.closedCaptionTracks`: real,
@@ -563,24 +723,24 @@ class CivicClerkAssetFinder(AssetFinder):
         # Agenda is fetched independently of whether a real transcript was
         # found -- useful navigation context either way, not just a
         # fallback. Kept in its own field, never folded into `segments`.
-        agenda_items: List[TranscriptSegment] = []
+        video_duration_seconds = (
+            youtube_delegated.video_duration_seconds if youtube_delegated else None
+        )
         bookmarks = media.get("eventBookmarks") or []
-        if bookmarks:
-            sorted_marks = sorted(
-                bookmarks, key=lambda b: b.get("markerTimeStart") or 0
+        if (
+            video_duration_seconds is None
+            and video_url
+            and video_format in ("mp4", "m3u8")
+            and _bookmarks_need_video_length(bookmarks, event)
+        ):
+            video_duration_seconds = await media_probe.probe_duration(
+                video_url, source_page_url=url
             )
-            for i, mark in enumerate(sorted_marks):
-                start = float(mark.get("markerTimeStart") or 0)
-                end = (
-                    float(sorted_marks[i + 1].get("markerTimeStart") or start)
-                    if i + 1 < len(sorted_marks)
-                    else start
-                )
-                text = mark.get("markerTitle") or mark.get("markerText") or ""
-                if text:
-                    agenda_items.append(
-                        TranscriptSegment(start=start, end=max(end, start), text=text)
-                    )
+        agenda_items = _agenda_items_from_bookmarks(
+            bookmarks, event, video_duration_seconds
+        )
+        if not agenda_items:
+            agenda_items = await self._fetch_agenda_outline(api_base, event)
 
         return ResolvedMeeting(
             platform=self.platform_name,
@@ -609,10 +769,9 @@ class CivicClerkAssetFinder(AssetFinder):
             video_warnings=video_warnings,
             transcript_warnings=transcript_warnings,
             # The partial-transcript check (WO-923) needs the video's
-            # length; only the YouTube delegate carries one.
-            video_duration_seconds=(
-                youtube_delegated.video_duration_seconds if youtube_delegated else None
-            ),
+            # length; set when the YouTube delegate carries one or when
+            # the bookmark check above had to measure it.
+            video_duration_seconds=video_duration_seconds,
         )
 
     @staticmethod
@@ -828,6 +987,47 @@ class CivicClerkAssetFinder(AssetFinder):
                 exc_info=True,
             )
             return None
+
+    @staticmethod
+    async def _fetch_agenda_outline(api_base: str, event: dict) -> List[AgendaItem]:
+        """The event's published agenda items as a plain, untimed list, from
+        `Meetings/{agendaId}`. Never raises; [] on any failure.
+
+        Used only when the event has no usable bookmarks. The item tree does
+        belong to the event: on 60 customers whose events also have
+        bookmarks, every bookmark's `agendaObjectItemId` was in the tree
+        (two events missed one each, measured 2026-12-27). That is not true
+        of the old `GetMeetingFile(fileId=agendaId)` file lookup, see
+        _published_file_url(). An agenda the vendor marks unpublished is
+        left out.
+        """
+        agenda_id = event.get("agendaId")
+        if not isinstance(agenda_id, int) or agenda_id <= 0:
+            return []
+        meeting_url = f"{api_base}/Meetings/{agenda_id}"
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.get(
+                    meeting_url, timeout=aiohttp.ClientTimeout(total=20)
+                ) as resp:
+                    if resp.status != 200:
+                        logger.warning(
+                            "CivicClerk agenda items got HTTP %s for %s",
+                            resp.status,
+                            meeting_url,
+                        )
+                        return []
+                    meeting = await resp.json()
+            if not meeting.get("agendaIsPublish"):
+                return []
+            return _outline_items(meeting.get("items"))
+        except Exception:
+            logger.warning(
+                "CivicClerk agenda items fetch failed for %s",
+                meeting_url,
+                exc_info=True,
+            )
+            return []
 
     async def _raise_portal_listing(
         self, url: str, subdomain: str, api_base: str

@@ -59,10 +59,13 @@ def clip_entries(agenda_items: Optional[list]) -> list[dict]:
     Items with a missing/non-numeric `start` are skipped rather than
     coerced to 0: a Clip claiming a key moment at 0:00 that isn't one is
     false navigation, the same reasoning behind the template's
-    `clips_unreliable` guard.
+    `clips_unreliable` guard. An item flagged `untimed` (WO-2056) is
+    skipped for the same reason: its stored start of 0 means nothing.
     """
     normalized: list[dict] = []
     for item in agenda_items or []:
+        if isinstance(item, dict) and item.get("untimed"):
+            continue
         try:
             start = int(float(item.get("start")))
         except (AttributeError, TypeError, ValueError):

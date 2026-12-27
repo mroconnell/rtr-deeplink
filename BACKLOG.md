@@ -146,7 +146,9 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (38)
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (40)
+  [HUMAN] Decide whether YouTube pages should borrow their agenda from…
+  [HUMAN] Deploy, then re-ingest 28 CivicClerk pages with wrong agenda…
   [HUMAN] Deploy the Archive and worker, then post the WO-2042 bodies…
   [HUMAN] Run 10 group-C meetings from an office Mac: Render cannot…
   [WAIT] Count what the two extra-try rounds for resting pages brought…
@@ -959,6 +961,18 @@ Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
 
+- **[HUMAN] Decide whether YouTube pages should borrow their agenda from CivicClerk (WO-2056, 2026-12-27).**
+  - **Issue**: some governments post video on YouTube and agendas on CivicClerk, so the YouTube page has no agenda. Example: page 16068 (Chickasha OK, 2024-07-15) is CivicClerk event 950.
+  - **Impact**: small so far. Of 5,955 YouTube pages, 62 (35 governments) belong to a government with a known CivicClerk site. On 31 exactly one event that day has a matching name; 5 have several, 11 have events but no name match, 14 have no event that day, 1 has no date. More governments may have a site we have no page from.
+  - **Next action**: Ryan decides. If yes: match on date plus body name, and only when exactly one event fits. Hand-check all 31 first (16 were read; all looked right).
+  - **Constraint**: never match on date alone; 12 of the 62 have several events that day with at least one name fitting.
+  - **History**: `BACKLOG_DONE.md`, WO-2056.
+- **[HUMAN] Deploy, then re-ingest 28 CivicClerk pages with wrong agenda times (WO-2056, 2026-12-27).**
+  - **Issue**: WO-2056 fixed how CivicClerk agenda times are read, but stored pages keep the old times until they are ingested again. Both `rtr-deeplink` and `rtr-archive` need the deploy.
+  - **Impact**: 28 pages have agenda links that go past the end of the video. On 11 of them every link is dead. A further 585 CivicClerk pages have no agenda items; in a sample of 42 customers, 32 (about three in four) would gain a plain list.
+  - **Next action**: deploy; then, with Ryan's OK, re-ingest the 28: 709, 716, 720, 1204, 1214, 1304, 1473, 2173, 2213, 2270, 2278, 2518, 2594, 2768, 3393, 3500, 3534, 3541, 3552, 3892, 3926, 4252, 4267, 5173, 7043, 7113, 15283, 15612. The 585 are a separate, optional pass.
+  - **Constraint**: production write. Send each page's `gov_id`. Off the drip Mac, install `scripts/youtube_fetch_guard.py` first: some CivicClerk events embed YouTube.
+  - **History**: `BACKLOG_DONE.md`, WO-2056.
 - **[HUMAN] Deploy the Archive and worker, then post the WO-2042 bodies for 40 pages (WO-2042, 2026-12-18).**
   - **Issue**: WO-2042's PR changes three things. A short Whisper loop is collapsed instead of flagging the whole transcript. A file that ends before its stated length finishes the job. A page marked "no sound" or "source no longer available" is tried once every 180 days, not every 30. None of it runs until `rtr-archive` and both transcription workers are deployed. The 40 existing pages also need one admin write each.
   - **Impact**: 10 pages flagged "hallucinated" over one short loop, 13 silent recordings, 9 iQM2 pages and 8 other dead sources. All 40 are re-run every 30 days and say nothing useful to readers.
@@ -2537,7 +2551,9 @@ actionability sections above.
   `agenda_link` alone, and text now has a place to land, but nothing
   surfaces it.
 - **Next action**: (1) **CivicClerk links: fixed 2026-10-17** (see `BACKLOG_DONE.md`, "CivicClerk's API stopped giving `GetMeetingFile` links"). (1b) **CivicPlus duplicate packet: fixed 2026-10-17** (WO-1971, PR #2092): a "packet" whose text matches the agenda is no longer stored. (2) **Display**: the newest agenda text on
-  `/m/{slug}`, loaded per page only, and a version list. (3) **Amendment
+  `/m/{slug}`, loaded per page only, and a version list. (CivicClerk pages
+  now also list agenda item titles, WO-2056; that is separate from this
+  stored document text.) (3) **Amendment
   classification and diff**: port `rtr-upcoming`'s `agenda_diff.py` and
   its `initial`/`amendment`/`reissued`/`alternate` kinds; compare an
   agenda with an agenda and a packet with a packet; ignore changes that
