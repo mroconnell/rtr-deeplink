@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Optional, Union
 from pydantic import BaseModel
 
 
@@ -12,6 +12,14 @@ class TranscriptSegment(BaseModel):
     # vtt_parser.extract_voice_speakers() for which labels are kept. None
     # everywhere else, including our own AI transcriptions (no diarization).
     speaker: Optional[str] = None
+
+
+class AgendaItem(TranscriptSegment):
+    # True when the source lists the item but gives no time we trust for it
+    # (WO-2056). `start`/`end` are then 0 and mean nothing: show the text
+    # with no timestamp and no seek link. A separate class, not a field on
+    # TranscriptSegment, so transcript lines don't each carry it.
+    untimed: bool = False
 
 
 class VideoSegment(BaseModel):
@@ -150,7 +158,8 @@ class ResolvedMeeting(BaseModel):
     # `segments` so they're never mistaken for a real transcript.
     # Populated independently of whether a real transcript exists, so a
     # meeting with both shows both (agenda above transcript on the page).
-    agenda_items: List[TranscriptSegment] = []
+    # An item can be an AgendaItem with `untimed` set (see that class).
+    agenda_items: List[Union[TranscriptSegment, AgendaItem]] = []
     # A single raw agenda-document URL (not a sentence) -- e.g.
     # generic_fallback.py's best-effort "found a link that looks like the
     # agenda" result. Kept separate from agenda_items (a real per-item

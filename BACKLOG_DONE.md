@@ -1,5 +1,73 @@
 # Backlog — done
 
+## [Done 2026-12-27] WO-2056: CivicClerk agenda items only get a time when the time is real
+
+**What happened.** Ryan asked for CivicClerk agenda items on the Archive,
+starting from Chickasha OK event 1590. The adapter read
+`eventBookmarks.markerTimeStart` as seconds into the video. That is wrong
+for some customers.
+
+**Measured, read-only, 2026-12-27.** All 15,042 Archive pages were read
+through `/internal/export/pages`. 801 are CivicClerk; 216 of those have
+agenda items. Each video's real length came from `ffprobe`.
+
+| What the stored times are | Pages (of 216) | Customers |
+|---|---|---|
+| All inside the video | 157 | 115 |
+| All the same (22 all zero, 1 all 248 s) | 23 | 21 |
+| Some past the end of the video | 17 | 17 |
+| Every set time past the end of the video | 11 | 9 |
+| Video length unknown | 6 | 5 |
+| Not a CivicClerk event link | 2 | - |
+
+So 28 pages had dead or wrong links. The 22 all-zero pages already showed
+no links: both pages drop them when every time is identical.
+
+**The time-of-day rule, and its proof.** Some customers store the time of
+day the clerk clicked, in seconds since midnight, sometimes plus whole
+days. When the live stream ran as long as the video lasts, video time is
+`mark mod 24h - liveStartTime`. Proof, by predicted second:
+
+| Page | Stream minus video length | Checked against |
+|---|---|---|
+| Santa Rosa County FL 1231, 1247 | 4 s, 18 s | audio, 5 marks |
+| Herndon VA 2432 | 0 s | audio, 3 marks |
+| Lawton OK 23 | 1 s | transcript made from the audio, most of 8 marks sampled |
+| St. Joseph MO 1310 | 0 s | transcript made from the audio, most of 8 marks sampled |
+
+Individual marks can still be off by however late the clerk clicked:
+Herndon's "Pledge" is marked at 216 s and spoken near 16 s.
+
+It fails without the length check. Chickasha 1584 streamed 2,120 s and
+kept 1,956 s of video: the rule says 80 s and 216 s for items heard at 35
+and 49 s. Twin Falls ID (two pages) counts from something else. Pekin IL
+fits the rule but its lengths differ by 106 s, so it stays untimed: the
+data alone cannot tell it from Chickasha.
+
+**Fix.**
+
+- `_bookmark_offsets()` in `app/platforms/civicclerk.py` keeps a time only
+  when it is inside the video, or converts under the rule above. Everything
+  else is `untimed`. The video is measured only when `durationMin` (which
+  holds seconds) does not already cover the last mark: 84 of the 216.
+- `AgendaItem.untimed` is a new optional flag in the stored JSON. No
+  migration. `start` stays 0, so an Archive without this change accepts it.
+- An event with no bookmarks lists `Meetings/{agendaId}` `items`, untimed.
+  Shape checked on 42 other customers: 35 had items (3 of them unpublished), 5 had no agenda id, 2
+  were empty. The tree belongs to the event: on 60 customers, bookmark item
+  ids were in it (two events missed one each). An agenda the vendor marks
+  unpublished is left out.
+- Titles are reduced to plain text; struck-out words are dropped.
+- Both pages, the search "key moments" markup and card thumbnails skip
+  untimed items.
+
+**Checked.** Replayed over all 216 pages: no timed item past the end of its
+video. Real fixtures in `tests/test_civicclerk_agenda_times.py`. In a
+browser: Santa Rosa item 5.3 seeks to 2:28:58; event 1590 lists 8 items.
+
+**Left alone.** A few customers leave headings at 0 while other marks are
+real; on otherwise normal pages those still show as [0:00].
+
 ## [Done 2026-12-23] WO-2047: the drips keep their worktree on `main` and restart on new code
 
 **What happened.** The three drips (YouTube, Vimeo, direct) run

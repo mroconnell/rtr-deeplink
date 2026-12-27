@@ -3,6 +3,7 @@ import json
 import pytest
 import yt_dlp
 
+from app.platforms import media_probe
 from app.platforms.base import CalendarPageError, register
 from app.platforms.cablecast import CablecastAssetFinder
 from app.platforms.civicclerk import CivicClerkAssetFinder, _reconstruct_cdn_stream_url
@@ -20,6 +21,17 @@ def _boxcast_channel_broadcasts_url(channel_id):
 
 def _boxcast_broadcast_url(broadcast_id):
     return f"https://rest.boxcast.com/broadcasts/{broadcast_id}"
+
+
+@pytest.fixture(autouse=True)
+def _no_real_video_length_probe(monkeypatch):
+    """Bookmarks can trigger a header-only ffprobe (WO-2056); "unknown" here.
+    tests/test_civicclerk_agenda_times.py covers what a known length does."""
+
+    async def _unknown(media_url, *, source_page_url):
+        return None
+
+    monkeypatch.setattr(media_probe, "probe_duration", _unknown)
 
 
 def _boxcast_view_url(broadcast_id):

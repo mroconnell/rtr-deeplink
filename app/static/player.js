@@ -192,7 +192,7 @@ function renderTranscript(segs) {
 // less suited to continuous "which one is active right now" tracking),
 // and agenda_items is a separate list from `segments` so id collisions
 // aren't a concern (agenda-N vs seg-N).
-function renderAgenda(items) {
+function renderAgenda(items, hasVideo = true) {
   const container = document.getElementById('agendaList');
   container.innerHTML = '';
 
@@ -204,9 +204,12 @@ function renderAgenda(items) {
   // 0:00 is normal (the first topic starting at the top of the video) --
   // only suppress when there's more than one item and they're all
   // identical.
-  const unreliableTimestamps = items.length > 1 && items.every((item) => item.start === items[0].start);
+  // An item can also be flagged `untimed` on its own (WO-2056): it is shown
+  // as plain text while its timed neighbours keep their links.
+  const unreliableTimestamps = items.every((item) => item.untimed)
+    || (items.length > 1 && items.every((item) => item.start === items[0].start));
 
-  if (unreliableTimestamps) {
+  if (unreliableTimestamps && hasVideo) {
     const note = document.createElement('p');
     note.className = 'subtitle';
     note.textContent = "This source doesn't provide real per-item timestamps, so these agenda items aren't clickable.";
@@ -218,7 +221,7 @@ function renderAgenda(items) {
     const div = document.createElement('div');
     div.className = 'transcript-segment';
     div.id = itemId;
-    if (unreliableTimestamps) {
+    if (unreliableTimestamps || item.untimed) {
       div.innerHTML = `<span class="segment-text">${escapeHtml(item.text)}</span>`;
     } else {
       div.dataset.start = item.start;
@@ -1534,7 +1537,7 @@ async function init() {
     // an honest "[No agenda found]" beats silently omitting the heading.
     document.getElementById('agendaSection').hidden = false;
     renderSourceGuess('agendaGuess', 'We think we found an agenda here: ', data.agenda_link, '[No agenda found]');
-    if (agendaItems.length) renderAgenda(agendaItems);
+    if (agendaItems.length) renderAgenda(agendaItems, Boolean(data.video_url));
   } else if (agendaItems.length || data.agenda_link) {
     // WO-1984: a confirmed agenda link sits beside the heading, small,
     // like "View original source" under the title. It used to be dropped
@@ -1546,7 +1549,7 @@ async function init() {
       linkEl.hidden = false;
     }
     if (agendaItems.length) {
-      renderAgenda(agendaItems);
+      renderAgenda(agendaItems, Boolean(data.video_url));
     } else {
       document.getElementById('agendaList').hidden = true;
     }
