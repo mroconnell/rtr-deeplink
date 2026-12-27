@@ -2,6 +2,150 @@
    (the resolver's /meeting and the Archive's /m/{slug}). Loaded after
    each page's own style.css, so these rules win on equal specificity. */
 
+/* ---- Text and button roles --------------------------------------------
+   Every piece of text on a meeting page has one of these roles. Pick one
+   before writing a new style. Only the two meeting pages load this file,
+   so nothing here can restyle another page.
+
+   Heading          h1, h2               Georgia, navy
+   Body             transcript, agenda,  Georgia 1rem, dark gray
+                    place and date line
+   Source note      .source-note         Georgia 0.9rem, gray, no box. What
+                                         the source does or doesn't publish.
+   Caution          .caution-note        Same size in an amber box. "Don't
+                                         fully trust this text."
+   Primary button   .cassette-btn        Typewriter. Copying a link to a
+                                         moment, and sending a form.
+   Secondary button .btn-outline-secondary  Georgia 0.9rem, thin border.
+   Quiet link       .link-button,        Georgia 0.9rem, gray, underlined.
+                    .source-link a
+
+   Blue is kept for timestamps: blue text jumps the video. */
+
+.meeting-page .agenda-section h2,
+.meeting-page .transcript-section h2 { font-size: 1.6rem; }
+
+.meeting-page .meta p { color: var(--fg); }
+.meeting-page .meta p a { color: inherit; }
+.meeting-page .meta p a:hover { color: var(--accent); }
+
+.meeting-page .source-note {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  /* A long media or packet URL has nowhere to break and would otherwise
+     run over the next column. */
+  overflow-wrap: anywhere;
+}
+.meeting-page .meta .date-status-notice { margin: 0.4rem 0; }
+.meeting-page .nyc-crosslink { margin-top: 0.75rem; }
+.meeting-page .no-transcript-hint { max-width: 32rem; margin: 0 auto 1rem; }
+
+.meeting-page .caution-note {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--pill-fg);
+  border-radius: 6px;
+  background: var(--pill-bg);
+  color: var(--pill-fg);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.meeting-page .caution-note p { margin: 0; }
+.meeting-page .caution-note .dymo-label-small { margin-bottom: 0.4rem; }
+
+.meeting-page .source-note a,
+.meeting-page .caution-note a { color: inherit; text-decoration: underline; }
+.meeting-page .source-note a:hover,
+.meeting-page .caution-note a:hover { color: var(--accent); }
+
+.meeting-page .link-button,
+.meeting-page .source-link a,
+.meeting-page .meta .source-link a {
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-decoration: underline;
+}
+.meeting-page .link-button:hover,
+.meeting-page .source-link a:hover,
+.meeting-page .meta .source-link a:hover { color: var(--accent); }
+/* The page-level links share one row under the title. */
+.meeting-page .meta .source-link,
+.meeting-page .meta .refresh-page-toggle {
+  display: inline-block;
+  margin: 0 1.25rem 0 0;
+}
+
+.meeting-page .transcript-export,
+.meeting-page .transcript-language-picker,
+.meeting-page .transcript-search-count,
+.meeting-page .version-picker select,
+.meeting-page .transcript-language-picker select,
+.meeting-page .report-problem-form label,
+.meeting-page .transcribe-form label { font-size: 0.9rem; }
+
+.meeting-page .report-problem-status,
+.meeting-page .transcribe-status,
+.meeting-page .refresh-page-status { font-weight: normal; font-size: 0.9rem; }
+
+/* Plain progress text has no background, so no pill padding either. */
+.meeting-page .transcribe-status:not(.success):not(.error) { padding: 0; }
+
+.meeting-page .no-transcript-time { font-size: 2.25rem; font-weight: 500; }
+.meeting-page .no-transcript-timestamp { padding: 1.5rem 1rem; }
+
+/* Bootstrap's outline button, retuned through its own variables so hover,
+   focus and pressed states follow. */
+.meeting-page .btn-outline-secondary {
+  --bs-btn-font-size: 0.9rem;
+  --bs-btn-padding-x: 0.8rem;
+  --bs-btn-padding-y: 0.35rem;
+  --bs-btn-border-radius: 6px;
+  --bs-btn-color: var(--fg);
+  --bs-btn-bg: var(--bg);
+  --bs-btn-border-color: #a9adb2;
+  --bs-btn-hover-color: var(--fg);
+  --bs-btn-hover-bg: #eef0f2;
+  --bs-btn-hover-border-color: var(--muted);
+  --bs-btn-active-color: var(--fg);
+  --bs-btn-active-bg: #e2e5e8;
+  --bs-btn-active-border-color: var(--muted);
+}
+.meeting-page .cassette-btn { gap: 0.5rem; padding: 0.5rem 0.8rem; }
+.meeting-page .cassette-label { font-size: 0.9rem; letter-spacing: 0; }
+
+.meeting-page .find-bar .btn,
+.meeting-page .transcript-export .btn { --bs-btn-padding-x: 0.55rem; }
+/* No reserved gap before there is a match count; phones need the room. */
+.meeting-page .transcript-search-count:empty { display: none; }
+
+/* Every button in the video column is as wide as the player. */
+.column-btn,
+.meeting-page .toolbar .copy-control { width: 100%; }
+.meeting-page #linkToCurrentBtn {
+  width: 100%;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+.meeting-page .column-btn .bookmark-icon { vertical-align: -0.2em; }
+.meeting-page .save-meeting-toggle,
+.meeting-page .transcribe-toggle { margin: 0.5rem 0 0; }
+.meeting-page .report-problem-toggle { margin: 0.75rem 0 0; }
+.meeting-page .meta { margin-bottom: 0.75rem; }
+.meeting-page .video-section { margin: 0 0 0.5rem; }
+@media (min-width: 900px) {
+  /* Lines the share button up with the find bar beside it. */
+  .meeting-page .toolbar { padding-top: 0; }
+}
+
+/* The source note's "button to the left" link lifts this button briefly
+   (meeting_page.js's wireSourceDisclaimerPointer). */
+@keyframes column-btn-pop {
+  35% { transform: translateY(-6px); box-shadow: 0 8px 16px rgba(52, 152, 219, 0.45); border-color: var(--accent); }
+}
+.column-btn.pointed-to { animation: column-btn-pop 900ms ease; }
+
 /* ---- Find bar --------------------------------------------------------
    Phones have no easy Ctrl+F (Ryan, 2026-10-16). Below the two-column
    breakpoint the bar sticks to the top of the screen while the reader
@@ -22,7 +166,7 @@
 }
 
 /* ---- Agenda viewer, loaded on request ------------------------------- */
-.agenda-viewer { margin-top: 0.25rem; }
+.agenda-viewer { margin: 0.25rem 0 0.75rem; }
 /* On a touch screen a framed PDF usually downloads instead of showing,
    so the button is hidden there; the agenda link above opens the file
    in a new tab instead. */
@@ -31,7 +175,6 @@
 }
 
 /* ---- Player size and theater mode (desktop only) -------------------- */
-.theater-mode-btn { width: 100%; }
 .player-resize-handle { display: none; }
 
 @media (max-width: 899.98px) {
@@ -99,6 +242,6 @@
   body.theater-mode .player-resize-handle { display: none; }
   /* Full-width buttons look wrong under a full-width video: one row. */
   body.theater-mode .video-subtoolbar { flex-direction: row; flex-wrap: wrap; }
-  body.theater-mode #toggleAutoScrollBtn,
-  body.theater-mode .theater-mode-btn { width: auto; }
+  body.theater-mode .column-btn,
+  body.theater-mode .toolbar .copy-control { width: auto; }
 }

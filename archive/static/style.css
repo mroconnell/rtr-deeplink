@@ -254,14 +254,6 @@ body {
    between the jurisdiction/date line and "View original source" below
    it, not .source-link's own (already tight) margin. */
 .meta p { color: var(--muted); margin: 0 0 0.25rem; }
-.source-link { margin: 0.15rem 0; }
-.source-link a {
-  color: var(--muted);
-  font-size: 0.85rem;
-  text-decoration: none;
-}
-.source-link a:hover { color: var(--accent); text-decoration: underline; }
-
 .link-button {
   background: none;
   border: none;
@@ -300,7 +292,7 @@ body {
   font-size: 0.9rem;
 }
 .report-problem-actions { display: flex; align-items: center; gap: 1rem; }
-/* Status message pill -- matches .warnings' shape/weight (below) instead
+/* Status message pill -- same shape as .caution-note (meeting_tools.css) instead
    of a smaller, plain-colored-text treatment, so a "your report was
    sent" confirmation reads as part of the same status-message visual
    language as everything else on the page, not a separate smaller
@@ -328,7 +320,6 @@ body {
 .refresh-page-toggle { margin: 0.4rem 0 0; }
 
 .transcribe-toggle { margin: 0.4rem 0 0; }
-.nyc-crosslink { margin: 0.75rem 0 0; font-size: 0.9rem; }
 .transcribe-form {
   margin-top: 0.75rem;
   padding: 1rem;
@@ -355,20 +346,6 @@ body {
   font-size: 0.9rem;
 }
 
-/* Cream/amber "choose wisely" pill treatment for status & warning
-   messages -- the manila-folder half of the red-tape/manila-folder vibe. */
-.warnings {
-  display: inline-block;
-  background: var(--pill-bg);
-  color: var(--pill-fg);
-  border-radius: 7px;
-  padding: 0.35rem 0.85rem;
-  font-weight: bold;
-  margin-bottom: 0.75rem;
-}
-.warnings:empty { display: none; }
-.warnings a { color: inherit; text-decoration: underline; }
-.warnings a:hover { color: var(--accent); }
 /* Real gap fixed 2026-08-11: app/static/style.css (the file this one is
    deliberately kept in sync with, see this file's own header comment)
    already had this rule; it never got copied over here, so every
@@ -387,15 +364,6 @@ body {
   cursor: pointer;
 }
 .transcribe-inline-trigger:hover { color: var(--accent); }
-
-/* Plain "we think we found this: <link>" lines (agenda_link, 2026-08-10)
-   -- deliberately normal weight/color, not the bold-on-tinted-background
-   .warnings treatment, since nothing here is confirmed the way a real
-   warning is. Mirrored from app/static/style.css, including the
-   long-URL-overflow fix confirmed live there. */
-.source-guess { color: var(--fg); margin: 0 0 1rem; overflow-wrap: break-word; }
-.source-guess a { color: inherit; text-decoration: underline; overflow-wrap: break-word; }
-.source-guess a:hover { color: var(--accent); }
 
 .video-section { margin: 1.5rem 0; }
 .toolbar {
@@ -434,7 +402,6 @@ body {
   gap: 0.5rem;
   margin-top: 0.5rem;
 }
-#toggleAutoScrollBtn { width: 100%; }
 /* Positioning context for the floating .copy-toast bubble below --
    wraps just the button (not the whole .toolbar, whose own position
    flips between sticky/static across breakpoints) so the toast always
@@ -614,11 +581,6 @@ video { width: 100%; height: 100%; display: block; }
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg);
-}
-.no-transcript-hint {
-  color: var(--muted);
-  max-width: 32rem;
-  margin: 0 auto 1.25rem;
 }
 .no-transcript-time {
   font-family: var(--font-mono);
@@ -979,11 +941,6 @@ mark.search-match.current { background: #f97316; color: #fff; }
   color: var(--muted);
   white-space: nowrap;
 }
-.date-status-notice {
-  margin: 0.4rem 0 0;
-  font-size: 0.9rem;
-  color: var(--muted);
-}
 .date-status-notice .date-status-pill {
   margin-right: 0.35em;
 }
@@ -1114,49 +1071,6 @@ mark.search-match.current { background: #f97316; color: #fff; }
   border: 1px solid var(--border);
   border-radius: 4px;
   padding: 0.15rem 0.4rem;
-}
-
-/* AI-transcribed-version disclaimer -- reuses the dymo-label-small motif
-   as a real visual flag rather than blending into the plain amber
-   .warnings pill treatment every other transcript-quality message uses.
-   This one specifically needs to stand out: it's telling a reader the
-   text they're about to read might contain fabricated sentences. */
-.ai-disclaimer {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.85rem;
-  margin-bottom: 0.75rem;
-  padding: 0.75rem 1rem;
-  background: var(--pill-bg);
-  border: 1px solid var(--pill-fg);
-  border-radius: 6px;
-}
-.ai-disclaimer .dymo-label-small {
-  flex: none;
-  margin-bottom: 0;
-}
-.ai-disclaimer p {
-  margin: 0;
-  color: var(--pill-fg);
-  font-size: 0.9rem;
-}
-/* Parallel disclaimer for source-provided (non-AI) transcripts, user
-   request 2026-08-11 -- see BACKLOG.md and meeting_page.html. A
-   different background/border/text color than .ai-disclaimer's amber
-   (blue, matching --accent) so the two read as visually distinct boxes
-   at a glance, not just distinguishable by reading the copy -- the
-   shared .dymo-label-small pill stays its usual red, but its own text
-   ("SOURCE TRANSCRIPT" vs "AI TRANSCRIPT") already differs. */
-.source-disclaimer {
-  background: #dceefb;
-  border-color: var(--accent);
-}
-.source-disclaimer p {
-  color: #1c5d85;
-}
-.source-disclaimer a {
-  color: inherit;
-  text-decoration: underline;
 }
 
 .meeting-list-page {

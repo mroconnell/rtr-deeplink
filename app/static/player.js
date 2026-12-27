@@ -211,9 +211,10 @@ function renderAgenda(items, hasVideo = true) {
 
   if (unreliableTimestamps && hasVideo) {
     const note = document.createElement('p');
-    note.className = 'subtitle';
+    note.className = 'source-note';
     note.textContent = "This source doesn't provide real per-item timestamps, so these agenda items aren't clickable.";
-    container.appendChild(note);
+    // Above the list box, not inside it, same as the Archive's page.
+    container.before(note);
   }
 
   items.forEach((item, index) => {
@@ -1708,10 +1709,15 @@ function wireNoTranscriptManualLink() {
 const _TRANSCRIBE_PHRASE_RE = /request a transcript from the audio/i;
 
 function renderWarnings(container, warnings) {
-  container.innerHTML = warnings.map(linkifyWarning).map((html) => html.replace(
-    _TRANSCRIBE_PHRASE_RE,
-    (match) => `<button type="button" class="transcribe-inline-trigger">${match}</button>`
-  )).join('<br>');
+  const block = (tag, cls, items) => (items.length
+    ? `<${tag} class="${cls}">` + items.map(linkifyWarning).map((html) => html.replace(
+      _TRANSCRIBE_PHRASE_RE,
+      (match) => `<button type="button" class="transcribe-inline-trigger">${match}</button>`
+    )).join('<br>') + `</${tag}>`
+    : '');
+  // Same two looks as the Archive's render_warnings_html().
+  container.innerHTML = block('div', 'caution-note', warnings.filter(isCautionWarning))
+    + block('p', 'source-note', warnings.filter((w) => !isCautionWarning(w)));
   container.hidden = false;
   container.querySelectorAll('.transcribe-inline-trigger').forEach((btn) => {
     btn.addEventListener('click', () => document.getElementById('transcribeToggle').click());
