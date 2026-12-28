@@ -31,3 +31,7 @@ https://vimeo.com/1253767107	https://www.espmediasn.com/columbia-township	us:cou
 https://vimeo.com/1243086369	https://www.espmediasn.com/city-of-reading	us:place:3965732
 https://www.youtube.com/watch?v=AumDIgXZnBc		rtr:ca:ns:municipality-of-the-county-of-pictou	Council meeting 2025-11-18
 https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
+https://vimeo.com/1220286460		us:county:19099
+https://vimeo.com/1225932215		us:sd:1201740
+https://vimeo.com/879928833		us:sd:2314809
+https://vimeo.com/1226985227		us:sd:2607560
