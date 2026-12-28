@@ -450,6 +450,7 @@ def process_row(
     row,
     before_next_fetch: Optional[Callable[[], None]] = None,
     channel_owners: Optional[ChannelOwners] = None,
+    skip_video: Optional[Callable[[str, str], bool]] = None,
 ) -> Verdict:
     """`before_next_fetch` (WO-1990): called right before a second YouTube
     fetch (a single video that is not a meeting leads to a look at its
@@ -459,7 +460,11 @@ def process_row(
 
     `channel_owners` (WO-2063): `(channel id, "@handle") -> gov_ids` of the
     OTHER governments the Archive already files that channel under. No
-    network call; the drip reads the Archive once and passes a lookup."""
+    network call; the drip reads the Archive once and passes a lookup.
+
+    `skip_video` (WO-2066): `(video id, title) -> True` leaves that video of
+    a channel or playlist out. A retry uses it to pass over old meetings and
+    videos the drip already tried."""
     gid = (row.get("gov_id") or "").strip()
     gov_name = row.get("government") or gid
     gov_state = row.get("state") or ""
@@ -478,9 +483,11 @@ def process_row(
 
     video_id = single_video_id(url)
     listing = None
-    if kind == "single_video" and video_id is None:
+    if video_id is None:
         # A playlist or channel filed as a video. Its own title ("Board of
         # Education Meetings") used to pass as a meeting; look inside it.
+        # WO-2066: also a playlist filed as a channel, which was read at
+        # "/playlist/videos", an address that does not exist.
         listing = listing_kind(url)
     if kind == "single_video" and listing is None:
         # Without the "&list=" part, which makes yt-dlp read the playlist.
@@ -569,6 +576,7 @@ def process_row(
             seed_channel_title=channel_title,
             gov=gov,
             channel_owners=channel_owners,
+            skip_video=skip_video,
         )
 
     # channel or playlist
@@ -586,6 +594,7 @@ def process_row(
         confirmed_by_person=confirmed_by_person,
         gov=gov,
         channel_owners=channel_owners,
+        skip_video=skip_video,
     )
 
 
@@ -604,6 +613,7 @@ def _walk_channel(
     confirmed_by_person=False,
     gov=None,
     channel_owners=None,
+    skip_video=None,
 ):
     data, err = yt_dump(chan_url, playlist_end=MIN_CANDIDATES_BEFORE_REJECT + 5)
     if err == "BLOCK":
@@ -641,6 +651,14 @@ def _walk_channel(
         return base("wrong-government", idv.reason, identity_tier=idv.tier)
 
     entries = entries_from_dump(data)
+    if skip_video and entries:
+        entries = [e for e in entries if not skip_video(e[0], e[1])]
+        if not entries:
+            return base(
+                "no-meetings-on-channel",
+                "every video listed is old or was already tried",
+                identity_tier=idv.tier,
+            )
     refuse, reasons = _owner_gate(
         data, channel_title, idv, gov, confirmed_by_person, channel_owners
     )
