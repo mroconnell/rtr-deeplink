@@ -1,5 +1,46 @@
 # Backlog — done
 
+## [Done 2026-12-28] WO-2060: council meetings filed under a school district, and a check that refuses them
+
+**What was wrong.** Three pages carried the local school district's id, but
+a council or board of supervisors met.
+
+| Page | Was | Now |
+|---|---|---|
+| 14046, 2026-09-28 Board of Supervisors work session | Westmoreland County Public Schools VA | Westmoreland County (`us:county:51193`) |
+| 14864, 2018-03-08 Board of Supervisors | Fauquier County Public Schools VA | Fauquier County (`us:county:51061`) |
+| 15910, 2025-07-10 Town Council | Trumbull School District CT | Trumbull town (`us:cousub:0912077200`) |
+
+Each was confirmed from its transcript, moved live with
+`/internal/jurisdiction/override` (Ryan approved) and read back.
+
+**How 14046 happened.** The schools' agenda page links to one event on the
+county's CivicClerk portal: a joint meeting of the supervisors and the school
+board (event 2129). Meeting Finder's district run (2026-10-04) followed that
+page and saved event 2130, a supervisors-only session. Its log does not show
+the step from 2129 to 2130. The owner check then said "Cannot tell" (0.62),
+which keeps a find; it had read only the portal's page title, "Public Portal
+• CivicClerk". PR #1744 queued the line with the schools' id. At ingest the
+adapter named the county, but a caller's `gov_id` wins. How 14864 and 15910
+got their ids was not traced.
+
+**The check.** `/internal/ingest` answers 409 when a new page's `gov_id` is a
+school district and its title or meeting body names a council, supervisors,
+commissioners, select board, planning board or similar, with no school word
+and no "joint" (`app/utils/school_body_check.py`). It is in the Archive
+because about 40 scripts and both drips post there. A page that already
+carries the id is never refused. A refused queue line is logged as a failed
+ingest in the tier-3 feed log and leaves the queue.
+
+**Measured.** On all 1,827 live school district pages it names four: these
+three and page 15790 (a Portsmouth NH Fire Commission meeting, see
+`BACKLOG.md`). The four real joint meetings pass. Comparing government names
+instead was too noisy: on that run's 32 live pages it flagged four, and three
+were real school boards.
+
+**Limit.** It reads only the title and the body name. A council meeting
+called "Regular Meeting" still passes.
+
 ## [Done 2026-12-27] WO-2059: three more county portals filed under a city (Citrus FL, Sumter FL, Tillamook OR)
 
 **What was wrong.** Same cause as WO-2058: CivicClerk gives the building's
@@ -34,8 +75,8 @@ Citrus portal would be filed under the county. None was seen in the newest
 **Also.** Page 2075 was filed right but its address said `inverness-fl`, so
 it gets a redirect too. The Inverness city and Crystal River city rows in
 `rtr-business/research/jurisdiction_coverage.csv` listed Citrus County's
-portal as their own; corrected. The four renames wait for a deploy: see
-`BACKLOG.md`.
+portal as their own; corrected. PR #2363 was deployed and the four pages
+renamed on 2026-12-28; the old addresses redirect, checked live.
 
 ## [Done 2026-12-27] WO-2058: Santa Rosa County FL and Fairbanks North Star Borough AK meetings moved out of their cities
 

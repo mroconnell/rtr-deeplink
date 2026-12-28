@@ -369,8 +369,12 @@ reasons. That is how every sweep below was scoped.
   in `jurisdiction_raw`. **With a `gov_id` in the payload the ladder is
   skipped**: `_caller_pinned_match()` requires only that the id exist in
   the registry (`UnknownGovernmentId`), and a page already keyed to a
-  different real id raises `GovernmentMismatch` (HTTP 409). Nothing checks
-  that the source really is that government
+  different real id raises `GovernmentMismatch` (HTTP 409). One wording check
+  exists (WO-2060): a school district's id on a new page whose title or body
+  names a council, supervisors or similar raises `SchoolIdCouncilMeeting`
+  (HTTP 409; `app/utils/school_body_check.py`). A joint meeting passes, and so
+  does a vague title. Nothing else checks that the source really is that
+  government
   (`archive/utils/suspicious_source.py` only flags vendor demo/staging
   tenants). So for a sweep that sends its row's id, **the research-file
   row IS the identity**, and a row whose recorded domain belongs to

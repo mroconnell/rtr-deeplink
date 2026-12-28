@@ -387,8 +387,9 @@ under everything else. This repo extracts and fixes just that part.
 - **Send the government's id (`gov_id`) in every ingest payload.** The
   Archive treats a caller's `gov_id` as a pin: it only checks the id exists
   in the registry, and refuses (409) only when that meeting's page already
-  sits under a different real id. The Archive itself does not check the
-  source really is that government, and WO-134's identity check hook is off
+  sits under a different real id, or when a new page's title names a
+  council-type body under a school district's id (WO-2060). Beyond that the
+  Archive does not check the source really is that government, and WO-134's identity check hook is off
   unless a wrapper installs it. Read `docs/COVERAGE_HANDOVER.md` §3
   (identity) before writing any ingest wrapper, and see BACKLOG.md's
   "The Archive files a page under whatever `gov_id` a sweep sends" entry.

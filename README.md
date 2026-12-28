@@ -1274,7 +1274,10 @@ which is why `POST /internal/ingest` accepts a **`gov_id`** directly
 render it), and if the page the push matched already carries a
 *different* real government the push is refused with 409 rather than
 overwriting — which is also the detector for two unrelated governments
-sharing a generic embed id (`youtube:videoseries`). Absent, every existing
+sharing a generic embed id (`youtube:videoseries`). A new page is also
+refused with 409 when the id is a school district's but the title or
+meeting body names a council, supervisors or a similar body (WO-2060,
+`app/utils/school_body_check.py`; joint meetings pass). Absent, every existing
 caller behaves exactly as before. The same pass stores the video's
 publishing account on the page (**`video_channel`** — a YouTube handle or
 Vimeo owner slug — and **`video_channel_id`**) and passes the handle to
