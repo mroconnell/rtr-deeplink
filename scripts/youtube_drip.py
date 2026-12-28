@@ -158,6 +158,7 @@ import os
 import random
 import re
 import sys
+import threading
 import time
 from datetime import date, datetime
 from pathlib import Path
@@ -365,6 +366,15 @@ _PACING_WORDS = {
 # WO-1188: one audio (Whisper) job may hold the tick this long, no longer.
 # A 3-hour meeting takes about 1-2 hours on this Mac, so 4 hours is slack.
 AUDIO_JOB_TIMEOUT_SECONDS = 4 * 3600.0
+# WO-2061: a turn that runs this long without finishing is stuck. On
+# 2026-12-28 the YouTube drip's turn after 01:45 never returned: the event
+# loop sat idle in kqueue, awaiting something that never finished, and no
+# line was logged for 6.4 hours until a person restarted it. No healthy
+# turn comes near this: a lane's longest wait inside a turn is a download
+# (minutes) or a lead's second-fetch gap (a few minutes). Whisper runs
+# outside the turn.
+TURN_STALL_LIMIT_SECONDS = 90 * 60.0
+TURN_WATCHDOG_EVERY_SECONDS = 60.0
 AUDIO_DOWNLOADS_PER_DAY = 3
 # WO-1969 (Ryan, 2026-10-16): at most this many of the daily audio downloads
 # go to readers' "Request Transcript from Audio" presses
@@ -1727,6 +1737,8 @@ class Drip:
         # WO-1990: one audio job at a time, running in the background after
         # its YouTube download. (page, source) of the running job.
         self._audio_task: Optional[asyncio.Task] = None
+        # WO-2061: when the running turn started (None between turns)
+        self._turn_started_at: Optional[float] = None
         self._audio_job: Optional[Tuple[dict, str]] = None
         self.dry_run = dry_run
         self.lanes = lanes
@@ -3852,6 +3864,38 @@ class Drip:
             _clock(time.time() + sleep_for),
         )
 
+    def turn_is_stuck(self, now: float) -> bool:
+        """WO-2061: a turn has run past TURN_STALL_LIMIT_SECONDS, and no
+        Whisper job is running (the rule: never stop a drip mid-Whisper)."""
+        started = self._turn_started_at
+        if started is None or now - started < TURN_STALL_LIMIT_SECONDS:
+            return False
+        return self._audio_task is None or self._audio_task.done()
+
+    def start_turn_watchdog(self, restart: Callable[[], None]) -> None:
+        """WO-2061: a daemon thread that restarts the drip (os.execv, the
+        self-update's own restart) when a turn is stuck. It must be a
+        thread: a stuck turn holds the event loop's attention forever, so
+        nothing on the loop can notice. State is saved every turn, so the
+        restart starts from the last finished turn."""
+
+        def watch() -> None:
+            while True:
+                time.sleep(TURN_WATCHDOG_EVERY_SECONDS)
+                now = time.time()
+                if not self.turn_is_stuck(now):
+                    continue
+                minutes = (now - (self._turn_started_at or now)) / 60
+                self._alert(
+                    f"a turn has run {minutes:.0f} min without finishing "
+                    f"(item {self.current_item or 'none'}); restarting the "
+                    "drip from its last saved state (WO-2061)"
+                )
+                restart()
+                return
+
+        threading.Thread(target=watch, name="turn-watchdog", daemon=True).start()
+
     async def safe_tick(
         self, session: aiohttp.ClientSession, status_csv: Path, reraise: bool = False
     ) -> float:
@@ -3865,6 +3909,7 @@ class Drip:
         of consecutive failures, and returns TRANSIENT_ERROR_SLEEP_SECONDS.
         `reraise` (used by --once) lets a one-shot run fail loudly instead.
         """
+        self._turn_started_at = time.time()
         try:
             sleep_for = await self.tick(session, status_csv)
         except Exception as e:
@@ -3879,6 +3924,8 @@ class Drip:
                 int(TRANSIENT_ERROR_SLEEP_SECONDS // 60),
             )
             return TRANSIENT_ERROR_SLEEP_SECONDS
+        finally:
+            self._turn_started_at = None
         if self.consecutive_errors:
             logger.info("tick recovered after %d failure(s)", self.consecutive_errors)
             self.consecutive_errors = 0
@@ -4486,6 +4533,10 @@ async def run(args) -> None:
             updater.code_commit[:8] if updater else "?",
             "on" if updater else "off",
         )
+        if not args.once and not args.dry_run:
+            from scripts.drip_self_update import restart_process
+
+            drip.start_turn_watchdog(restart_process)
         while True:
             sleep_for = await drip.safe_tick(session, status_csv, reraise=args.once)
             if args.once:
