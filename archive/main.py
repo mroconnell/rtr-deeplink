@@ -1981,6 +1981,19 @@ async def internal_ingest(
             },
             status_code=409,
         )
+    except crud.SchoolIdCouncilMeeting as e:
+        return JSONResponse(
+            {
+                "detail": (
+                    "school district gov_id on a meeting that names another "
+                    "body; send the right gov_id"
+                ),
+                "supplied_gov_id": e.supplied_gov_id,
+                "meeting_names": e.body,
+                "title": e.title,
+            },
+            status_code=409,
+        )
     # Social auto-announce -- only a freshly *created* page can trigger it
     # (re-ingests/backfills never can, see _find_or_create_page()'s
     # docstring); the quality gate, env-based enablement, and per-network
@@ -3095,6 +3108,13 @@ _SLUG_REDIRECTS: dict[str, str] = {
     "inverness-fl-2023-04-25-board-of-county-commissioners-regular-meeting-april-25-2": "citrus-county-fl-2023-04-25-board-of-county-commissioners-regular-meeting-april",
     "sumterville-fl-2026-08-25-tourist-development-council-meeting": "sumter-county-fl-2026-08-25-tourist-development-council-meeting",
     "tillamook-or-2026-08-25-community-update": "tillamook-county-or-2026-08-25-community-update",
+    # 2026-12-28 (WO-2060): council and supervisor meetings that a sweep
+    # filed under the local school district. gov_id corrected by
+    # /internal/jurisdiction/override (Ryan approved); rename with
+    # POST /internal/admin/reslug-page straight after this deploy.
+    "westmoreland-county-public-schools-va-2026-09-28-board-of-supervisors-work-sessi": "westmoreland-county-va-2026-09-28-board-of-supervisors-work-session-meeting",
+    "fauquier-county-public-schools-va-2018-03-08-board-of-supervisors-meeting-march": "fauquier-county-va-2018-03-08-board-of-supervisors-meeting-march-8-2018",
+    "trumbull-school-district-ct-2025-07-11-town-council-10-july-2025": "trumbull-ct-2025-07-11-town-council-10-july-2025",
     # 2026-10-05 (WO-1182/1183): five Santa Clara Valley Water District pages
     # had wrong stored dates frozen into their slugs and no government; the
     # Oliver, BC page's slug named Oliver County ND. Dates and gov_id fixed,

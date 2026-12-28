@@ -48,6 +48,7 @@ from app.utils.gov_registry import governments as registry_governments
 from app.utils.gov_registry import hub_slug as gov_hub_slug
 from app.utils.gov_registry import state_gov_id
 from app.utils.jurisdiction_enrich import finalize_jurisdiction
+from app.utils.school_body_check import council_body_in_school_meeting
 from app.utils.video_titles import is_file_name_title, page_title_for_video
 from app.platforms.youtube_ids import extract_video_id as _extract_youtube_video_id
 
@@ -1021,6 +1022,18 @@ class GovernmentMismatch(ValueError):
         self.supplied_gov_id = supplied
 
 
+class SchoolIdCouncilMeeting(ValueError):
+    """A push names a school district, but the meeting's own title or body
+    names a council, a board of supervisors or similar. Refused (HTTP 409)
+    before a page is made (WO-2060; see app/utils/school_body_check.py)."""
+
+    def __init__(self, supplied: str, body: str, title: Optional[str]):
+        super().__init__(f"push says {supplied}, but the meeting names {body!r}")
+        self.supplied_gov_id = supplied
+        self.body = body
+        self.title = title
+
+
 def _canonical_gov_id(gov_id: Optional[str]) -> Optional[str]:
     """A caller-supplied gov_id, redirected through
     `consolidated_governments.csv` when it names the second Census row of a
@@ -1263,6 +1276,22 @@ async def _find_or_create_page(
         and page.gov_id != caller_gov_id
     ):
         raise GovernmentMismatch(page.id, page.slug, page.gov_id, caller_gov_id)
+
+    # WO-2060: a school district's id on a council's meeting. Not checked on
+    # a page that already carries this id, so a caption run or a re-ingest
+    # of an existing page is never refused.
+    if (
+        caller_gov_id
+        and gov.gov_type == "school_district"
+        and (page is None or page.gov_id != caller_gov_id)
+    ):
+        council_body = council_body_in_school_meeting(
+            payload.get("title"), payload.get("meeting_body")
+        )
+        if council_body:
+            raise SchoolIdCouncilMeeting(
+                caller_gov_id, council_body, payload.get("title")
+            )
 
     created = page is None
     # A video whose own title is a camera or file name ("video1516165031",

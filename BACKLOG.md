@@ -146,9 +146,10 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (42)
-  [HUMAN] Deploy the Archive, then rename four page addresses in Citrus…
-  [HUMAN] Page 14046 looks filed under the wrong government:…
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (43)
+  [HUMAN] Deploy the Archive, then rename three page addresses in…
+  [HUMAN] Page 15790 is a Portsmouth NH Fire Commission meeting filed…
+  [HUMAN] Meeting Finder keeps a find when its owner check says "cannot…
   [HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056,…
   [WAIT] YouTube pages get a CivicClerk agenda only by hand (WO-2056,…
   [HUMAN] Deploy the Archive and worker, then post the WO-2042 bodies…
@@ -963,18 +964,24 @@ Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
 
-- **[HUMAN] Deploy the Archive, then rename four page addresses in Citrus and Sumter FL and Tillamook OR (WO-2059, 2026-12-27).**
-  - **Issue**: pages 1132, 2075, 5233 and 2969 are filed under the right county, but their addresses still name a city.
-  - **Impact**: four pages. They open normally until the deploy. After it, they return 404 until the rename runs, because the old addresses redirect to names that do not exist yet. Until the deploy, new meetings from these three portals are still misfiled.
-  - **Next action**: deploy `rtr-deeplink-archive`, then straight away `POST /internal/admin/reslug-page?dry_run=false` for each of the four old addresses in `_SLUG_REDIRECTS` (`archive/main.py`, WO-2059 block).
+- **[HUMAN] Deploy the Archive, then rename three page addresses in Westmoreland and Fauquier VA and Trumbull CT (WO-2060, 2026-12-28).**
+  - **Issue**: pages 14046, 14864 and 15910 are filed right now, but their addresses still name the school district. The deploy also turns on the check that refuses a council's meeting sent under a school district's id.
+  - **Impact**: three pages. They open normally until the deploy. After it, the old addresses redirect to names that do not exist until the rename runs. Until the deploy, a sweep can still make the same mistake.
+  - **Next action**: deploy `rtr-deeplink-archive`, then straight away `POST /internal/admin/reslug-page?dry_run=false` for the three old addresses in `_SLUG_REDIRECTS` (`archive/main.py`, WO-2060 block).
   - **Constraint**: production write. The dry run must preview exactly the new names in `_SLUG_REDIRECTS`.
-  - **History**: `BACKLOG_DONE.md`, WO-2059.
-- **[HUMAN] Page 14046 looks filed under the wrong government: Westmoreland County VA (found in WO-2058, 2026-12-27).**
-  - **Issue**: a Board of Supervisors work session (2026-09-28) carries the county schools' id, `us:sd:5103980`; the county is `us:county:51193`.
-  - **Impact**: one page under the wrong government. How it got that id is not known.
-  - **Next action**: check the transcript to see which body met, find what sent the schools' id, then dry-run the override and ask Ryan.
-  - **Constraint**: production write. A move changes the page address, so it needs a redirect and a rename after a deploy, as in WO-2058.
-  - **History**: `BACKLOG_DONE.md`, WO-2058.
+  - **History**: `BACKLOG_DONE.md`, WO-2060.
+- **[HUMAN] Page 15790 is a Portsmouth NH Fire Commission meeting filed under the school district (found in WO-2060, 2026-12-28).**
+  - **Issue**: "12.15.2026 Fire Commission", from the city's own YouTube channel (`@CityofPortsmouth`), carries `us:sd:3305820`.
+  - **Impact**: one page under the wrong government.
+  - **Next action**: Ryan approves; then read the transcript, dry-run the override to the City of Portsmouth, and move it with a redirect and rename, as in WO-2060.
+  - **Constraint**: production write.
+  - **History**: `BACKLOG_DONE.md`, WO-2060.
+- **[HUMAN] Meeting Finder keeps a find when its owner check says "cannot tell" (WO-2060, 2026-12-28).**
+  - **Issue**: only "different government" holds a find. In the 2026-10-05 district run, 411 of 436 finds were "cannot tell", so holding them all is not practical.
+  - **Impact**: a council meeting with a vague title ("Regular Meeting") under a school district's id still gets through the Archive's new check.
+  - **Next action**: Ryan decides in rtr-findmeeting (its `BACKLOG.md`, "Modes follow-up 1", item 2). A narrower rule to weigh: hold a district's find that sits on another government's own portal. For CivicClerk, give the owner check the event's real name; for page 14046 it saw only "Public Portal • CivicClerk".
+  - **Constraint**: some districts really do use their city's portal (Hanover County VA, Enfield CT, Harrisonburg VA), so the portal's owner alone does not settle it.
+  - **History**: `BACKLOG_DONE.md`, WO-2060.
 - **[HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056, 2026-12-27).**
   - **Issue**: these pages show no agenda list. In a sample of 42 customers, about three in four had one to add.
   - **Impact**: readers miss an outline of the meeting. Nothing on the pages is wrong.
