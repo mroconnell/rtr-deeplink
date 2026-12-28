@@ -76,8 +76,7 @@ matched, and none goes past the end of its video.
 
 | What was done | Pages |
 |---|---|
-| Wrong agenda times fixed (of the 28) | 26 |
-| Held back: 720 and 1204, filing in question | 2 |
+| Wrong agenda times fixed (of the 28) | 28 |
 | YouTube pages given their CivicClerk agenda list (of 31 matches) | 25 |
 | YouTube pages given only a link to the original agenda | 3 |
 | YouTube matches left alone | 3 |
@@ -86,6 +85,9 @@ The YouTube matches were checked by hand first: date, body, the exact video
 id where CivicClerk names one, and the agenda against the transcript. The
 three left alone: 4759 and 6817 have no published agenda; 15072's title and
 stored date disagree.
+
+Pages 720 and 1204 were done last, after they were moved from Milton city
+to Santa Rosa County FL. They now have 19 and 12 working agenda links.
 
 A page's public address can show the old copy for a while after a
 re-ingest, because Cloudflare caches it. Add `?v=2` to see the new one.

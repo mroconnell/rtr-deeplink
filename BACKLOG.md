@@ -148,7 +148,7 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
 
 Needs a human — dashboard, prod, or product call `[HUMAN]`  (41)
   [HUMAN] Two borough meetings are filed under the City of Fairbanks,…
-  [WAIT] Re-ingest the agenda times on pages 720 and 1204 once their…
+  [HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056,…
   [WAIT] YouTube pages get a CivicClerk agenda only by hand (WO-2056,…
   [HUMAN] Deploy the Archive and worker, then post the WO-2042 bodies…
   [HUMAN] Run 10 group-C meetings from an office Mac: Render cannot…
@@ -965,14 +965,14 @@ of human step they need.
 - **[HUMAN] Two borough meetings are filed under the City of Fairbanks, AK (found in WO-2056, 2026-12-27).**
   - **Issue**: pages 2115 (Regular Assembly Meeting, 2024-01-11) and 2594 (Senior Citizens Advisory Commission, 2025-01-23) come from `fnsb.portal.civicclerk.com`, the Fairbanks North Star Borough's site, but carry `us:place:0224230` (Fairbanks city). The borough is `us:county:02090`.
   - **Impact**: both pages show the wrong government, and any new meeting from this site would too: the adapter takes the city from the building address, so it still returns "Fairbanks, AK" for both events.
-  - **Next action**: Ryan approves; then move both pages with the jurisdiction override (dry run first) and add a host pin to the borough. The pin has to beat a name the adapter supplies, so prove a `fallback` pin does nothing before asking for `authoritative`.
+  - **Next action**: finish the approved work: move both pages with the jurisdiction override (dry run first) and add a host pin to the borough. The pin has to beat a name the adapter supplies, so prove a `fallback` pin does nothing before asking for `authoritative`.
   - **Constraint**: production write. An ingest that sends the borough's `gov_id` gets a 409 until the pages are moved. They are the only two pages found under Fairbanks city on 2026-12-27, so its hub page would go empty.
-  - **History**: same address mix-up as Santa Rosa County FL (pages 720 and 1204, next entry).
-- **[WAIT] Re-ingest the agenda times on pages 720 and 1204 once their filing is settled (WO-2056, 2026-12-27).**
-  - **Issue**: the last 2 of the 28 CivicClerk pages with wrong agenda times. They were held back because they look like Santa Rosa County FL meetings filed under Milton city.
-  - **Impact**: both pages still have agenda links that go to the wrong place.
-  - **Next action**: after the pages are moved to the county, re-ingest their agenda items with the page's new `gov_id`. Optional and separate: 585 other CivicClerk pages have no agenda items, and in a sample of 42 customers about three in four had a list to add.
-  - **Constraint**: production write. Off the drip Mac, install `scripts/youtube_fetch_guard.py` first: some CivicClerk events embed YouTube.
+  - **History**: same address mix-up as Santa Rosa County FL (pages 720 and 1204, moved 2026-12-27). Ryan approved the Fairbanks move and pin on 2026-12-27; PR #2362 carries the pin.
+- **[HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056, 2026-12-27).**
+  - **Issue**: these pages show no agenda list. In a sample of 42 customers, about three in four had one to add.
+  - **Impact**: readers miss an outline of the meeting. Nothing on the pages is wrong.
+  - **Next action**: Ryan decides whether to add them; then re-ingest agenda items only, in small batches, each checked live.
+  - **Constraint**: production write. Send each page's current `gov_id`. Off the drip Mac, install `scripts/youtube_fetch_guard.py` first: some CivicClerk events embed YouTube.
   - **History**: `BACKLOG_DONE.md`, WO-2056.
 - **[WAIT] YouTube pages get a CivicClerk agenda only by hand (WO-2056, 2026-12-27).**
   - **Issue**: Ryan approved adding CivicClerk agendas to matching YouTube pages, and the matches known on 2026-12-27 are done. Nothing does it for new pages.
