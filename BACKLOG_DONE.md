@@ -1,5 +1,31 @@
 # Backlog — done
 
+## [Done 2026-12-28] WO-2062: Archive library updates, tested on the Archive's own versions; sentry-sdk 3 held back
+
+**What was done.** Four of Dependabot's five open Archive updates went in as
+one PR, for one build: alembic 1.20.1 (#2135), pdfplumber 0.11.11 with pillow
+13 and pypdfium2 5.15.2 (#2318), pypdf 7.4.1 (#2319), fastapi 0.168.3 (#2321).
+sentry-sdk 3.1.0 (#2320) was closed, and Dependabot now skips its major
+version. Three November tier-3 queue PRs (#2136, #2187, #2190) were closed:
+later runs had already handled every address in them.
+
+**Why not merge on the green checks.** CI installs the resolver's
+`requirements.txt`, not the Archive's, so those checks never ran the new
+versions. The suite was run by hand on the Archive's own set instead.
+
+**sentry-sdk.** Same `init()` arguments, two logged errors: 2.71.0 sent two
+events, 3.1.0 sent none. Merging it would have silenced the Archive's logged
+errors.
+
+**pypdf.** On 11 real PDFs in our repos the letters were the same in every
+one; only spacing moved, mostly for the better ("accur acy" is now
+"accuracy"). A re-read agenda can therefore differ with no amendment, so
+`agenda_text.EXTRACTOR_VERSION` went from 1 to 2. pdfplumber's text was
+identical.
+
+**Left open.** Two BACKLOG.md entries: CI does not test the Archive's
+versions, and the sentry-sdk 3 move.
+
 ## [Done 2026-12-28] WO-2060: council meetings filed under a school district, and a check that refuses them
 
 **What was wrong.** Three pages carried the local school district's id, but

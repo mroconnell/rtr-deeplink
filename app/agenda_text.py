@@ -60,7 +60,10 @@ logger = logging.getLogger("rtr_deeplink.agenda_text")
 # apart from a jurisdiction really amending its agenda (rtr-upcoming's
 # "improving extraction must not itself read as an amendment" trap).
 EXTRACTOR_NAME = "rtr-agenda-text"
-EXTRACTOR_VERSION = 1
+# 2 (WO-2062, 2026-12-28): pypdf 6.19 -> 7.4.1 puts spaces in different
+# places ("accur acy" -> "accuracy"), so a re-read can differ with no
+# amendment. Bump it for a PDF-library upgrade too, not only for edits here.
+EXTRACTOR_VERSION = 2
 
 # Packets are huge: the agenda plus every staff report. Measured in
 # rtr-upcoming: Morgan Hill 27 MB, Los Gatos 61 MB, Oakley 81 MB, Gilroy
