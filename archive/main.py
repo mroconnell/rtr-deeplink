@@ -3115,6 +3115,9 @@ _SLUG_REDIRECTS: dict[str, str] = {
     "westmoreland-county-public-schools-va-2026-09-28-board-of-supervisors-work-sessi": "westmoreland-county-va-2026-09-28-board-of-supervisors-work-session-meeting",
     "fauquier-county-public-schools-va-2018-03-08-board-of-supervisors-meeting-march": "fauquier-county-va-2018-03-08-board-of-supervisors-meeting-march-8-2018",
     "trumbull-school-district-ct-2025-07-11-town-council-10-july-2025": "trumbull-ct-2025-07-11-town-council-10-july-2025",
+    # Same mix-up, found by the WO-2060 check: a city Fire Commission meeting
+    # filed under the school district. Rename after the deploy that ships this.
+    "portsmouth-school-district-nh-2026-12-16-12-15-2026-fire-commission": "portsmouth-nh-2026-12-16-12-15-2026-fire-commission",
     # 2026-10-05 (WO-1182/1183): five Santa Clara Valley Water District pages
     # had wrong stored dates frozen into their slugs and no government; the
     # Oliver, BC page's slug named Oliver County ND. Dates and gov_id fixed,

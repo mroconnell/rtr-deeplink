@@ -146,9 +146,7 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (43)
-  [HUMAN] Deploy the Archive, then rename three page addresses in…
-  [HUMAN] Page 15790 is a Portsmouth NH Fire Commission meeting filed…
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (41)
   [HUMAN] Meeting Finder keeps a find when its owner check says "cannot…
   [HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056,…
   [WAIT] YouTube pages get a CivicClerk agenda only by hand (WO-2056,…
@@ -964,18 +962,6 @@ Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
 
-- **[HUMAN] Deploy the Archive, then rename three page addresses in Westmoreland and Fauquier VA and Trumbull CT (WO-2060, 2026-12-28).**
-  - **Issue**: pages 14046, 14864 and 15910 are filed right now, but their addresses still name the school district. The deploy also turns on the check that refuses a council's meeting sent under a school district's id.
-  - **Impact**: three pages. They open normally until the deploy. After it, the old addresses redirect to names that do not exist until the rename runs. Until the deploy, a sweep can still make the same mistake.
-  - **Next action**: deploy `rtr-deeplink-archive`, then straight away `POST /internal/admin/reslug-page?dry_run=false` for the three old addresses in `_SLUG_REDIRECTS` (`archive/main.py`, WO-2060 block).
-  - **Constraint**: production write. The dry run must preview exactly the new names in `_SLUG_REDIRECTS`.
-  - **History**: `BACKLOG_DONE.md`, WO-2060.
-- **[HUMAN] Page 15790 is a Portsmouth NH Fire Commission meeting filed under the school district (found in WO-2060, 2026-12-28).**
-  - **Issue**: "12.15.2026 Fire Commission", from the city's own YouTube channel (`@CityofPortsmouth`), carries `us:sd:3305820`.
-  - **Impact**: one page under the wrong government.
-  - **Next action**: Ryan approves; then read the transcript, dry-run the override to the City of Portsmouth, and move it with a redirect and rename, as in WO-2060.
-  - **Constraint**: production write.
-  - **History**: `BACKLOG_DONE.md`, WO-2060.
 - **[HUMAN] Meeting Finder keeps a find when its owner check says "cannot tell" (WO-2060, 2026-12-28).**
   - **Issue**: only "different government" holds a find. In the 2026-10-05 district run, 411 of 436 finds were "cannot tell", so holding them all is not practical.
   - **Impact**: a council meeting with a vague title ("Regular Meeting") under a school district's id still gets through the Archive's new check.
