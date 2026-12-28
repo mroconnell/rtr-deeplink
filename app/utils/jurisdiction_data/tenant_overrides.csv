@@ -1657,7 +1657,7 @@ www.youtube.com,2tcmO4MkI_U,us:place:3736500,fallback,wo171_localview,"Lake Lure
 www.youtube.com,2w8IsZm4yws,us:county:35051,fallback,wo149_county_ladder_sweep,"Sierra County, NM -- WO-134 confirmed hit, gov_id=us:county:35051"
 www.youtube.com,2zWjdtyRq2k,us:county:42075,fallback,wo149_county_ladder_sweep,"Lebanon County, PA -- WO-134 confirmed hit, gov_id=us:county:42075"
 www.youtube.com,3-G2XkaamDI,us:place:0177304,fallback,wo171_localview,"Tuskegee city, AL -- WO-171 LocalView, title: 'Tuskegee City Council special meeting 21 JULY 16'"
-www.youtube.com,34I49igNMyA,us:place:3906194,fallback,wo171_localview,"Bettsville village, OH -- WO-171 LocalView, title: 'Bettsville School Board Meeting / March 2014'"
+www.youtube.com,34I49igNMyA,rtr:us:oh:bettsville-local-school-district,fallback,wo171_localview,"Bettsville Local School District, OH -- WO-171 LocalView, title: 'Bettsville School Board Meeting / March 2014'; moved from Bettsville village 2026-12-28"
 www.youtube.com,37ucDsYZ0fw,us:place:5577975,fallback,wo139_confirmed_hits,"Suamico village -- WO-134 confirmed hit, gov_id=us:place:5577975"
 www.youtube.com,3Kdd22Y5D6k,us:place:3431920,fallback,wo171_localview,"Hillsdale borough, NJ -- WO-171 LocalView, title: 'Council Reorg Meeting 1.6.26'"
 www.youtube.com,3U2CWsTfkpM,us:place:2758648,fallback,wo171_localview,"Sauk Centre city, MN -- WO-171 LocalView, title: 'Sauk Centre City Council Meeting 07-02-2025'"
