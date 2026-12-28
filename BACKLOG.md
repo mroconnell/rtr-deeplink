@@ -146,7 +146,7 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (41)
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (42)
   [HUMAN] Meeting Finder keeps a find when its owner check says "cannot…
   [HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056,…
   [WAIT] YouTube pages get a CivicClerk agenda only by hand (WO-2056,…
@@ -183,7 +183,8 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (41)
   [JUST-DO-IT] `[EASY]` Page 8494 (Middletown Township, Delaware County…
   High Plains Water District (Granicus) transcribed to zero usable…
   [HUMAN] Five `youtu.be` pages for the Wasatch Front Waste & Recycling…
-  [EASY] `scripts/wo288_youtube_date_backfill.py` is built and dry-run…
+  `[EASY]` `[WAIT]` Stored meeting dates: run the WO-2066 backfill…
+  `[NEEDS-AUDIT]` Granicus links without a `view_id` mostly have no…
   [NEEDS-AUDIT] `[EASY]` Existing Vimeo meetings may be secretly tier…
   `[JUST-DO-IT]` Render *pipeline minutes* — build volume cut twice,…
   `[HUMAN]` YouTube-sourced transcripts and the data product: is there…
@@ -1220,22 +1221,21 @@ of human step they need.
 - **Next action**: add a `youtu.be`/`www.youtube.com` `channel=@WasatchFrontWaste` pin row, then on the Archive run `POST /internal/jurisdiction/override?ids=6584,6973,6974,6975,6976&gov_id=rtr:us:ut:wasatch-front-waste-recycling-district`, dry run first.
 - **History**: found spot-checking the 2026-09-09 backfill; decision D2 (own `gov_id`).
 
-### [EASY] `scripts/wo288_youtube_date_backfill.py` is built and dry-run verified (1,349 pages would be corrected) but not yet applied -- needs one Render Shell run
+### `[EASY]` `[WAIT]` Stored meeting dates: run the WO-2066 backfill after its deploy
 
-- **Issue**: WO-288 (2026-09-12) re-derived WO-285's 1,298-page audit
-  with the real production title-date parser, built the correction
-  script, and dry-ran it against the live Archive DB. It has not
-  written anything yet.
-- **Impact**: 1,349 archived YouTube pages still show the wrong date
-  to readers until this runs.
-- **Next action**: from the Archive service's Render Shell, run
-  `python scripts/wo288_youtube_date_backfill.py --apply --report
-  /tmp/wo288_apply_report.csv`, then spot-check a handful of the
-  written rows against their real `/m/{slug}` pages.
-- **Constraint**: none -- script is tested and merged. Never run
-  `--apply` from a laptop against the production `DATABASE_URL`.
-- **History**: `BACKLOG_DONE.md`'s WO-285 and WO-288 entries,
-  2026-09-12.
+- **Issue**: on 2026-12-28, 1,838 of 15,128 pages had no date and 1,279 stored a date other than the one in their title. WO-2066 fixes new pages only.
+- **Impact**: readers see a wrong date or none. YouTube (699) and archive.org (349) have most of the wrong ones; direct files (838) most of the blanks.
+- **Next action**: deploy the Archive, then walk `POST /internal/pages/backfill-dates` (`dry_run=true`, `after_id`, `limit`). Hand check a sample per platform, then repeat with `dry_run=false`.
+- **Constraint**: Ryan wants the new rule seen working on new pages first (2026-12-28). Send requests to the onrender.com address, paced. This replaces the unapplied `scripts/wo288_youtube_date_backfill.py`.
+- **History**: `BACKLOG_DONE.md` WO-2066, WO-288, WO-285.
+
+### `[NEEDS-AUDIT]` Granicus links without a `view_id` mostly have no stored view to look up
+
+- **Issue**: WO-2066 reads the date from a host's stored feed when the link has no `view_id`, but `granicus_views.csv` holds 4 hosts. 151 of 444 such pages have no date.
+- **Impact**: those pages depend on the title or the transcript for a date.
+- **Next action**: add view numbers we already hold (other Archive links on the same host, feed rosters) to `granicus_views.csv`.
+- **Constraint**: 25 of 25 sampled hosts disallow all paths in robots.txt; Ryan was asked on 2026-12-28 whether to read the feeds.
+- **History**: `BACKLOG_DONE.md` WO-2066, WO-1965.
 
 ### [NEEDS-AUDIT] `[EASY]` Existing Vimeo meetings may be secretly tier 1: re-resolve the ones without a transcript
 

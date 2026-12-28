@@ -245,3 +245,170 @@ def test_best_meeting_date_uses_the_transcript_last():
         == "2025-05-06"
     )
     assert best_meeting_date(found="2025-05-05", title=None, **args) == "2025-05-05"
+
+
+# --- The Archive: ingest, and the backfill of stored pages.
+
+
+def _payload(external_id, **over):
+    return {
+        "platform": "archiveorg",
+        "source_url": f"https://archive.org/details/{external_id}",
+        "external_id": f"archiveorg:{external_id}",
+        "title": "Berlin Selectboard - September 28, 2026 [BNS]",
+        "date": "2026-10-02",
+        "jurisdiction": "Berlin, VT",
+        "video_url": f"https://archive.org/download/{external_id}/v.mp4",
+        "video_format": "mp4",
+        "segments": [],
+        "agenda_items": [],
+        "transcript_warnings": [],
+        **over,
+    }
+
+
+async def _stored(external_id):
+    from sqlalchemy import select
+
+    from archive.db.engine import async_session
+    from archive.db.models import MeetingPage
+
+    async with async_session() as session:
+        return (
+            await session.execute(
+                select(MeetingPage).where(
+                    MeetingPage.external_id == f"archiveorg:{external_id}"
+                )
+            )
+        ).scalar_one()
+
+
+async def _set_date(page_id, value):
+    from archive.db.engine import async_session
+    from archive.db.models import MeetingPage
+
+    async with async_session() as session:
+        (await session.get(MeetingPage, page_id)).date = value
+        await session.commit()
+
+
+async def test_ingest_stores_the_title_date_not_the_upload_date():
+    from archive.db import crud
+
+    payload = _payload("wo2066-title")
+    result = await crud.ingest_resolution(payload, payload["source_url"])
+    assert (await _stored("wo2066-title")).date == "2026-09-28"
+    assert "2026-09-28" in result["slug"]
+
+
+async def test_reingest_without_a_date_keeps_the_stored_one():
+    from archive.db import crud
+
+    payload = _payload("wo2066-keep", title="Selectboard", date="2026-05-04")
+    await crud.ingest_resolution(payload, payload["source_url"])
+    again = {**payload, "date": None, "segments": _segs("Today is May 6, 2026.")}
+    await crud.ingest_resolution(again, payload["source_url"])
+    assert (await _stored("wo2066-keep")).date == "2026-05-04"
+
+
+async def test_backfill_reports_then_writes():
+    from archive.db import crud
+
+    late = _payload("wo2066-late")
+    silent = _payload(
+        "wo2066-silent",
+        title="Selectboard",
+        date=None,
+        segments=_segs("Today is Tuesday, May 6th, 2025."),
+    )
+    for payload in (late, silent):
+        await crud.ingest_resolution(payload, payload["source_url"])
+    late_id = (await _stored("wo2066-late")).id
+    silent_id = (await _stored("wo2066-silent")).id
+    await _set_date(late_id, "2026-10-02")
+    await _set_date(silent_id, None)
+
+    ids = {late_id, silent_id}
+    dry = await crud.backfill_meeting_dates(only_ids=ids)
+    assert {
+        (c["meeting_page_id"], c["old_date"], c["new_date"], c["source"])
+        for c in dry["changes"]
+    } == {
+        (late_id, "2026-10-02", "2026-09-28", "title or file name"),
+        (silent_id, None, "2025-05-06", "transcript"),
+    }
+    assert (await _stored("wo2066-late")).date == "2026-10-02"
+
+    await crud.backfill_meeting_dates(dry_run=False, only_ids=ids)
+    assert (await _stored("wo2066-late")).date == "2026-09-28"
+    assert (await _stored("wo2066-silent")).date == "2025-05-06"
+    assert (await crud.backfill_meeting_dates(only_ids=ids))["changed_count"] == 0
+
+
+# --- Granicus: the feed's date for a link with no view_id.
+
+
+class _FeedReply:
+    status = 200
+
+    def __init__(self, text):
+        self._text = text
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_):
+        return False
+
+    async def text(self):
+        return self._text
+
+
+class _FeedSession:
+    def __init__(self, text):
+        self.text, self.urls = text, []
+
+    def get(self, url, **_):
+        self.urls.append(url)
+        return _FeedReply(self.text)
+
+
+def _tulsa_feed():
+    from pathlib import Path
+
+    return (
+        Path(__file__).parent
+        / "fixtures/granicus/tulsa_view4_rss_clip7694.xml"  # real feed, 2026-08-23
+    ).read_text(encoding="utf-8")
+
+
+async def test_granicus_link_without_view_id_uses_the_stored_view():
+    from app.platforms.granicus import GranicusAssetFinder
+
+    session = _FeedSession(_tulsa_feed())
+    bare = "https://tulsa-ok.granicus.com/player/clip/7694"
+    find = GranicusAssetFinder._date_from_known_views
+    assert await find(session, bare, "7694") == "2026-08-05"
+    assert session.urls == [
+        "https://tulsa-ok.granicus.com/ViewPublisherRSS.php?view_id=4&mode=video"
+    ]
+    # Not in the feed, a host with no stored view, a link that has its own.
+    assert await find(session, bare, "1") is None
+    session.urls.clear()
+    other = "https://dixon-ca.granicus.com/player/clip/1821"
+    assert await find(session, other, "1821") is None
+    assert await find(session, bare + "?view_id=9", "7694") is None
+    assert session.urls == []
+
+
+async def test_granicus_feed_item_title_date_beats_the_publish_date():
+    from app.platforms.granicus import GranicusAssetFinder
+
+    # Synthetic: the real Tulsa feed with its publish day moved.
+    feed = _tulsa_feed().replace("mo='08' day='05'", "mo='08' day='02'")
+    _, _, found = await GranicusAssetFinder._fetch_channel_info(
+        _FeedSession(feed),
+        "https://tulsa-ok.granicus.com/player/clip/7694?view_id=4",
+        "7694",
+    )
+    assert found == "2026-08-05"

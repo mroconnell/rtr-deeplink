@@ -1741,6 +1741,40 @@ async def internal_pages_clear_future_dates(
     )
 
 
+@app.post("/internal/pages/backfill-dates")
+async def internal_pages_backfill_dates(
+    dry_run: bool = True,
+    after_id: int = 0,
+    limit: int = 200,
+    platform: Optional[str] = None,
+    only_ids: Optional[str] = None,
+    authorization: Optional[str] = Header(None),
+):
+    """Recompute stored meeting dates from each page's own title, file name
+    or transcript opening, one batch at a time (WO-2066; see
+    crud.backfill_meeting_dates()). Recompute-only and dry_run by default,
+    like clear-future-dates above. Pass `next_after_id` back as `after_id`
+    until it is null."""
+    if not _token_ok(authorization):
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+
+    try:
+        only = _parse_id_filter(only_ids)
+    except ValueError:
+        return JSONResponse(
+            {"detail": "only_ids must be comma-separated integers"},
+            status_code=400,
+        )
+
+    return await crud.backfill_meeting_dates(
+        dry_run=dry_run,
+        after_id=max(0, after_id),
+        limit=max(1, min(limit, 500)),
+        platform=platform,
+        only_ids=only,
+    )
+
+
 @app.get("/internal/lookup")
 async def internal_lookup(
     normalized_url: str, authorization: Optional[str] = Header(None)

@@ -19,6 +19,7 @@ from .base import AssetFinder, CalendarPageError
 from .media_scan import is_hls_url, scan_media_urls, media_type
 from .models import AlternateTranscript, ResolvedMeeting, TranscriptSegment
 from ..utils import jurisdiction_enrich
+from ..utils.meeting_dates import title_date
 from ..utils.url_guard import read_capped_text
 from ..utils.vtt_parser import (
     STRUCTURED_CAPTION_PARSERS,
@@ -80,6 +81,7 @@ def known_granicus_views_for(host: str) -> List[Tuple[str, str]]:
 
 
 TARGET_LANGUAGE = "en"
+_MAX_KNOWN_VIEWS_FOR_DATE = 3
 
 # Real bug confirmed live 2026-08-10 (Memphis, TN, clip 9789): the page's
 # own body text has no date for *this* meeting anywhere, but does have
@@ -892,6 +894,12 @@ class GranicusAssetFinder(AssetFinder):
             ) = await self._fetch_channel_info(session, final_url, clip_id)
             if channel_jurisdiction:
                 metadata["jurisdiction"] = channel_jurisdiction
+            if not item_date and (
+                not metadata["date"] or metadata.get("date_source") == "body"
+            ):
+                item_date = await self._date_from_known_views(
+                    session, final_url, clip_id
+                )
             # Neither source above (body-text match or the RSS channel
             # title that can just override it) ever includes a state --
             # fill one in via the shared jurisdiction_enrich module once
@@ -1473,6 +1481,34 @@ class GranicusAssetFinder(AssetFinder):
         return GranicusAssetFinder._parse_date_string(text)
 
     @staticmethod
+    async def _date_from_known_views(
+        session: aiohttp.ClientSession, url: str, clip_id: Optional[str]
+    ) -> Optional[str]:
+        """The clip's date from the host's stored views (`granicus_views.csv`)
+        when the link itself names no view_id (WO-2066). On 2026-12-28, 151 of
+        444 Archive links without a view_id had no date, against 85 of 1,958
+        with one.
+
+        Only the date is used, never the feed's jurisdiction or body: a clip
+        number is unique on its host, so a matched item is this meeting, but
+        its view may belong to several bodies. One request per stored view,
+        at most `_MAX_KNOWN_VIEWS_FOR_DATE`, stopping at the first match.
+        """
+        parsed = urlparse(url)
+        if not clip_id or parse_qs(parsed.query).get("view_id"):
+            return None
+        views = known_granicus_views_for(parsed.netloc)
+        for view_id, _title in views[:_MAX_KNOWN_VIEWS_FOR_DATE]:
+            _, _, item_date = await GranicusAssetFinder._fetch_channel_info(
+                session,
+                f"https://{parsed.netloc}/player/clip/{clip_id}?view_id={view_id}",
+                clip_id,
+            )
+            if item_date:
+                return item_date
+        return None
+
+    @staticmethod
     async def _fetch_channel_info(
         session: aiohttp.ClientSession, url: str, clip_id: Optional[str]
     ) -> Tuple[Optional[str], Optional[str], Optional[str]]:
@@ -1571,6 +1607,20 @@ class GranicusAssetFinder(AssetFinder):
                         item_date = GranicusAssetFinder._parse_date_string(
                             pubdate_match.group(1)
                         )
+                # WO-2066: the date the government typed in the item's own
+                # title beats the feed's publish date, which can be days off
+                # (seen on Suisun City CA's feed, 2026-12-28).
+                item_title = _RSS_ITEM_TITLE_RE.search(item_xml)
+                if item_title:
+                    item_date = (
+                        title_date(
+                            _html.unescape(
+                                item_title.group(1) or item_title.group(2) or ""
+                            ),
+                            near=item_date,
+                        )
+                        or item_date
+                    )
 
         return jurisdiction, body, item_date
 

@@ -79,6 +79,7 @@ from .platforms.youtube_ids import extract_video_id as extract_youtube_video_id
 from .utils.cache_static import RevalidatingStaticFiles
 from .utils.clerk_auth import clerk_frontend_api_url, get_clerk_user_id
 from .utils.jurisdiction_enrich import finalize_jurisdiction
+from .utils.meeting_dates import best_meeting_date
 from .utils.url_guard import BlockedURLError, check_destination
 from .utils.url_normalize import normalize_url
 
@@ -830,6 +831,16 @@ async def resolve(
         result.title = req.title_hint
     if req.date_hint and not result.date:
         result.date = req.date_hint
+    # WO-2066: the same rule the Archive's ingest uses, so this page and the
+    # Archive page never show two dates for one meeting.
+    result.date = best_meeting_date(
+        platform=result.platform,
+        found=result.date,
+        title=result.title,
+        source_url=result.source_url,
+        video_url=result.video_url,
+        segments=result.segments,
+    )
 
     payload = result.model_dump()
     # Diagnostic only -- computed here for /admin/stats visibility into

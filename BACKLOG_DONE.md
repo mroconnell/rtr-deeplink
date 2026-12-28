@@ -1,5 +1,44 @@
 # Backlog — done
 
+## [Done 2026-12-28] WO-2066: one rule for a meeting's date, on every platform
+
+**What was wrong.** Each adapter chose a date its own way. A read-only count
+of all 15,128 Archive pages (`scripts/audit_meeting_dates.py`):
+
+| Result | Count of 15,128 |
+|---|---|
+| No date | 1,838 |
+| Date differs from the title by 1 day | 783 |
+| Date differs from the title by more | 496 |
+
+In 1,217 of the 1,279 that differ, the stored date is the later one, which
+fits an upload date.
+
+**What was built.** `app/utils/meeting_dates.py`, called by the Archive's
+ingest, by the resolver page, and when our own transcription finishes:
+
+1. The title's date, on platforms whose own date can be an upload or air date
+   (`TITLE_DATE_WINS`).
+2. The platform's date.
+3. The title's date, elsewhere.
+4. The video's file name (direct files only).
+5. The date stated as the meeting opens ("Today is May 6th, 2025").
+
+On Granicus, a feed item's title date beats its publish date, and a link with
+no `view_id` tries the host's stored views (`granicus_views.csv`).
+
+**How the transcript reader did** on 1,968 pages with a known date: it gave
+435 dates and 415 matched. Of the other 20, 13 state a different date for the
+same meeting, 6 were other events (rules added, with those openings as
+tests), and 1 could not be judged. The numbers are from before those last
+rules.
+
+**Caution.** The title is not always right (King William VA: "RESCHEDULED
+FROM JUNE 3"), so calendar platforms such as CivicClerk keep their own date.
+
+**Not done.** Stored pages are unchanged. `POST /internal/pages/backfill-dates`
+recomputes them, dry run by default; see BACKLOG.md.
+
 ## [Done 2026-12-28] WO-2063: the drip's leads lane checks whose meeting it is, and passes a government only when a page exists
 
 **What was wrong.** The leads lane marked 1,625 governments passed. Many had

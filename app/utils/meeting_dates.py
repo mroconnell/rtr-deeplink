@@ -369,7 +369,10 @@ TITLE_DATE_WINS = frozenset(
         "youtube",
     }
 )
-# Of those, the ones whose date is always the upload day. A video cannot be
+# Platforms whose links end in a file name a person typed. Elsewhere the last
+# part of a link is an id, and an id can hold digits that look like a date.
+_FILE_NAME_PLATFORMS = frozenset({"direct_file", "unknown"})
+# Of the title-first platforms, the ones whose date is always the upload day. A video cannot be
 # uploaded before its meeting, so a title date after it is a typing mistake
 # (Houston County GA: "July 21st, 2026", uploaded July 7).
 _UPLOAD_DAY_PLATFORMS = frozenset({"archiveorg", "vimeo"})
@@ -404,9 +407,10 @@ def best_meeting_date(
             if from_title > day_after.isoformat():
                 return found
         return from_title
-    return (
-        from_title
-        or file_name_date(video_url)
-        or file_name_date(source_url)
-        or spoken_date(segments, latest=latest)
-    )
+    if from_title:
+        return from_title
+    if platform in _FILE_NAME_PLATFORMS:
+        from_name = file_name_date(video_url) or file_name_date(source_url)
+        if from_name:
+            return from_name
+    return spoken_date(segments, latest=latest)
