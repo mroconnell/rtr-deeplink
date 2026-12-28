@@ -40,3 +40,14 @@ Verify every row skeptically: add it only if the channel or video shows clear me
 4. A row whose note says "do not walk channel": file the single video only; never walk its channel.
 
 Push results to this branch under this folder. Don't merge; the coordinator folds them into the rtr-business drip list.
+
+## Four more, added by hand
+
+The run's screen held these because nothing on the page names the video. Ryan asked on 2026-12-28 for every tier 2 find to be queued. They are the last four rows of `leads.csv`, so the file has 12 rows, not 8. Add a page only when the title names the government.
+
+| Government | Lane | Address |
+|---|---|---|
+| Shelby village, MI (us:place:2672840) | youtube | https://www.youtube.com/@villageofshelby218 |
+| South Newton township, PA (us:cousub:4204172384) | youtube | https://www.youtube.com/watch?v=5Ga8ufeqADE |
+| Alton city, MO (us:place:2900964) | youtube | https://www.youtube.com/watch?v=KhMPgXi3mGM |
+| Ouray County, CO (us:county:08091) | vimeo | https://vimeo.com/1252507753 |
