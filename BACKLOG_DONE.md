@@ -1,5 +1,53 @@
 # Backlog — done
 
+## [Done 2026-12-28] WO-2063: the drip's leads lane checks whose meeting it is, and passes a government only when a page exists
+
+**What was wrong.** The leads lane marked 1,625 governments passed. Many had
+no page, an old page, or another body's meeting. Three causes:
+
+- A channel it did not recognise (`needs-human`) still passed when the lead
+  was a single video: 297 passes.
+- A government was marked passed before its page was added, and stayed so
+  when the add was refused.
+- A playlist or channel address could be "the video": 93 picks. Some came
+  from a channel's `/featured` or `/playlists` tab, which lists playlists.
+
+**What was built.** `scripts/youtube_leads_owner.py` is one gate for every
+pick, with no request of its own. A title that names another kind of
+government (town, village, city, county, school) or another state is
+refused. A title that names this government and its kind is accepted, also on
+a shared channel. Otherwise the channel must be recognised, must not name
+another kind, and must not be filed under another government in the Archive.
+A refused pick becomes `needs-human`.
+
+"Passed" is now read from the Archive (`LeadsIndex`, from
+`/internal/export/pages`, every 12 hours and after each add): a page under
+that `gov_id` with a meeting in the last 730 days. While a pick waits in the
+leads buffer or the queue, no other lead of that government is tried.
+
+**Replay on the 1,625 real passes** (titles, channel handles and the
+2026-12-28 page list; no YouTube request):
+
+| New answer | Count of 1,625 |
+|---|---|
+| Still passes | 1,278 |
+| Channel not recognised, title does not name the government | 172 |
+| Not a single video | 93 |
+| Not a meeting (assembly, profile, tour, recap) | 45 |
+| Title names another kind of government | 22 |
+| The Archive files the channel under another government | 9 |
+| Channel names another kind of government | 6 |
+
+**Limits.** The replay had channel handles, not channel names, so the last
+row is a floor. The rule is strict: Alma TX calls itself a city and the Census
+calls it a town, so its "City Council" title now needs a person. Two
+governments of one kind and name in one state cannot be told apart by a
+title, so the title alone never passes them.
+
+**Undated pages.** 213 passed governments had a page with no date. The lane
+dates those from the title in its own results log. Ten still have no date and
+count as open.
+
 ## [Done 2026-12-28] WO-2062: Archive library updates, tested on the Archive's own versions; sentry-sdk 3 held back
 
 **What was done.** Four of Dependabot's five open Archive updates went in as
