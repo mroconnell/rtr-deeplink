@@ -184,7 +184,7 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (42)
   High Plains Water District (Granicus) transcribed to zero usable…
   [HUMAN] Five `youtu.be` pages for the Wasatch Front Waste & Recycling…
   `[EASY]` `[WAIT]` Stored meeting dates: run the WO-2066 backfill…
-  `[NEEDS-AUDIT]` Granicus links without a `view_id` mostly have no…
+  `[NEEDS-AUDIT]` Granicus links without a `view_id` have no feed to…
   [NEEDS-AUDIT] `[EASY]` Existing Vimeo meetings may be secretly tier…
   `[JUST-DO-IT]` Render *pipeline minutes* — build volume cut twice,…
   `[HUMAN]` YouTube-sourced transcripts and the data product: is there…
@@ -1229,13 +1229,13 @@ of human step they need.
 - **Constraint**: Ryan wants the new rule seen working on new pages first (2026-12-28). Send requests to the onrender.com address, paced. This replaces the unapplied `scripts/wo288_youtube_date_backfill.py`.
 - **History**: `BACKLOG_DONE.md` WO-2066, WO-288, WO-285.
 
-### `[NEEDS-AUDIT]` Granicus links without a `view_id` mostly have no stored view to look up
+### `[NEEDS-AUDIT]` Granicus links without a `view_id` have no feed to take a date from
 
-- **Issue**: WO-2066 reads the date from a host's stored feed when the link has no `view_id`, but `granicus_views.csv` holds 4 hosts. 151 of 444 such pages have no date.
+- **Issue**: the adapter reads a clip's date from the site's feed only when the link names a `view_id`. 151 of 444 such Archive links have no date, against 85 of 1,958 links with one (2026-12-28).
 - **Impact**: those pages depend on the title or the transcript for a date.
-- **Next action**: add view numbers we already hold (other Archive links on the same host, feed rosters) to `granicus_views.csv`.
-- **Constraint**: 25 of 25 sampled hosts disallow all paths in robots.txt; Ryan was asked on 2026-12-28 whether to read the feeds.
-- **History**: `BACKLOG_DONE.md` WO-2066, WO-1965.
+- **Next action**: match those clips to items from our RSS reader (findmeeting's `feeds read`, through rtr-rss) and store the dates it gives.
+- **Constraint**: Ryan, 2026-12-28: for Granicus feeds use our RSS reader, not an automated fetch. Granicus robots.txt disallows all paths. The reader returns only a feed's newest items, so old clips may be missing.
+- **History**: `BACKLOG_DONE.md` WO-2066; rtr-rss `README.md`.
 
 ### [NEEDS-AUDIT] `[EASY]` Existing Vimeo meetings may be secretly tier 1: re-resolve the ones without a transcript
 

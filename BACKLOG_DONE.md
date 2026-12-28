@@ -24,8 +24,7 @@ ingest, by the resolver page, and when our own transcription finishes:
 4. The video's file name (direct files only).
 5. The date stated as the meeting opens ("Today is May 6th, 2025").
 
-On Granicus, a feed item's title date beats its publish date, and a link with
-no `view_id` tries the host's stored views (`granicus_views.csv`).
+On Granicus, a feed item's title date beats its publish date.
 
 **How the transcript reader did** on 1,968 pages with a known date: it gave
 435 dates and 415 matched. Of the other 20, 13 state a different date for the

@@ -345,7 +345,7 @@ async def test_backfill_reports_then_writes():
     assert (await crud.backfill_meeting_dates(only_ids=ids))["changed_count"] == 0
 
 
-# --- Granicus: the feed's date for a link with no view_id.
+# --- Granicus: the date in a feed item's title.
 
 
 class _FeedReply:
@@ -380,25 +380,6 @@ def _tulsa_feed():
         Path(__file__).parent
         / "fixtures/granicus/tulsa_view4_rss_clip7694.xml"  # real feed, 2026-08-23
     ).read_text(encoding="utf-8")
-
-
-async def test_granicus_link_without_view_id_uses_the_stored_view():
-    from app.platforms.granicus import GranicusAssetFinder
-
-    session = _FeedSession(_tulsa_feed())
-    bare = "https://tulsa-ok.granicus.com/player/clip/7694"
-    find = GranicusAssetFinder._date_from_known_views
-    assert await find(session, bare, "7694") == "2026-08-05"
-    assert session.urls == [
-        "https://tulsa-ok.granicus.com/ViewPublisherRSS.php?view_id=4&mode=video"
-    ]
-    # Not in the feed, a host with no stored view, a link that has its own.
-    assert await find(session, bare, "1") is None
-    session.urls.clear()
-    other = "https://dixon-ca.granicus.com/player/clip/1821"
-    assert await find(session, other, "1821") is None
-    assert await find(session, bare + "?view_id=9", "7694") is None
-    assert session.urls == []
 
 
 async def test_granicus_feed_item_title_date_beats_the_publish_date():
