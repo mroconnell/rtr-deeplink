@@ -1,5 +1,15 @@
 # Backlog — done
 
+## [Done 2026-12-28] WO-2063: filing rules for 76 sites used by one government
+
+**What was wrong.** 97 Archive pages were filed under no government, a minted duplicate ("Allen ISD") or a neighbour with the same name (Hamilton city for Hamilton Township, ON). They were moved live on 2026-12-28 with the jurisdiction override (Ryan approved). Nothing stopped the next meeting from the same site going to the wrong place again.
+
+**What changed.** 74 new whole-site pins and 2 corrected ones (`prcity.com`, `hamilton.civicweb.net`) in `tenant_overrides.csv`. All are `fallback`. Each was run through `resolve_government()` with the name its own pages carried, and with no name; all 76 now give the right id.
+
+**Left out on purpose.** Sites that carry several governments: YouTube, Castus, TelVue, Invintus, and the Brunswick and Cape Elizabeth, ME stations.
+
+**Not done.** The minted duplicate rows stay in `governments.csv`. Pins reach production only after a deploy.
+
 ## [Done 2026-12-28] WO-2062: Archive library updates, tested on the Archive's own versions; sentry-sdk 3 held back
 
 **What was done.** Four of Dependabot's five open Archive updates went in as

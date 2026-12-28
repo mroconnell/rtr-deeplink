@@ -4535,3 +4535,34 @@ def test_accent_free_spelling_matches_the_accented_census_name(raw, gov_id):
 
     assert finalize_jurisdiction(raw).confidence == "validated"
     assert resolver.resolve_government(raw).gov_id == gov_id
+
+
+def test_single_government_sites_file_under_that_government():
+    """WO-2063: each site serves one government, but its pages were filed
+    under a minted duplicate, a neighbour with the same name, or nothing."""
+    cases = [
+        ("Allen ISD, TX", "allenisd.new.swagit.com", "us:sd:4807890"),
+        ("Paso Robles, CA", "prcity.com", "us:place:0622300"),
+        ("Hamilton, ON", "hamilton.civicweb.net", "ca:csd:3514019"),
+        ("Nanaimo, BC", "rdn-pub.escribemeetings.com", "ca:cd:5921"),
+        (None, "hudsonco.gov", "us:place:0837820"),
+        (
+            "Forest",
+            "dupageforest.granicus.com",
+            "rtr:us:il:dupage-county-forest-preserve-district",
+        ),
+    ]
+    for name, host, gov_id in cases:
+        assert resolve(name, host).gov_id == gov_id, host
+
+
+def test_city_portals_beside_the_wo2063_sites_are_unchanged():
+    """The city of Hamilton and the city of Nanaimo keep their own portals."""
+    assert (
+        resolve("Hamilton, ON", "pub-hamilton.escribemeetings.com").gov_id
+        == "ca:cd:3525"
+    )
+    assert (
+        resolve("Nanaimo, BC", "pub-nanaimo.escribemeetings.com").gov_id
+        == "ca:csd:5921007"
+    )
