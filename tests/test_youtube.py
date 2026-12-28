@@ -255,6 +255,11 @@ async def test_resolve_video_id_parses_bare_numeric_title_date(monkeypatch):
         # No date at all -- callers must fall back to release/upload_date.
         ("City Council Regular Meeting", None),
         ("Special Meeting", None),
+        # French, day first. Real titles from Quebec pages, 2026-12-28.
+        ("Séance ordinaire du 1er février 2022", "2022-02-01"),
+        ("Séance extraordinaire - Adoption du budget | 16 décembre 2021", "2021-12-16"),
+        ("Séance du conseil municipal du 12 janvier", None),
+        ("Séance ordinaire janvier 2026", None),
         # A year below the sanity floor isn't misread as a real date.
         ("Founded 1987 3 4 Historical Marker Dedication", None),
         # 2-digit year, read as 20YY. Real titles from WO-226's spot-check:
@@ -1104,3 +1109,46 @@ async def test_the_partial_transcript_rule_now_runs_on_a_youtube_result(monkeypa
         await _resolve(_vtt("04:28:00.000 --> 04:28:05.000"))
     )
     assert not any(PARTIAL_TRANSCRIPT_MARKER in w for w in complete.transcript_warnings)
+
+
+async def test_a_refused_caption_file_keeps_the_title_date_and_channel(monkeypatch):
+    """2026-12-28: YouTube served the video's details but refused the caption
+    file, and the page was made with no title or date (Acworth GA)."""
+    info = {
+        "title": "August 31, 2026 | Board of Aldermen Meeting",
+        "uploader": "City of Acworth",
+        "uploader_id": "@cityofacworth",
+        "upload_date": "20260901",
+        "duration": 3600,
+        "automatic_captions": {"en": [{"ext": "vtt", "url": "https://example.test"}]},
+    }
+
+    class FakeYDL:
+        def __init__(self, opts):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def extract_info(self, url, download):
+            return info
+
+        def urlopen(self, url):
+            raise yt_dlp.utils.DownloadError("HTTP Error 429: Too Many Requests")
+
+    monkeypatch.setattr(yt_dlp, "YoutubeDL", FakeYDL)
+    result = await YouTubeAssetFinder.resolve_video_id(
+        "heuj_GdnPSs", source_url="https://www.youtube.com/watch?v=heuj_GdnPSs"
+    )
+    assert result.title == "August 31, 2026 | Board of Aldermen Meeting"
+    assert result.date == "2026-08-31"
+    assert result.video_channel == "@cityofacworth"
+    assert result.video_duration_seconds == 3600
+    assert result.segments == []
+    # Not the permanent "captions disabled" marker: the captions lane must
+    # still ask for them later.
+    assert YOUTUBE_CAPTIONS_DISABLED_MARKER not in result.transcript_warnings
+    assert any("blocking" in w for w in result.transcript_warnings)

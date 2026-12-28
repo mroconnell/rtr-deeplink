@@ -2,6 +2,7 @@ import asyncio
 import datetime
 import logging
 import re
+import unicodedata
 from typing import List, Optional, Tuple
 
 import yt_dlp
@@ -74,6 +75,30 @@ _MONTH_NAME_DATE_RE = re.compile(
     rf"\b({_MONTH_NAME_ALTERNATION})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?,?\s+(\d{{4}})\b",
     re.IGNORECASE,
 )
+# "16 février 2022", "1er février 2022" -- day first, as every Quebec title
+# writes it. Found 2026-12-28 while matching the drip's logged titles to 261
+# untitled pages: the Quebec titles stated dates this parser could not read.
+_FRENCH_TITLE_MONTHS = {
+    "janvier": 1,
+    "février": 2,
+    "fevrier": 2,
+    "mars": 3,
+    "avril": 4,
+    "mai": 5,
+    "juin": 6,
+    "juillet": 7,
+    "août": 8,
+    "aout": 8,
+    "septembre": 9,
+    "octobre": 10,
+    "novembre": 11,
+    "décembre": 12,
+    "decembre": 12,
+}
+_FRENCH_DATE_RE = re.compile(
+    rf"\b(\d{{1,2}})(?:er)?\s+({'|'.join(_FRENCH_TITLE_MONTHS)})\s+(\d{{4}})\b",
+    re.IGNORECASE,
+)
 # M/D/Y or M-D-Y -- every real confirmed example so far is US-convention
 # month-first (see BACKLOG.md's WO-226 six-case entry).
 _NUMERIC_SLASH_DATE_RE = re.compile(r"\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b")
@@ -122,6 +147,13 @@ def _parse_meeting_date_from_title(title: Optional[str]) -> Optional[str]:
             parsed = _valid(year, month, day)
             if parsed:
                 return parsed
+
+    m = _FRENCH_DATE_RE.search(unicodedata.normalize("NFC", title))
+    if m:
+        month = _FRENCH_TITLE_MONTHS[m.group(2).lower()]
+        parsed = _valid(int(m.group(3)), month, int(m.group(1)))
+        if parsed:
+            return parsed
 
     m = _NUMERIC_SLASH_DATE_RE.search(title)
     if m:
@@ -556,7 +588,12 @@ class YouTubeAssetFinder(AssetFinder):
             # captions in some other language only still hits the more
             # generic message below, since captions clearly aren't
             # disabled there.
-            if info.get("no_captions_at_all"):
+            if info.get("_caption_fetch_failed"):
+                transcript_warnings.append(
+                    "No transcript available — YouTube is currently blocking caption "
+                    "requests from our server."
+                )
+            elif info.get("no_captions_at_all"):
                 transcript_warnings.append(YOUTUBE_CAPTIONS_DISABLED_MARKER)
             else:
                 transcript_warnings.append("No captions found on this video.")
@@ -810,7 +847,21 @@ class YouTubeAssetFinder(AssetFinder):
                 "no_captions_at_all": not (info.get("subtitles") or {})
                 and not (info.get("automatic_captions") or {}),
             }
-            chosen = YouTubeAssetFinder._pick_caption_track(ydl, info)
+            # A caption file YouTube refuses (HTTP 429) must not cost the title,
+            # date and channel already read above. Until 2026-12-28 the error
+            # escaped to resolve_video_id()'s degraded path, which returns none
+            # of them, and the captions lane filled in only the captions later:
+            # 328 pages had no title or date on that day.
+            try:
+                chosen = YouTubeAssetFinder._pick_caption_track(ydl, info)
+            except yt_dlp.utils.YoutubeDLError as e:
+                logger.warning(
+                    "YouTube video %s: caption file not served, keeping its title: %s",
+                    video_id,
+                    str(e)[:200],
+                )
+                result["_caption_fetch_failed"] = True
+                chosen = None
             if chosen:
                 result["_chosen_track"] = chosen
             return result

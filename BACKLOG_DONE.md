@@ -1,5 +1,15 @@
 # Backlog — done
 
+## [Done 2026-12-28] WO-2067: YouTube pages keep their title when the caption file is refused; seven governments added
+
+**What was wrong.** 328 YouTube pages had no title and no date, 263 of them made in December 2026. `_extract_info()` read the title and then downloaded the caption file in the same step. When only the caption file was refused, the error threw the title, date, channel and length away as well. The captions lane then added the captions minutes later, so the page had a transcript and no title. The cause was read from the code; the drip's log had no error line for these pages, because the failure was not logged.
+
+**What changed.** `_extract_info()` keeps what it read, logs the refusal, and marks the captions as blocked for now, never as "disabled". `_parse_meeting_date_from_title()` also reads French dates ("16 février 2022").
+
+**Governments added** to `curated_governments.csv` (Ryan, chat, 2026-12-28), for eight pages filed under the wrong government: Indiana Bail and Release Commission, North Carolina Wildlife Resources Commission, New York State Advisory Council on Procurement Lobbying, South Dakota Board of Education Standards, Washington State Water Supply Availability Committee, Lakehead Rural Planning Board (ON), Bettsville Local School District (OH). The Bettsville video's pin moved from the village to the district.
+
+**Not done.** The pages (14916, 15947, 14935, 15099, 15634, 15751, 15869, 9831) can be moved only after the Archive service runs this commit.
+
 ## [Done 2026-12-28] WO-2065: filing rules for 76 sites used by one government
 
 **What was wrong.** 97 Archive pages were filed under no government, a minted duplicate ("Allen ISD") or a neighbour with the same name (Hamilton city for Hamilton Township, ON). They were moved live on 2026-12-28 with the jurisdiction override (Ryan approved). Nothing stopped the next meeting from the same site going to the wrong place again.
