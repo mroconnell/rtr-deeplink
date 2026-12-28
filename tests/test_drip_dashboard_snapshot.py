@@ -1272,3 +1272,21 @@ def test_wo2052_a_slot_given_back_is_not_counted():
     ]
     turns = [t for t in p["turns"] if t[1] == snap.LANE_RESTING]
     assert [t[3] for t in turns] == ["skipped", "done"]
+
+
+def test_wo2057_the_oldest_process_keeps_its_lanes():
+    # Real lines from 2026-12-27: the YouTube drip (started Dec 23,
+    # --audio-per-day 6), and a later process naming youtube_drip.py with
+    # no --lanes, which reads as the default lanes with no flags.
+    drip = (
+        "Wed Dec 23 09:52:11 2026     /usr/local/Cellar/python@3.12/3.12.14/"
+        "Frameworks/Python.framework/Versions/3.12/Resources/Python.app/"
+        "Contents/MacOS/Python -u scripts/youtube_drip.py --lanes "
+        "captions,feed,audio,leads --audio-per-day 6"
+    )
+    child = "Sun Dec 27 08:07:02 2026     .venv/bin/python scripts/youtube_drip.py"
+    for lines in ([drip, child], [child, drip]):
+        got = snap.pick_processes(lines)
+        assert got["audio"]["audio_per_day"] == 6.0
+        assert got["audio"]["started"] == "2026-12-23 09:52"
+        assert got["leads"]["audio_per_day"] == 6.0
