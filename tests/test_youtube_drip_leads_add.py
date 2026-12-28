@@ -51,7 +51,17 @@ def _leads_files(tmp_path, monkeypatch, verdict):
     monkeypatch.setattr(yd, "LEADS_RESULTS_PATH", tmp_path / "results.jsonl")
     buffer = tmp_path / "buffer.txt"
     monkeypatch.setattr(yd, "LOCAL_LEADS_QUEUE_BUFFER", buffer)
-    monkeypatch.setattr(leads, "process_row", lambda row, wait=None: verdict)
+    monkeypatch.setattr(yd, "QUEUE_FILE", tmp_path / "queue.txt")
+
+    async def empty_archive(session, **kw):
+        return yd.LeadsIndex()
+
+    async def no_page(session, slug):
+        return None
+
+    monkeypatch.setattr(yd, "fetch_leads_index", empty_archive)
+    monkeypatch.setattr(yd, "lookup_recent_page", no_page)
+    monkeypatch.setattr(leads, "process_row", lambda row, *a: verdict)
     return buffer
 
 

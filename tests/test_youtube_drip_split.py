@@ -220,7 +220,11 @@ def test_each_youtube_fetch_of_a_lead_gets_its_own_turn(
         "assess_identity",
         lambda **k: type("I", (), {"tier": "medium", "reason": "r"})(),
     )
-    row = {"channel_url": "https://www.youtube.com/@x", "kind": kind, "gov_id": ""}
+    # WO-2063: a channel address filed as a single video is read as a channel.
+    url = "https://www.youtube.com/" + (
+        "watch?v=dQw4w9WgXcQ" if kind == "single_video" else "@x"
+    )
+    row = {"channel_url": url, "kind": kind, "gov_id": ""}
     leads.process_row(row, before_next_fetch=lambda: events.append("wait"))
     assert events.count("wait") == expected_waits
     if expected_waits:
