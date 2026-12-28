@@ -1,5 +1,36 @@
 # Backlog — done
 
+## [Done 2026-12-27] WO-2058: two Santa Rosa County FL meetings moved out of Milton city
+
+**What was wrong.** Archive pages 720 (2024-06-24) and 1204 (2024-04-11)
+are Santa Rosa County commission meetings filed under the City of Milton.
+Both met in the county's boardroom, 6495 Caroline Street, Milton. The
+transcripts and agendas name the Board of County Commissioners. Milton's
+own meetings are on a separate portal, `miltonfl.portal.civicclerk.com`.
+
+**Why.** CivicClerk's `eventLocation` is the venue's address. Until WO-47
+(2026-08-23) the adapter used its city as the government's name. These
+pages were saved on 2026-08-15 and 2026-08-17. Today's adapter names the
+county for both events.
+
+**Scope.** The Archive has five pages from this portal. The other three
+(2962, 3563, 9756) were already right. No Milton meeting was found under
+the county.
+
+**What was done.**
+
+- Live, 2026-12-27, Ryan approved: both pages moved to `us:county:12113`
+  with `/internal/jurisdiction/override`. Checked on the live site.
+  `/j/milton-fl` now returns 404, because these were its only two pages.
+- A `fallback` pin for the portal. Of its newest 900 events, 255 have no
+  venue address and 229 of those have a recording; without the pin they
+  would be saved with no government. It is not `authoritative`, so it never
+  overrules a name the event itself gives.
+- Two `_SLUG_REDIRECTS` entries. The rename itself waits for a deploy: see
+  `BACKLOG.md`.
+- The Milton row in `rtr-business/research/jurisdiction_coverage.csv`
+  listed the county's portal as Milton's own. Corrected there.
+
 ## [Done 2026-12-27] WO-2056: CivicClerk agenda items only get a time when the time is real
 
 **What happened.** Ryan asked for CivicClerk agenda items on the Archive,
