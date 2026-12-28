@@ -82,6 +82,8 @@ def test_a_covered_government_and_a_removed_lead_are_not_retried(tmp_path, monke
         (NO_OWNER, True),
         ("[FAIL] ingest failed: x (ingest failed (502): <!DOCTYPE html>\n", True),
         ("[FAIL] ingest failed: x (ingest failed (409): gov_id mismatch", False),
+        ('[FAIL] x (ingest failed (400): {"detail":"unknown gov_id"', True),
+        ("[FAIL] ingest failed: x (ingest failed (400): bad url", False),
         ("[SKIP] resolve raised: x is gone", False),
         ("[OK] x -> /m/x", False),
         (None, False),
@@ -157,10 +159,17 @@ def test_title_day_reads_dots_spaces_and_run_together_dates(title, day):
     assert yd.title_day(title) == day
 
 
-def test_the_list_in_the_repo_is_well_formed():
+SECOND_BATCH = (
+    yd.LEADS_RETRY_CSV.parent.parent
+    / "reports/wo2066_leads_retry/live_tab_second_batch.csv"
+)
+
+
+@pytest.mark.parametrize("path", [yd.LEADS_RETRY_CSV, SECOND_BATCH])
+def test_the_lists_in_the_repo_are_well_formed(path):
     import csv
 
-    with yd.LEADS_RETRY_CSV.open(newline="", encoding="utf-8") as f:
+    with path.open(newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(x for x in f if not x.startswith("#")))
     assert rows
     assert len({(r["gov_id"], r["read_url"]) for r in rows}) == len(rows)

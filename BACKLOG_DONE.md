@@ -9,6 +9,36 @@
 **Governments added** to `curated_governments.csv` (Ryan, chat, 2026-12-28), for eight pages filed under the wrong government: Indiana Bail and Release Commission, North Carolina Wildlife Resources Commission, New York State Advisory Council on Procurement Lobbying, South Dakota Board of Education Standards, Washington State Water Supply Availability Committee, Lakehead Rural Planning Board (ON), Bettsville Local School District (OH). The Bettsville video's pin moved from the village to the district.
 
 **Not done.** The pages (14916, 15947, 14935, 15099, 15634, 15751, 15869, 9831) can be moved only after the Archive service runs this commit.
+## [Done 2026-12-28] WO-2068: Plessisville is one town, three new videos queued, 24 playlists read again, and a second Live tab batch kept ready
+
+**Plessisville, QC.** The town (32040) and the parish (32045) merged on
+2024-01-01 as code 32043 (decree 1748-2023). `ca_csd.csv` is the 2021 census,
+so an ingest naming 2432043 was refused as unknown, and the bare name matched
+two rows and minted a duplicate id. Both other codes now point at
+`ca:csd:2432040`, and the name gives that id.
+
+**The 23 governments with one old video** (WO-2066). Their own council pages,
+and Exa for six of them, were read; no YouTube request.
+
+| Result | Count of 23 |
+|---|---|
+| A current video found and queued (Chandler, Gore, Messines) | 3 |
+| Current recordings exist but no address we can use | 2 |
+| No current recording found; most pages stop in 2020 to 2023 | 18 |
+
+The 2: Saint-Augustin-de-Desmaures posts its 2026 meetings only as Facebook
+reels. Prairie Hill CCSD 133 (IL) posts to YouTube, but its page lists the
+2026 recordings without a link.
+
+**24 governments** whose playlist lead was read at an address that does not
+exist (WO-2066) are added to `scripts/youtube_leads_retry.csv`.
+
+**Second batch, not switched on.** 742 addresses for 717 governments whose
+lead was rejected after only the uploads tab was read:
+`reports/wo2066_leads_retry/live_tab_second_batch.csv`. Append its rows to
+the retry list if the first batch shows the Live tab gives meetings. Another
+174 such leads are single videos whose channel the results log does not name.
+
 ## [Done 2026-12-28] WO-2066: 296 governments whose drip lead gave no usable page get one more read
 
 **Why.** WO-2063 reopened 401 governments. 336 of them had no untried lead, so
