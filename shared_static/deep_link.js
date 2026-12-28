@@ -180,3 +180,22 @@ function linkifyWarning(text) {
     '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>'
   );
 }
+
+// Warnings that say "do not fully trust what you are reading or watching".
+// They get the amber caution box; every other warning is a plain source
+// note. Mirrors CAUTION_MARKERS in archive/utils/render_warnings.py --
+// tests/test_render_warnings.py fails if the two lists differ.
+const CAUTION_MARKERS = [
+  'looks garbled at the source',
+  'hallucinated by the transcription model',
+  'near-empty at the source',
+  '36,000 lines, a known limit',
+  'the transcription was interrupted',
+  'may end before the meeting did',
+  'double-check it is the meeting you expected',
+  'treat it as best-effort, not confirmed',
+];
+
+function isCautionWarning(text) {
+  return CAUTION_MARKERS.some((marker) => String(text).includes(marker));
+}

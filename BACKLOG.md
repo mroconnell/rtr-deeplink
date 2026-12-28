@@ -147,7 +147,7 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
 Needs a human — dashboard, prod, or product call `[HUMAN]`  (41)
-  [HUMAN] Two borough meetings are filed under the City of Fairbanks,…
+  [HUMAN] Four more CivicClerk pages look filed under the wrong…
   [HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056,…
   [WAIT] YouTube pages get a CivicClerk agenda only by hand (WO-2056,…
   [HUMAN] Deploy the Archive and worker, then post the WO-2042 bodies…
@@ -962,12 +962,12 @@ Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
 
-- **[HUMAN] Two borough meetings are filed under the City of Fairbanks, AK (found in WO-2056, 2026-12-27).**
-  - **Issue**: pages 2115 (Regular Assembly Meeting, 2024-01-11) and 2594 (Senior Citizens Advisory Commission, 2025-01-23) come from `fnsb.portal.civicclerk.com`, the Fairbanks North Star Borough's site, but carry `us:place:0224230` (Fairbanks city). The borough is `us:county:02090`.
-  - **Impact**: both pages show the wrong government, and any new meeting from this site would too: the adapter takes the city from the building address, so it still returns "Fairbanks, AK" for both events.
-  - **Next action**: finish the approved work: move both pages with the jurisdiction override (dry run first) and add a host pin to the borough. The pin has to beat a name the adapter supplies, so prove a `fallback` pin does nothing before asking for `authoritative`.
-  - **Constraint**: production write. An ingest that sends the borough's `gov_id` gets a 409 until the pages are moved. They are the only two pages found under Fairbanks city on 2026-12-27, so its hub page would go empty.
-  - **History**: same address mix-up as Santa Rosa County FL (pages 720 and 1204, moved 2026-12-27). Ryan approved the Fairbanks move and pin on 2026-12-27; PR #2362 carries the pin.
+- **[HUMAN] Four more CivicClerk pages look filed under the wrong government (found in WO-2058, 2026-12-27).**
+  - **Issue**: 14046 (Westmoreland County VA, Board of Supervisors, 2026-09-28) carries the county schools' id, `us:sd:5103980`; the county is `us:county:51193`. 1132 (Citrus County FL commissioners) is filed under Inverness city. 5233 (Sumter County FL) is named "Sumterville, FL" with no `gov_id`. 2969 (Tillamook County OR) is filed under Tillamook city; its cause is not confirmed.
+  - **Impact**: four pages show the wrong government or none.
+  - **Next action**: check each meeting's own source, dry-run the jurisdiction override, then ask Ryan. Find what pinned 14046 to the schools, since other pages may share that pin.
+  - **Constraint**: production write. A move changes the page address, so it needs a redirect and a rename after a deploy, as in WO-2058.
+  - **History**: `BACKLOG_DONE.md`, WO-2058. Current filings re-read 2026-12-28; nothing changed.
 - **[HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056, 2026-12-27).**
   - **Issue**: these pages show no agenda list. In a sample of 42 customers, about three in four had one to add.
   - **Impact**: readers miss an outline of the meeting. Nothing on the pages is wrong.

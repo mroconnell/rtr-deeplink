@@ -17,8 +17,8 @@
 
     <div id="videoColumn" class="video-column">
       <div id="videoWarnings" class="warnings" hidden></div>
-      <p id="videoSourceGuess" class="source-guess" hidden></p>
-      <p id="videoLinkGuess" class="source-guess" hidden></p>
+      <p id="videoSourceGuess" class="source-note" hidden></p>
+      <p id="videoLinkGuess" class="source-note" hidden></p>
       <div id="videoSection" class="video-section" hidden>
         <div class="toolbar">
           <span class="copy-control">
@@ -49,15 +49,31 @@
         <nav class="video-parts" id="videoParts" aria-label="Parts of this meeting" hidden></nav>
         <div id="videoError" class="error" hidden></div>
         <div class="video-subtoolbar">
-          <button id="toggleAutoScrollBtn" class="btn btn-outline-secondary" title="Toggle auto-scroll">Auto-scroll: <span id="autoScrollState">Off</span></button>
+          <button id="toggleAutoScrollBtn" class="btn btn-outline-secondary column-btn" title="Toggle auto-scroll">Auto-scroll: <span id="autoScrollState">Off</span></button>
           {#- Desktop only (hidden under 900px by meeting_tools.css). #}
-          <button id="theaterModeBtn" type="button" class="btn btn-outline-secondary theater-mode-btn" aria-pressed="false" title="Show the video full width, with the transcript below it">Theater mode</button>
+          <button id="theaterModeBtn" type="button" class="btn btn-outline-secondary column-btn theater-mode-btn" aria-pressed="false" title="Show the video full width, with the transcript below it">Theater mode</button>
           <form id="seekForm" class="seek-form">
             <input id="seekInput" type="text" inputmode="numeric" placeholder="1:23:45" aria-label="Jump to timestamp">
             <button type="submit" class="btn btn-outline-secondary">Go to time</button>
           </form>
         </div>
       </div>
+
+      <p class="transcribe-toggle" id="transcribeToggleWrap" hidden><button type="button" id="transcribeToggle" class="btn btn-outline-secondary column-btn">Request transcript from audio</button></p>
+      <form id="transcribeForm" class="transcribe-form" hidden>
+        <p id="transcribeCheckStatus" class="transcribe-status" role="status"></p>
+        <div id="transcribeEmailStep" hidden>
+          <label>
+            Email address
+            <input type="email" id="transcribeEmail" required placeholder="you@example.com">
+          </label>
+          <div class="report-problem-actions">
+            <button type="submit" class="cassette-btn"><span class="cassette-label">Request transcript</span></button>
+            <button type="button" id="transcribeCancel" class="link-button">Cancel</button>
+          </div>
+        </div>
+        <p id="transcribeStatus" class="transcribe-status" role="status"></p>
+      </form>
 
       <p class="report-problem-toggle" id="reportProblemToggleWrap" hidden><button type="button" id="reportProblemToggle" class="link-button">Report a problem with this meeting</button></p>
       <form id="reportProblemForm" class="report-problem-form" hidden>
@@ -83,23 +99,7 @@
         <p id="reportProblemStatus" class="report-problem-status" role="status"></p>
       </form>
 
-      <p class="transcribe-toggle" id="transcribeToggleWrap" hidden><button type="button" id="transcribeToggle" class="cassette-btn"><span class="cassette-label">Request Transcript from Audio</span></button></p>
-      <form id="transcribeForm" class="transcribe-form" hidden>
-        <p id="transcribeCheckStatus" class="transcribe-status" role="status"></p>
-        <div id="transcribeEmailStep" hidden>
-          <label>
-            Email address
-            <input type="email" id="transcribeEmail" required placeholder="you@example.com">
-          </label>
-          <div class="report-problem-actions">
-            <button type="submit" class="cassette-btn"><span class="cassette-label">Request transcript</span></button>
-            <button type="button" id="transcribeCancel" class="link-button">Cancel</button>
-          </div>
-        </div>
-        <p id="transcribeStatus" class="transcribe-status" role="status"></p>
-      </form>
-
-      <p id="nycCrosslink" class="subtitle nyc-crosslink" hidden>Looking for deeper coverage of this meeting? <a href="https://citymeetings.nyc" target="_blank" rel="noopener noreferrer">citymeetings.nyc</a> — an independent project by Vikram Oberoi — publishes AI-generated chapter summaries for New York City Council meetings.</p>
+      <p id="nycCrosslink" class="source-note nyc-crosslink" hidden>Looking for deeper coverage of this meeting? <a href="https://citymeetings.nyc" target="_blank" rel="noopener noreferrer">citymeetings.nyc</a> — an independent project by Vikram Oberoi — publishes AI-generated chapter summaries for New York City Council meetings.</p>
     </div>
 
     <div id="transcriptColumn">
@@ -120,7 +120,7 @@
           <p id="agendaSourceLink" class="source-link agenda-source-link" hidden><a href="#" target="_blank" rel="noopener noreferrer">View original agenda &#8599;</a></p>
         </div>
         <div id="agendaWarnings" class="warnings" hidden></div>
-        <p id="agendaGuess" class="source-guess" hidden></p>
+        <p id="agendaGuess" class="source-note" hidden></p>
         <div id="agendaList" class="transcript-list"></div>
       </div>
 
@@ -144,7 +144,7 @@
         <h2>Transcript</h2>
         <div id="transcriptMissingWarnings" class="warnings"></div>
         <div id="noTranscriptLive" class="no-transcript-timestamp">
-          <p class="no-transcript-hint">No transcript to click through, but you can still link to any moment. We're tracking the playhead below &mdash; it updates as the video plays.</p>
+          <p class="source-note no-transcript-hint">No transcript to click through, but you can still link to any moment. We're tracking the playhead below &mdash; it updates as the video plays.</p>
           <div id="noTranscriptTime" class="no-transcript-time">0:00</div>
           <button id="noTranscriptLinkBtn" class="cassette-btn" title="Copy link to current time">
             <span class="cassette-reel"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="#fff" stroke="#bbb" stroke-width="2"/><circle cx="9" cy="9" r="2.2" fill="#bbb"/></svg></span>
@@ -153,7 +153,7 @@
           </button>
         </div>
         <div id="noTranscriptManual" class="no-transcript-timestamp" hidden>
-          <p class="no-transcript-hint">Sometimes deep-linking to a specific moment works on a site we don't officially support yet, and sometimes it doesn't &mdash; still worth trying.</p>
+          <p class="source-note no-transcript-hint">Sometimes deep-linking to a specific moment works on a site we don't officially support yet, and sometimes it doesn't &mdash; still worth trying.</p>
           <input id="noTranscriptManualInput" type="text" inputmode="numeric" class="no-transcript-manual-input" placeholder="1:23:45" aria-label="Timestamp to link to">
           <button id="noTranscriptManualLinkBtn" class="cassette-btn" title="Copy link to this moment">
             <span class="cassette-reel"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="#fff" stroke="#bbb" stroke-width="2"/><circle cx="9" cy="9" r="2.2" fill="#bbb"/></svg></span>
