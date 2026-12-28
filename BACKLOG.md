@@ -146,7 +146,7 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (44)
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (43)
   [HUMAN] Meeting Finder keeps a find when its owner check says "cannot…
   [HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056,…
   [WAIT] YouTube pages get a CivicClerk agenda only by hand (WO-2056,…
@@ -164,7 +164,6 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (44)
   [HUMAN] 19 Cablecast pages still show label-only or empty station…
   [HUMAN] Run the re-transcription queue for the pre-voice-filter…
   [HUMAN] Other Cablecast pages with no `external_id` may be twins of a…
-  `[HUMAN]` CivicWeb's robots.txt closes every path, and our adapter…
   Stored meeting bodies that are not bodies ("Corporation",…
   Pin audit follow-up (WO-1186): 16 re-keyed Archive pages still carry…
   Existing Invintus pages need one re-resolve after WO-1065 deploys, to…
@@ -1078,14 +1077,6 @@ of human step they need.
   - **Next action**: list Cablecast pages with a NULL `external_id` from `/internal/export/pages` (read-only), group by normalised show URL, and report the pairs that share a show with a keyed page; delete or key each after a hand-check.
   - **Constraint**: deleting a page needs a `_SLUG_REDIRECTS` entry first; never bulk-delete.
   - **History**: `BACKLOG_DONE.md` WO-925 and WO-941.
-
-### `[HUMAN]` CivicWeb's robots.txt closes every path, and our adapter reads its meeting pages
-
-- **Issue**: all 37 CivicWeb hosts read on 2026-12-28 had `Disallow: /` for every reader. `app/platforms/civicweb.py` reads meeting pages there, and the Archive holds 335 CivicWeb pages.
-- **Impact**: this may conflict with the 2026-12-14 rule (WO-1997) that robots.txt comes first.
-- **Next action**: Ryan decides whether the adapter keeps reading CivicWeb when someone pastes a link, when a sweep does, or not at all.
-- **Constraint**: do not add new CivicWeb reads (such as the body list, WO-2069) before that.
-- **History**: `BACKLOG_DONE.md` WO-1997, WO-2069.
 
 ### Stored meeting bodies that are not bodies ("Corporation", "Municipality", "District") `[LATER]`
 
@@ -2464,7 +2455,7 @@ actionability sections above.
 - **Issue**: `MeetingPage.meeting_body` ("City Council", "Planning Commission") was on 667 of 6,529 pages on 2026-09-09 and 971 of 12,934 on 2026-10-17. Since then, CivicClerk, CivicPlus and Legistar extract it (WO-904/905/906), and ChampDS, Chicago ELMS, swd-live, CivicMedia and rebuilt open.media sites since WO-2069 (2026-12-28), which checked every adapter's saved responses. Cablecast, Granicus, eScribe and Swagit have no source field (Standing decision). iQM2 and PrimeGov have their own entries.
 - **Impact**: most pages can't be filtered or reported by body.
 - **Next action**: **Claimed 2026-10-17** (WO-1977): run `scripts/backfill_meeting_body_civicclerk.py` from the Archive shell, dry run first. The 2026-10-17 recount found 971 of 12,934 pages (7.5%) with a body, and CivicClerk at 66 of 791: the adapter reads `categoryName` since WO-904, but only at ingest, so older pages never got it. After that, the remaining real sources are iQM2's calendar and PrimeGov's `committeeId`, each on its own entry. New tier-3 lines already carry a body from Meeting Finder (WO-1176).
-  Old pages on the WO-2069 platforms also need a re-read; no script for them exists yet. Three platforms show the body only as a code or a list we don't read: CATS TV (`B_CC` in the file name, names on `government.php`), Municode Meetings (`taxterm-name-planningcommission` in the page's body class, no readable label), and CivicWeb (`TypeId` on the meeting, names on `Portal/MeetingTypeList.aspx`; robots.txt disallowed `/` on all 37 CivicWeb hosts read 2026-12-28, so it was not tested and is not read).
+  Old pages on the WO-2069 platforms also need a re-read; no script for them exists yet. Three platforms show the body only as a code or a list we don't read: CATS TV (`B_CC` in the file name, names on `government.php`), Municode Meetings (`taxterm-name-planningcommission` in the page's body class, no readable label), and CivicWeb (`TypeId` on the meeting, names on `Portal/MeetingTypeList.aspx`; robots.txt disallowed `/` on all 37 CivicWeb hosts read 2026-12-28, so it was not tested and is not read; reading one specific meeting stays exempt from robots.txt, Ryan 2026-10-05, but that list is a separate page).
 - **Constraint**: no title-phrase table and no title guess, at ingest or at read time. The Standing decision "Cablecast, Granicus, eScribe, and Swagit have no real `meeting_body`" rules it out; the report exists to count the real gap.
 - **History**: `BACKLOG_DONE.md` WO-904/905/906/907; report from WO-124 (`scripts/export_meeting_inventory.py`).
 
