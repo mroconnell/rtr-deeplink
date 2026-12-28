@@ -15600,3 +15600,4 @@ https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,
 https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.20,2026-12-27T22:40:11+00:00,,0
 https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.16,2026-12-28T07:25:31+00:00,,0
 https://drive.google.com/file/d/1dHIHjMENUePKxMLJI0woirgG0sidbTg3/preview,direct_file,head+ffprobe,9582.60,2026-07-14,7388845763,1,accept,,1.76,2026-12-28T07:25:35+00:00,,0
+https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.13,2026-12-28T23:00:10+00:00,,0
