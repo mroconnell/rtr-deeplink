@@ -6347,11 +6347,9 @@ async def find_new_matches_for_saved_search(
 # The shared, multi-tenant vendor platforms -- one row each on /coverage,
 # roughly ordered to match README.md's "Supported platforms" table. Most
 # host video directly (or, for Viebit/Cablecast, are reached by
-# delegation but ARE the real host); a few (hyland, destinyhosted,
-# open_media) are agenda/CMS front-ends that hand video off elsewhere but
-# still deserve their own row, because they're the page a visitor
-# actually pastes and -- unlike the routers below -- a real archived page
-# can still be attributed back to them. The line this dict draws against
+# delegation but ARE the real host); agenda sites
+# that hand video off elsewhere are in FRONT_PLATFORMS below, and pages that
+# only wrap one vendor's player are in WRAPPER_PLATFORMS. The line this dict draws against
 # CUSTOM_PLATFORMS is "one product many jurisdictions buy" vs. "a bespoke
 # scraper this app wrote for one government", NOT "hosts video" vs.
 # "doesn't". Deliberately excludes
@@ -6374,9 +6372,7 @@ async def find_new_matches_for_saved_search(
 # unlike the routers above, neither overrides ResolvedMeeting.platform
 # when doing so -- confirmed by reading both adapters' resolve() end to
 # end, platform=self.platform_name on every return path -- so they're
-# genuine direct rows, not YouTube-delegation lookalikes. clerkbase is
-# the opposite case -- see CUSTOM_PLATFORMS below, it's deliberately not
-# here.
+# genuine direct rows, not YouTube-delegation lookalikes.
 #
 # WO-35, 2026-08-21: four platforms that shipped 2026-08-19..21
 # (destinyhosted #244, suiteone #263, castus #264, open_media #265) were
@@ -6428,47 +6424,8 @@ DIRECT_PLATFORMS: dict[str, str] = {
     # spectrumstream.com (Studio Spectrum) -- same shape, a different
     # real multi-tenant vendor. WO-1047, 2026-09-24.
     "spectrumstream": "Spectrum Stream",
-    # Destiny Software's AgendaQuick (public.destinyhosted.com) -- an
-    # agenda/minutes CMS across 61 confirmed real tenants, not a video
-    # host, so it looks at first glance like the Legistar/CivicPlus
-    # routers excluded above. It isn't, and the difference is worth being
-    # precise about: destinyhosted.py delegates to
-    # GenericFallbackAssetFinder and only reassigns
-    # `resolved.platform = "destinyhosted"` when the delegate came back
-    # "unknown" -- i.e. when nothing deeper was found and this page IS
-    # the terminal identity. A generic-fallback resolve can still carry
-    # real agenda_items/media from the AgendaQuick page itself, so those
-    # rows are pushable and really do land labeled "destinyhosted"
-    # (unlike legistar/civicplus, whose own label only ever appears on
-    # never-pushed error returns). Same shape as hyland above.
-    "destinyhosted": "Destiny AgendaQuick",
-    # open.media -- a real shared vendor across 7 confirmed tenants, but
-    # a YouTube-delegating one: openmedia.py hands off to
-    # YouTubeAssetFinder.resolve_video_id() and never reassigns
-    # `resolved.platform` afterwards (confirmed by reading resolve() end
-    # to end -- it sets title/jurisdiction/external_id/agenda_link only),
-    # so a real ingested open.media page's MeetingPage.platform is
-    # "youtube", exactly like lims/slc/clerkbase. It's listed HERE rather
-    # than under CUSTOM_PLATFORMS because it's one product many
-    # jurisdictions buy, not a bespoke single-city scraper -- the row is
-    # populated via _entry_platform_from_source_url() below instead of by
-    # a platform-name match, which is why that helper and
-    # _YOUTUBE_DELEGATING_PLATFORMS are no longer custom-only.
-    "open_media": "open.media",
     "castus": "Castus",
     "suiteone": "SuiteOne Media",
-    # ProudCity (WordPress `wp-proud-meeting` plugin) -- same shape as
-    # open_media above: proudcity.py delegates to
-    # YouTubeAssetFinder.resolve_video_id() on the (common) video-found
-    # path and never reassigns `resolved.platform` there, so most real
-    # pushed rows carry platform="youtube", recovered via
-    # _entry_platform_from_source_url() (see _YOUTUBE_DELEGATING_PLATFORMS
-    # below). Unlike open_media, its own "proudcity" label CAN survive on
-    # a real pushed row -- the no-video/external-video-pointer path
-    # returns platform=self.platform_name directly, and that row is still
-    # pushable when real agenda_items (bookmarks) or an agenda_link exist
-    # even with no video. See proudcity.py's own module docstring.
-    "proudcity": "ProudCity",
     # Not a civic-video vendor like everything else in this dict -- Vimeo
     # is a general-purpose video host that a real, confirmed set of small
     # local governments use directly as their meeting-video platform
@@ -6477,17 +6434,6 @@ DIRECT_PLATFORMS: dict[str, str] = {
     # because it genuinely is one shared platform across many cities,
     # which is what this table's rows mean.
     "vimeo": "Vimeo",
-    # CivicLive (Intrafinity, formerly West Corp) -- WO-92, 2026-09-01.
-    # Same shape as destinyhosted above: a real, shared 1000+-customer
-    # municipal CMS with no video product of its own, whose adapter
-    # delegates to GenericFallbackAssetFinder and only reassigns
-    # `resolved.platform = "civiclive"` when nothing deeper resolved (an
-    # off-domain redirect delegation, e.g. to CivicClerk, keeps THAT
-    # platform's own label instead -- see civiclive.py's own module
-    # docstring). A generic-fallback resolve can still carry a real
-    # agenda_link/video from the CivicLive page itself, so a "civiclive"
-    # row is genuinely pushable, not permanently exampleless.
-    "civiclive": "CivicLive",
     # Utah's statutory Public Notice Website (utah.gov/pmn) -- ENUMERATION_
     # METHODS.md §105, 2026-09-08. Listed here rather than under
     # CUSTOM_PLATFORMS because it's one shared system hundreds of Utah
@@ -6554,75 +6500,94 @@ DIRECT_PLATFORMS: dict[str, str] = {
     "direct_file": "Direct video file (own domain / Dropbox / Google Drive)",
 }
 
-# Platforms grouped under a single "Custom" row on /coverage -- each is a
-# real, distinct scraper this app built (not a shared vendor product),
-# but three of the five (lims, slc, clerkbase) delegate to
-# YouTubeAssetFinder for the actual video the exact same way
-# lims.py/slc.py/clerkbase.py's own resolve() does (see their docstrings)
-# -- MeetingPage.platform ends up "youtube" for a page from any of the
-# three, indistinguishable by platform alone from a raw pasted YouTube
-# link. _entry_platform_from_source_url() below recovers which one it
-# actually was from the page's own source_url_normalized instead.
-# Unlike lims/slc, clerkbase has *no* success path that keeps its own
-# "clerkbase" platform label -- confirmed by reading clerkbase.py's
-# resolve() end to end, "clerkbase" only appears on its no-video error
-# return, which is never pushed to the Archive (a push requires real
-# segments/agenda_items) -- so without this special-casing, a
-# "clerkbase" DIRECT_PLATFORMS row would be permanently exampleless for
-# a structural reason, not just because no example has shown up yet
-# (the same gap this section already fixed for lims/slc). ca_legislature
-# and aurora_tv don't have this problem (they self-host video, no
-# YouTube delegation), so they're matched by MeetingPage.platform
-# directly, same as DIRECT_PLATFORMS.
+# One government's or one state's own system, with its own video or its own
+# timed transcript.
 CUSTOM_PLATFORMS: dict[str, str] = {
     "ca_legislature": "California State Legislature",
-    "slc": "Salt Lake City meeting recaps",
-    "lims": "Minneapolis LIMS",
-    "clerkbase": "ClerkBase (clerkshq.com)",
     "aurora_tv": "Aurora, CO (auroratv.org)",
-    # Chicago's own City Clerk legislative portal -- a single-city
-    # scraper like the four above. Unlike lims/slc/clerkbase it does NOT
-    # end up labeled by whatever it delegates to: chicago_elms.py sets
-    # `resolved.platform` back to its own name after taking the video
-    # from vimeo.py, so these rows are matched by MeetingPage.platform
-    # directly (same as ca_legislature/aurora_tv).
-    "chicago_elms": "Chicago City Clerk (ELMS)",
     # Tampa, FL City Council's own real-time-captioning transcript webapp
-    # (apps.tampagov.net) -- WO-73, 2026-08-30. Same shape as chicago_elms
-    # above: tampa.py delegates to YouTubeAssetFinder for the video but
-    # resets `resolved.platform` back to "tampa" afterward (confirmed by
-    # reading resolve() end to end), so a real pushed row keeps its own
-    # label rather than reading "youtube" the way lims/slc/clerkbase do.
-    "tampa": "Tampa, FL City Council transcripts (apps.tampagov.net)",
-    # Arizona State Legislature (azleg.gov) -- WO-102, 2026-09-09. Same
-    # shape as chicago_elms/tampa above: az_legislature.py delegates to
-    # InvintusAssetFinder for the actual video but resets
-    # `resolved.platform` back to "az_legislature" afterward (confirmed
-    # by reading resolve() end to end), so a real pushed row keeps its
-    # own label rather than reading "invintus". See az_legislature.py's
-    # own module docstring for the full investigation.
-    "az_legislature": "Arizona State Legislature (azleg.gov)",
+    # (apps.tampagov.net) -- WO-73, 2026-08-30. Listed although the video is
+    # YouTube's, because the timed transcript is the city's own. tampa.py
+    # keeps its own platform name, but the first archived page is stored as
+    # "youtube", so rows are also found by address.
+    "tampa": "Tampa, FL City Council transcripts (city captions, YouTube video)",
     # Sliq Harmony -- WO-921, 2026-09-20. Native adapter (its own HLS
     # video and captions, no delegation), so a real pushed row keeps
     # "sliq_harmony" as its platform. Seven state legislature sites share
     # it, one tenant path each; see sliq_harmony.py's module docstring.
     "sliq_harmony": "Sliq Harmony (state legislature video archives)",
-    # Washington State Legislature (tvw.org) -- WO-1010, 2026-09-22. Same
-    # shape as az_legislature above: tvw.py delegates to
-    # InvintusAssetFinder for the actual video but resets
-    # `resolved.platform` back to "tvw" afterward (confirmed by reading
-    # resolve() end to end), so a real pushed row keeps its own label
-    # rather than reading "invintus". See tvw.py's own module docstring.
-    "tvw": "Washington State Legislature (tvw.org)",
-    # CVTV (cvtv.org, Clark/Vancouver WA) -- WO-1189, 2026-10-11. Same
-    # shape as tvw above: cvtv.py delegates to InvintusAssetFinder and
-    # resets `platform` to "cvtv".
-    "cvtv": "CVTV, Clark/Vancouver WA (cvtv.org)",
     # AV Capture All (media.avcaptureall.cloud) -- WO-1190, 2026-10-11. One viewer site for many small governments; direct .mp4 files and WebVTT
     # captions on download.avcaptureall.cloud, the record read through the headless browser (avcaptureall.py; office Macs only).
     "avcaptureall": "AV Capture All (media.avcaptureall.cloud)",
     # Internet Archive item pages (archive.org/details/{item_id}) -- WO-1962. Shared host; own-station uploads and YouTube-channel mirrors.
     "archiveorg": "Internet Archive item",
+}
+
+# Agenda sites and government pages that hand the recording to another
+# company (2026-12-28). /coverage lists these apart from the video hosts and
+# names the host on each example, so a front end is never presented as a
+# video source of its own. A page here is found by its own address
+# (_entry_platform_from_source_url()), because it is usually stored under
+# the host's platform, and it counts under that host as well.
+FRONT_PLATFORMS: dict[str, str] = {
+    # Destiny Software's AgendaQuick (public.destinyhosted.com) -- an
+    # agenda/minutes CMS across 61 confirmed real tenants, not a video
+    # host, so it looks at first glance like the Legistar/CivicPlus
+    # routers excluded above. It isn't, and the difference is worth being
+    # precise about: destinyhosted.py delegates to
+    # GenericFallbackAssetFinder and only reassigns
+    # `resolved.platform = "destinyhosted"` when the delegate came back
+    # "unknown" -- i.e. when nothing deeper was found and this page IS
+    # the terminal identity. A generic-fallback resolve can still carry
+    # real agenda_items/media from the AgendaQuick page itself, so those
+    # rows are pushable and really do land labeled "destinyhosted"
+    # (unlike legistar/civicplus, whose own label only ever appears on
+    # never-pushed error returns). Same shape as hyland above.
+    "destinyhosted": "Destiny AgendaQuick",
+    # open.media -- a real shared vendor across 7 confirmed tenants, but
+    # a YouTube-delegating one: openmedia.py hands off to
+    # YouTubeAssetFinder.resolve_video_id() and never reassigns
+    # `resolved.platform` afterwards (confirmed by reading resolve() end
+    # to end -- it sets title/jurisdiction/external_id/agenda_link only),
+    # so a real ingested open.media page's MeetingPage.platform is
+    # "youtube". Found by its address instead.
+    "open_media": "open.media",
+    # ProudCity (WordPress `wp-proud-meeting` plugin) -- same shape as
+    # open_media above: proudcity.py delegates to
+    # YouTubeAssetFinder.resolve_video_id() on the (common) video-found
+    # path and never reassigns `resolved.platform` there, so most real
+    # pushed rows carry platform="youtube", recovered via
+    # _entry_platform_from_source_url(). Unlike open_media, its own
+    # "proudcity" label CAN survive on a real pushed row -- the no-video/external-video-pointer path
+    # returns platform=self.platform_name directly, and that row is still
+    # pushable when real agenda_items (bookmarks) or an agenda_link exist
+    # even with no video. See proudcity.py's own module docstring.
+    "proudcity": "ProudCity",
+    # CivicLive (Intrafinity, formerly West Corp) -- WO-92, 2026-09-01.
+    # Same shape as destinyhosted above: a real, shared 1000+-customer
+    # municipal CMS with no video product of its own, whose adapter
+    # delegates to GenericFallbackAssetFinder and only reassigns
+    # `resolved.platform = "civiclive"` when nothing deeper resolved (an
+    # off-domain redirect delegation, e.g. to CivicClerk, keeps THAT
+    # platform's own label instead -- see civiclive.py's own module
+    # docstring). A generic-fallback resolve can still carry a real
+    # agenda_link/video from the CivicLive page itself, so a "civiclive"
+    # row is genuinely pushable, not permanently exampleless.
+    "civiclive": "CivicLive",
+    "slc": "Salt Lake City meeting recaps",
+    "lims": "Minneapolis LIMS",
+    "clerkbase": "ClerkBase (clerkshq.com)",
+}
+
+# Pages that only wrap one vendor's player for one customer. They get no
+# /coverage row (Ryan, 2026-12-28: don't claim unique meetings for what is
+# really a skin of Invintus); their meetings are examples of the vendor.
+# key -> (the vendor's key, the label for the detail table).
+WRAPPER_PLATFORMS: dict[str, tuple[str, str]] = {
+    "chicago_elms": ("vimeo", "Chicago City Clerk (ELMS)"),
+    "az_legislature": ("invintus", "Arizona State Legislature (azleg.gov)"),
+    "tvw": ("invintus", "Washington State Legislature (tvw.org)"),
+    "cvtv": ("invintus", "CVTV, Clark/Vancouver WA (cvtv.org)"),
 }
 
 # Registered platforms (app/platforms/__init__.py's
@@ -6632,8 +6597,8 @@ CUSTOM_PLATFORMS: dict[str, str] = {
 #
 # tests/test_coverage_platform_registry.py asserts every registered
 # platform appears in exactly one of DIRECT_PLATFORMS, CUSTOM_PLATFORMS,
-# or this dict -- so a new adapter that forgets /coverage fails CI at PR
-# time instead of silently vanishing from the page, which is what
+# FRONT_PLATFORMS, WRAPPER_PLATFORMS or this dict -- so a new adapter that
+# forgets /coverage fails CI at PR time instead of silently vanishing from the page, which is what
 # happened to destinyhosted/suiteone/castus/open_media (and, before them,
 # to champds/iqm2/clerkbase/seattle_channel/telvue/hyland). Adding a
 # platform means making a real decision here, not defaulting to silence.
@@ -6726,18 +6691,6 @@ COVERAGE_EXCLUSIONS: dict[str, str] = {
 # exists. See coverage.html's own footer note, and COVERAGE_EXCLUSIONS
 # above.
 
-# Coverage keys whose real archived rows are stored with
-# MeetingPage.platform == "youtube" (their adapter delegates to
-# YouTubeAssetFinder and doesn't reassign `platform` afterwards), and so
-# have to be recovered from source_url_normalized instead. Three of the
-# four are CUSTOM_PLATFORMS entries; open_media (added WO-35) is a
-# DIRECT_PLATFORMS one -- hence the name change from
-# _YOUTUBE_DELEGATING_CUSTOM_PLATFORMS, this was never really a
-# custom-only property.
-_YOUTUBE_DELEGATING_PLATFORMS = frozenset(
-    {"lims", "slc", "clerkbase", "open_media", "proudcity"}
-)
-
 # How many example rows to show per platform on /coverage. Granicus gets
 # more because it's this app's most common platform by a wide margin (see
 # README's "Supported platforms" table ordering) -- showing several cities
@@ -6779,15 +6732,11 @@ def _select_examples(examples: list[dict], count: int) -> list[dict]:
 
 
 def _entry_platform_from_source_url(source_url_normalized: str) -> Optional[str]:
-    """Minimal, deliberately duplicated subset of app/platforms/base.py's
-    detect_platform() -- just enough to recognize the YouTube-delegating
-    platforms that still need their own /coverage row (see
-    _YOUTUBE_DELEGATING_PLATFORMS above) from a page's own
-    source_url_normalized. archive/ deliberately doesn't import from
-    app/ (see README's project structure notes on this directory's other
-    deliberately-duplicated utils, e.g. url_normalize.py/language.py) --
-    this stays scoped to exactly the cases get_platform_coverage() needs,
-    not a general URL classifier.
+    """The /coverage key of the page a meeting was posted on, read from its
+    own address, or None. Needed because most of these pages are stored under
+    the video host's platform (a Destiny AgendaQuick page is usually
+    "swagit"). A small deliberate duplicate of app/platforms/base.py's
+    detect_platform(): archive/ doesn't import from app/.
     """
     netloc = urlparse(source_url_normalized).netloc.lower()
     path = urlparse(source_url_normalized).path.lower()
@@ -6803,6 +6752,12 @@ def _entry_platform_from_source_url(source_url_normalized: str) -> Optional[str]
     # platform table).
     if netloc.endswith("open.media"):
         return "open_media"
+    if netloc.endswith("destinyhosted.com"):
+        return "destinyhosted"
+    if netloc.endswith((".hosted.civiclive.com", ".hosted2.civiclive.com")):
+        return "civiclive"
+    if netloc == "apps.tampagov.net":
+        return "tampa"
     # Duplicated from app/platforms/proudcity.py's PROUDCITY_KNOWN_DOMAINS
     # for the same reason as everything else in this function -- archive/
     # doesn't import from app/. Keep these two lists in sync by hand when
@@ -6849,22 +6804,18 @@ def _coverage_row(key: str, label: str, examples: list[dict]) -> dict:
 
 
 async def get_platform_coverage() -> dict:
-    """Grouped rows for the public /coverage page -- one or more real
-    example permanent pages per platform (see _PLATFORM_EXAMPLE_COUNTS),
-    preferring ones with a good transcript and distinct jurisdictions for
-    a more convincing demo, plus a transcript-availability checkmark per
-    example, not aggregate stats. Returns {"direct": [...], "custom":
-    [...]}, matching how coverage.html renders "Custom" as one grouped
-    section with its own sub-rows rather than a flat list.
+    """Grouped rows for the public /coverage page: up to a few real example
+    pages per platform (see _PLATFORM_EXAMPLE_COUNTS), preferring a good
+    transcript and distinct jurisdictions. Returns {"direct": [...],
+    "custom": [...], "fronts": [...]}.
 
-    Every key in DIRECT_PLATFORMS/CUSTOM_PLATFORMS is returned even with
-    zero live examples ("example": None) -- an honest "no example live
-    yet" beats silently omitting a platform this app genuinely supports
-    in code but hasn't happened to resolve a real meeting on yet, per
-    CLAUDE.md's "don't claim a data path works without a positive
-    example" convention (the thing being demonstrated here is "does a
-    real page exist," not "is this code path exercised" -- those are
-    different claims).
+    A meeting counts under its video host and, when it was posted on a page
+    in FRONT_PLATFORMS or CUSTOM_PLATFORMS, under that page too. A page in
+    WRAPPER_PLATFORMS counts under its vendor only.
+
+    Every key is returned even with no example, and coverage.html shows only
+    the rows that have one: a platform is claimed publicly once a real page
+    proves it, and appears by itself when that page exists.
     """
     async with async_session() as session:
         stmt = select(
@@ -6884,6 +6835,7 @@ async def get_platform_coverage() -> dict:
         )
         rows = (await session.execute(stmt)).all()
 
+    shown = set(DIRECT_PLATFORMS) | set(CUSTOM_PLATFORMS) | set(FRONT_PLATFORMS)
     by_key: dict[str, list[dict]] = {}
     for platform, slug, title, jurisdiction, source_url, version_id, warnings in rows:
         has_transcript = version_id is not None and _has_real_warning_free_transcript(
@@ -6896,27 +6848,28 @@ async def get_platform_coverage() -> dict:
             "has_transcript": has_transcript,
         }
 
-        if platform in DIRECT_PLATFORMS:
-            by_key.setdefault(platform, []).append(example)
-        elif platform == "youtube":
-            entry = _entry_platform_from_source_url(source_url)
-            if entry in _YOUTUBE_DELEGATING_PLATFORMS:
-                by_key.setdefault(entry, []).append(example)
-            # else: a raw pasted YouTube link, or a Legistar/CivicPlus/
-            # PrimeGov/CivicWeb/best-effort page that happened to
-            # delegate to YouTube -- not shown, YouTube is intentionally
-            # excluded from this page (see coverage.html's footer note).
-        elif platform in CUSTOM_PLATFORMS:
-            # ca_legislature, aurora_tv -- self-hosted, no delegation.
-            by_key.setdefault(platform, []).append(example)
+        host = (
+            WRAPPER_PLATFORMS[platform][0]
+            if platform in WRAPPER_PLATFORMS
+            else platform
+        )
+        posted_on = _entry_platform_from_source_url(source_url)
+        # A raw pasted YouTube link matches neither: YouTube is excluded.
+        for key in {host, posted_on} & shown:
+            row = dict(example)
+            if key in FRONT_PLATFORMS and host != key:
+                row["video_host"] = (
+                    "YouTube" if host == "youtube" else _PLATFORM_LABELS.get(host)
+                )
+            by_key.setdefault(key, []).append(row)
+
+    def _rows(platforms: dict[str, str]) -> list[dict]:
+        return [_coverage_row(k, v, by_key.get(k, [])) for k, v in platforms.items()]
 
     return {
-        "direct": [
-            _coverage_row(k, v, by_key.get(k, [])) for k, v in DIRECT_PLATFORMS.items()
-        ],
-        "custom": [
-            _coverage_row(k, v, by_key.get(k, [])) for k, v in CUSTOM_PLATFORMS.items()
-        ],
+        "direct": _rows(DIRECT_PLATFORMS),
+        "custom": _rows(CUSTOM_PLATFORMS),
+        "fronts": _rows(FRONT_PLATFORMS),
     }
 
 
@@ -7014,42 +6967,30 @@ async def count_transcribed_pages() -> int:
 # exactly as before.
 
 
-# Domains recovering a YouTube-delegating wrapper platform's own real
-# identity from a page's source_url_normalized -- superset of
-# _entry_platform_from_source_url() above (which only recognizes the
-# platforms with their own /coverage row: lims/slc/clerkbase, plus
-# open_media as of WO-35). PrimeGov and CivicWeb are added here too: real, confirmed-live
-# wrapper platforms (README's "Supported platforms" table) that preserve
-# their own source_url on delegation the same way lims/slc/clerkbase do
-# (see primegov.py/civicweb.py's own docstrings), but that don't have a
-# DIRECT_PLATFORMS/CUSTOM_PLATFORMS row of their own today -- not a gap
-# this function needs to fix, just two more identities worth recovering
-# for the "Detail page" column below, which is the entire reason this
-# split exists (BACKLOG.md's "Provider, split into two columns" spec).
+# The page a meeting was posted on, for the "Detail page" column: every page
+# _entry_platform_from_source_url() knows, plus three calendar tools that
+# have no /coverage row but keep their own address when they hand off.
 def _wrapper_detail_label(source_url_normalized: str) -> Optional[str]:
+    entry = _entry_platform_from_source_url(source_url_normalized)
+    if entry:
+        return _PLATFORM_LABELS[entry]
     netloc = urlparse(source_url_normalized).netloc.lower()
-    path = urlparse(source_url_normalized).path.lower()
-    if "lims.minneapolismn.gov" in netloc:
-        return "Minneapolis LIMS"
-    if netloc.endswith("slc.gov") and "-meeting-recap" in path:
-        return "Salt Lake City meeting recaps"
-    if "clerkshq.com" in netloc:
-        return "ClerkBase (clerkshq.com)"
-    if netloc.endswith("open.media"):
-        return "open.media"
     if netloc.endswith("primegov.com"):
         return "PrimeGov"
     if netloc.endswith("civicweb.net"):
         return "CivicWeb"
     if netloc == "go.boarddocs.com":
-        # WO-365, 2026-09-14 -- same primegov.com shape just above:
-        # boarddocs.py preserves the original go.boarddocs.com meeting
-        # URL as source_url on every delegated (YouTube/Vimeo) result.
+        # WO-365: boarddocs.py keeps the original meeting address.
         return "BoardDocs"
     return None
 
 
-_PLATFORM_LABELS: dict[str, str] = {**DIRECT_PLATFORMS, **CUSTOM_PLATFORMS}
+_PLATFORM_LABELS: dict[str, str] = {
+    **DIRECT_PLATFORMS,
+    **CUSTOM_PLATFORMS,
+    **FRONT_PLATFORMS,
+    **{key: label for key, (_, label) in WRAPPER_PLATFORMS.items()},
+}
 
 # ResolvedMeeting.video_format values whose `video_url` is an iframe
 # *embed page*, not a fetchable media file -- so on-demand Whisper can
@@ -7103,7 +7044,9 @@ def _platform_split(
             return "Custom/Generic", host
         return "Custom/Generic", "Custom/Generic"
     label = _PLATFORM_LABELS.get(platform, platform)
-    return label, label
+    if platform in WRAPPER_PLATFORMS:
+        return label, _PLATFORM_LABELS[WRAPPER_PLATFORMS[platform][0]]
+    return _wrapper_detail_label(source_url_normalized) or label, label
 
 
 # Mirrors app/db/outcomes.py's classify_outcome() bucket names/ordering, but

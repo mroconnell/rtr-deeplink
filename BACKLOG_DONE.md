@@ -1,5 +1,21 @@
 # Backlog — done
 
+## [Done 2026-12-28] WO-2070: /coverage lists only platforms with a real page, and counts pages where they were posted
+
+**Why.** Ryan asked if the page's platform claims were true. Six platforms read "Supported, but no example archived yet": Zoom, SWD Live, Destiny AgendaQuick, CivicLive, Tampa and CVTV. Four of the six did have pages, stored under the video host's platform (Archive export of 2026-12-28, 15,133 pages).
+
+| Address | Pages | Stored under |
+|---|---|---|
+| destinyhosted.com | 17 | Swagit 15, YouTube 1, SuiteOne 1 |
+| civiclive.com | 1 | Vimeo |
+| apps.tampagov.net | 1 | YouTube |
+| CVTV's Invintus client | 2 | Invintus |
+| zoom.us/rec, swd-live.com | 0 | |
+
+**What changed.** A page counts under its video host and under the agenda site it was posted on, read from its own address. A platform with no page is not shown. Pages that only wrap one vendor's player (CVTV, TVW, the Arizona Legislature, Chicago ELMS) have no row; their meetings are examples of Invintus or Vimeo (Ryan, 2026-12-28). Agenda sites are in "What about Platform XYZ?", each example naming its video host. The "Detail page" column of `/coverage/detail` and the inventory export's `page_platform` use the same rule. Tampa keeps a row because its timed transcript is the city's own.
+
+**Zoom** comes back by itself if a Zoom page is ever archived. Its open problem is in `BACKLOG.md`'s Teams and Zoom entry.
+
 ## [Done 2026-12-28] WO-2067: YouTube pages keep their title when the caption file is refused; seven governments added
 
 **What was wrong.** 328 YouTube pages had no title and no date, 263 of them made in December 2026. `_extract_info()` read the title and then downloaded the caption file in the same step. When only the caption file was refused, the error threw the title, date, channel and length away as well. The captions lane then added the captions minutes later, so the page had a transcript and no title. The cause was read from the code; the drip's log had no error line for these pages, because the failure was not logged.
