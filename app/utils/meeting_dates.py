@@ -1,15 +1,25 @@
 """Read a meeting's own date out of words: its title, or what was said at
 the start of its transcript (WO-2066).
 
-Two readers, both strict. A wrong date is worse than a missing one, so
+Three readers, all strict. A wrong date is worse than a missing one, so
 each returns None when the words are unclear.
 
 - `title_date()`: the one date a title states. Two different dates in one
   title ("August 4-5", "Minutes of ...") give None.
+- `file_name_date()`: the date in the name of a video file
+  ("M&C_Meeting_7-20-26.mp4").
 - `spoken_date()`: the date a person states while opening the meeting
   ("Today is Tuesday, May 6th, 2025"). A date on its own is not enough:
   the words just before it must say it is today's meeting, because an
   opening also names other dates ("minutes of the April 15, 2025 meeting").
+
+`best_meeting_date()` is the one rule for choosing between them and the
+date a platform's adapter found. The Archive's ingest calls it, so every
+sender gets the same answer.
+
+Measured 2026-12-28 on all 15,128 Archive pages: 1,838 had no date, and
+1,279 stored a date other than the one in their own title. In 1,217 of
+those the stored date was the later one, the mark of an upload date.
 
 No network, no I/O.
 """
@@ -20,6 +30,7 @@ import re
 from datetime import date as _date
 from datetime import timedelta
 from typing import Any, Iterable, List, Optional, Tuple
+from urllib.parse import unquote, urlparse
 
 _MONTHS = {
     "jan": 1,
@@ -56,12 +67,26 @@ _YEAR_FIRST_NAMED_RE = re.compile(
 # "2026-09-21", "2026/9/21", "2026.09.21", "2026_09_21", "2020 3 16"
 _YMD_RE = re.compile(
     r"(?<![\d./-])(?P<year>20\d{2})(?P<sep>[-/._ ])(?P<month>\d{1,2})(?P=sep)"
-    r"(?P<day>\d{1,2})(?![\d/-])"
+    r"(?P<day>\d{1,2})(?!\d|[/-]\d)"
 )
 # "9/21/2026", "9-21-26", "09.21.2026", "9_8_26". One separator throughout.
 _MDY_RE = re.compile(
     r"(?<![\d./:-])(?P<month>\d{1,2})(?P<sep>[/._-])(?P<day>\d{1,2})(?P=sep)"
-    r"(?P<year>20\d{2}|\d{2})(?![\d/:-])"
+    r"(?P<year>20\d{2}|\d{2})(?!\d|[/:-]\d)"
+)
+# "26-09-25" (Michigan Senate, Castus). Only a first number no month can be.
+_YY_MD_RE = re.compile(
+    r"(?<![\d./:-])(?P<year>1[3-9]|2\d)(?P<sep>[/._-])(?P<month>\d{1,2})(?P=sep)"
+    r"(?P<day>\d{1,2})(?!\d|[/:-]\d)"
+)
+# Digits alone: "20180517 SRC Meeting", "PC-Recording-09092026", "cm011226",
+# "171205". Not part of a longer number.
+_COMPACT_RE = re.compile(r"(?<!\d)(\d{8}|\d{6})(?!\d)")
+# Digits after these words are a file or case number, not a date.
+_NUMBER_WORD_RE = re.compile(
+    r"(?:\b(?:no|nos|num|number|case|file|permit|item|bill|ord|ordinance|res"
+    r"|resolution|parcel|project|id|contract|rfp|bid)\b[\s.:#-]*|#\s*)$",
+    re.I,
 )
 _DATE_RES = (
     _MONTH_FIRST_RE,
@@ -69,6 +94,17 @@ _DATE_RES = (
     _YEAR_FIRST_NAMED_RE,
     _YMD_RE,
     _MDY_RE,
+    _YY_MD_RE,
+)
+# A clock time after a title's date with seconds in it ("8/12/2026 1:00:00
+# AM", Las Vegas NV's PrimeGov videos): the title was written by software in
+# UTC, so an evening meeting reads as the next day.
+_MACHINE_TIME_RE = re.compile(r"^[\sT,-]*\d{1,2}:\d{2}:\d{2}")
+# The date before the change, or one end of a range of years.
+_NOT_THIS_DATE_RE = re.compile(
+    r"\b(?:from|minutes\s+of|postponed|cancell?ed|through|thru|until|to|since|due)"
+    r"[\s:,(-]*$|\b(?:19|20)\d{2}\s*[-\u2013\u2014]\s*$",
+    re.I,
 )
 # A date the title states without a year ("Tuesday, Aug 25th").
 _NO_YEAR_RE = re.compile(rf"\b{_MONTH}\b\.?\s*{_DAY}\b(?!\s*,?\s*\d{{2}})", re.I)
@@ -84,6 +120,34 @@ def _make(match: "re.Match[str]", year: Optional[int] = None) -> Optional[_date]
         return _date(year, month, int(match["day"]))
     except ValueError:
         return None
+
+
+def _compact_date(digits: str) -> Optional[_date]:
+    """8 digits as YYYYMMDD or MMDDYYYY, 6 as MMDDYY or YYMMDD, only when
+    exactly one reading is a real date from 2005 on."""
+    if len(digits) == 8:
+        readings = [(digits[:4], digits[4:6], digits[6:])]
+        readings.append((digits[4:], digits[:2], digits[2:4]))
+    else:
+        readings = [("20" + digits[4:], digits[:2], digits[2:4])]
+        readings.append(("20" + digits[:2], digits[2:4], digits[4:]))
+    found = set()
+    for year, month, day in readings:
+        try:
+            when = _date(int(year), int(month), int(day))
+        except ValueError:
+            continue
+        if 2005 <= when.year <= _date.today().year + 1:
+            found.add(when)
+    return found.pop() if len(found) == 1 else None
+
+
+def _clean(text: str) -> str:
+    # "9\u221523\u221526" (Durham NC, Castus): slashes a file name can hold.
+    text = re.sub("[\u2215\u2044\uff0f\u29f8]", "/", text)
+    # "Sept. 23_ 2026" (Boone NC, Cablecast): "_" standing in for a comma.
+    text = re.sub(r"(?<=\d)_\s+(?=20\d{2}\b)", ", ", text)
+    return text
 
 
 def _dates_with_spans(text: str) -> List[Tuple[int, int, _date]]:
@@ -112,11 +176,26 @@ def title_date(
     It is used only to supply the year when the title gives a month and day
     alone, and only when that lands within 10 days of `near`.
     """
-    text = (title or "").strip()
+    text = _clean((title or "").strip())
     if not text:
         return None
     limit = (today or _date.today()) + timedelta(days=366)
-    dates = {when for _, _, when in _dates_with_spans(text) if when <= limit}
+    dates = set()
+    for start, end, when in _dates_with_spans(text):
+        if when > limit:
+            continue
+        if _MACHINE_TIME_RE.match(text[end:]) or _NOT_THIS_DATE_RE.search(text[:start]):
+            return None
+        dates.add(when)
+    if not dates:
+        for match in _COMPACT_RE.finditer(text):
+            when = _compact_date(match.group(1))
+            if (
+                when
+                and when <= limit
+                and not _NUMBER_WORD_RE.search(text[: match.start()])
+            ):
+                dates.add(when)
     if len(dates) == 1:
         return dates.pop().isoformat()
     if dates or not near:
@@ -127,11 +206,30 @@ def title_date(
         return None
     close = set()
     for match in _NO_YEAR_RE.finditer(text):
+        if _NOT_THIS_DATE_RE.search(text[: match.start()]):
+            return None
         for year in (known.year - 1, known.year, known.year + 1):
             when = _make(match, year)
             if when and abs((when - known).days) <= 10:
                 close.add(when)
     return close.pop().isoformat() if len(close) == 1 else None
+
+
+_VIDEO_FILE_RE = re.compile(r"\.(?:mp4|m4v|mov|wmv|webm|mp3|m4a|wav|m3u8)$", re.I)
+
+
+def file_name_date(url: Optional[str]) -> Optional[str]:
+    """The one date in the last part of a link ("PC-Recording-09092026",
+    "M&C_Meeting_7-20-26.mp4"), else None. Folders are never read: a
+    WordPress "/uploads/2026/05/" is the month of the upload."""
+    name = unquote(urlparse(url or "").path).rstrip("/").rsplit("/", 1)[-1]
+    name = _VIDEO_FILE_RE.sub("", name)
+    if not re.search(r"[A-Za-z]", name):
+        # Digits alone are as likely to be the host's own id.
+        return None
+    return title_date(
+        re.sub(r"[_+]+", lambda m: "_" if m.group(0) == "_" else " ", name)
+    )
 
 
 # How much of the opening to read. A pre-roll slide or music can run for
@@ -161,9 +259,14 @@ _CUE_RE = re.compile(
     [\s,.]*(?:(?:on|for|of|the|is)\s+)*(?:{_WEEKDAY}[\s,.]*)?(?:the\s+)?$""",
     re.I | re.X,
 )
+# A weekday right before the date ("Thursday, September 17th, 2026").
+_WEEKDAY_BEFORE_RE = re.compile(rf"\b({_WEEKDAY})[\s,.]*(?:the\s+)?$", re.I)
+_WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+# With no cue words, a weekday and its full date count only this early.
+_FIRST_WORDS_CHARS = 1500
 # Words that say the date belongs to another meeting or document.
 _OTHER_MEETING_RE = re.compile(
-    r"\b(?:minutes|approv\w*|previous|prior|last|next|upcoming|continued|"
+    r"\b(?:minutes|motion|consent|agenda\s+item|invoice|approv\w*|previous|prior|last|next|upcoming|continued|"
     r"postponed|deadline|adopted|dated|effective|until|through|since|posted)\b",
     re.I,
 )
@@ -196,9 +299,14 @@ def spoken_date(
     """The date stated as "today" while the meeting is opened, else None.
 
     `latest` (YYYY-MM-DD, default today) is the last day the meeting can
-    have happened, for example the day its page was made. Speech-to-text
-    can mishear a year, so a later date is refused, and two different
-    stated dates give None.
+    have happened, for example the day its page was made; a later date is
+    refused. Speech-to-text mishears dates, so three more checks apply, each
+    from a real wrong answer in the 2026-12-28 check:
+
+    - a weekday said with the date must be that date's weekday ("Monday,
+      December 27th, 2024" was a Friday);
+    - the year 2020 is refused: "2026" is often written as "2020";
+    - two different stated dates give None.
     """
     text = _opening_text(segments)
     if not text:
@@ -211,11 +319,84 @@ def spoken_date(
     stated = set()
     for start, _end, when in _dates_with_spans(text):
         before = text[max(0, start - 220) : start]
+        weekday = _WEEKDAY_BEFORE_RE.search(before)
+        if weekday:
+            if _WEEKDAYS[when.weekday()] != weekday.group(1)[:3].lower():
+                continue
         cue = _CUE_RE.search(before)
-        if not cue or _OTHER_MEETING_RE.search(cue.group(0)):
+        if not cue and not (weekday and start <= _FIRST_WORDS_CHARS):
+            continue
+        if _OTHER_MEETING_RE.search(before[-90:]):
             continue
         stated.add(when)
     if len(stated) != 1:
         return None
     when = stated.pop()
-    return when.isoformat() if when <= limit else None
+    if when.year == 2020 or when > limit:
+        return None
+    return when.isoformat()
+
+
+# Platforms whose own date is, or can be, the day the video was uploaded or
+# scheduled to air, so the date typed in the title wins. Every other
+# platform's date comes from the government's meeting calendar, where the
+# title is the weaker source ("RESCHEDULED FROM JUNE 3", King William VA),
+# so there the title only fills a blank.
+TITLE_DATE_WINS = frozenset(
+    {
+        "archiveorg",
+        "avcaptureall",
+        "boxcast",
+        "cablecast",
+        "castus",
+        "civicmedia",
+        "direct_file",
+        "granicus",
+        "telvue",
+        "viebit",
+        "vimeo",
+        "wistia",
+        "youtube",
+    }
+)
+# Of those, the ones whose date is always the upload day. A video cannot be
+# uploaded before its meeting, so a title date after it is a typing mistake
+# (Houston County GA: "July 21st, 2026", uploaded July 7).
+_UPLOAD_DAY_PLATFORMS = frozenset({"archiveorg", "vimeo"})
+
+
+def best_meeting_date(
+    *,
+    platform: Optional[str],
+    found: Optional[str],
+    title: Optional[str] = None,
+    source_url: Optional[str] = None,
+    video_url: Optional[str] = None,
+    segments: Iterable[Any] = (),
+    latest: Optional[str] = None,
+) -> Optional[str]:
+    """The meeting's date, from the best source that states one.
+
+    `found` is the date the platform's adapter gave. Order: the title (when
+    `TITLE_DATE_WINS`), `found`, the title, the file name, then the opening
+    of the transcript. None when nothing states a date.
+    """
+    found = found or None
+    from_title = title_date(title, near=found)
+    if found:
+        if not from_title or platform not in TITLE_DATE_WINS:
+            return found
+        if platform in _UPLOAD_DAY_PLATFORMS:
+            try:
+                day_after = _date.fromisoformat(found[:10]) + timedelta(days=1)
+            except ValueError:
+                return from_title
+            if from_title > day_after.isoformat():
+                return found
+        return from_title
+    return (
+        from_title
+        or file_name_date(video_url)
+        or file_name_date(source_url)
+        or spoken_date(segments, latest=latest)
+    )

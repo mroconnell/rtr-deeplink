@@ -5,7 +5,12 @@ from datetime import date
 
 import pytest
 
-from app.utils.meeting_dates import spoken_date, title_date
+from app.utils.meeting_dates import (
+    best_meeting_date,
+    file_name_date,
+    spoken_date,
+    title_date,
+)
 
 TODAY = date(2026, 12, 28)
 
@@ -28,6 +33,23 @@ TODAY = date(2026, 12, 28)
         ("Fiscal Year 2026-27 Budget", None),
         ("Resolution 12-34-56", None),
         ("Council May 4, 2099", None),
+        # All real, from the 2026-12-28 Archive check.
+        ("20180517 SRC Meeting", "2018-05-17"),
+        ("Planning Board Meeting 9\u221523\u221526", "2026-09-23"),
+        ("MI Board of State Canvassers 26-09-25", "2026-09-25"),
+        ("Boone Town Council Meeting - Sept. 23_ 2026", "2026-09-23"),
+        ("cm011226", "2026-01-12"),
+        ("Electoral Board Hearing 011723", "2023-01-17"),
+        ("171205", "2017-12-05"),
+        ("City of Covington_City Council_7-7-26", "2026-07-07"),
+        ("2021-04-21 CCM REG.mp4", "2021-04-21"),
+        ("City Council 2025 09 16", "2025-09-16"),
+        ("citycommission060909", None),  # June 9 or September 9
+        ("Planning Commission Meeting - RESCHEDULED FROM JUNE 3, 2025", None),
+        ("Council Meetings Archive 2006 \u2013 May 18, 2021", None),
+        ("Planning Commission - 8/12/2026 1:00:00 AM", None),
+        ("First Ward Community Resource Mtg: February 2026", None),
+        ("Resolution No. 011226", None),
     ],
 )
 def test_title_date(title, expected):
@@ -68,6 +90,34 @@ def _segs(*lines):
         (["The project was approved on April 15, 2025."], None),
         (["Today is May 6, 2025.", "I mean, today is May 7, 2025."], None),
         (["Today is May 6, 2035."], None),
+        # The rest are real openings from the 2026-12-28 check.
+        (["Today is Monday, December 27th, 2024. Please join me"], None),
+        (
+            ["joining us here today. On JULY 16th, 2020. Excuse me. JULY 16th, 2026."],
+            None,
+        ),
+        (
+            ["we're on welcome to our Thursday, September 24th, 2020, agenda meeting"],
+            None,
+        ),
+        (["order for Monday, September 23rd, 2026, at 6:00 PM"], None),
+        (["public meeting minutes for August 20th, 2026"], None),
+        (
+            ["approve our minutes from the special call meeting on July 14th, 2026"],
+            None,
+        ),
+        (
+            [
+                "I called to order the Avon Town Council meeting for Tuesday, July 28th, 2026. A roll call"
+            ],
+            "2026-07-28",
+        ),
+        (
+            [
+                "Good morning, everyone. Thursday, September 17th, 2026, for our agenda meeting"
+            ],
+            "2026-09-17",
+        ),
         ([], None),
     ],
 )
@@ -81,3 +131,76 @@ def test_spoken_date_reads_only_the_opening():
         {"start": 7200, "text": "Today is May 6, 2025."},
     ]
     assert spoken_date(late, latest="2026-12-28") is None
+
+
+@pytest.mark.parametrize(
+    "url,expected",
+    [
+        # Real links of undated Archive pages.
+        ("https://www.townoflaurel.net/pdfs/M&C_Meeting_7-20-26.mp4", "2026-07-20"),
+        (
+            "https://hudsonco.gov/DocumentCenter/View/6698/PC-Recording-09092026",
+            "2026-09-09",
+        ),
+        (
+            "https://morrisonco.us/DocumentCenter/View/3046/9-1-26-Recording-1",
+            "2026-09-01",
+        ),
+        (
+            "https://townoflakeview.org/wp-content/uploads/2026/05/"
+            "Regular-Session-Agenda-Recording-small.mp4",
+            None,
+        ),
+        ("https://dublin.granicus.com/MediaPlayer.php?clip_id=2224&view_id=1", None),
+        ("https://example.gov/video/20260908", None),
+        (None, None),
+    ],
+)
+def test_file_name_date(url, expected):
+    assert file_name_date(url) == expected
+
+
+@pytest.mark.parametrize(
+    "platform,found,title,expected",
+    [
+        # Real pages: stored date, title, and the date that is right.
+        (
+            "archiveorg",
+            "2026-10-02",
+            "Berlin Selectboard - September 28, 2026",
+            "2026-09-28",
+        ),
+        ("viebit", "2026-08-19", "8-18-26_Council-Meeting.mp4", "2026-08-18"),
+        ("cablecast", "2026-08-03", "Planning Commssion Meeting 8-5-26", "2026-08-05"),
+        (
+            "vimeo",
+            "2026-07-07",
+            "Commissioner's Meeting - July 21st, 2026",
+            "2026-07-07",
+        ),
+        ("civicclerk", "2026-01-15", "City Council January 15, 2025", "2026-01-15"),
+        (
+            "youtube",
+            "2026-08-11",
+            "Planning Commission - 8/12/2026 1:00:00 AM",
+            "2026-08-11",
+        ),
+        ("telvue", None, "Pacifica City Council 8-24-26", "2026-08-24"),
+        ("escribe", None, "Council May 4, 2026", "2026-05-04"),
+        ("granicus", "2026-05-04", "City Council", "2026-05-04"),
+        ("granicus", None, "City Council", None),
+    ],
+)
+def test_best_meeting_date(platform, found, title, expected):
+    assert best_meeting_date(platform=platform, found=found, title=title) == expected
+
+
+def test_best_meeting_date_uses_the_transcript_last():
+    # Real: Dixon CA, Granicus clip 1821, no date on the page.
+    segments = _segs("Today is Tuesday, May 6th, 2025.")
+    args = dict(platform="granicus", segments=segments, latest="2026-12-28")
+    assert (
+        best_meeting_date(found=None, title="City Council Meeting", **args)
+        == "2025-05-06"
+    )
+    assert best_meeting_date(found="2025-05-05", title=None, **args) == "2025-05-05"
