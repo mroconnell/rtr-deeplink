@@ -1,5 +1,42 @@
 # Backlog — done
 
+## [Done 2026-12-27] WO-2059: three more county portals filed under a city (Citrus FL, Sumter FL, Tillamook OR)
+
+**What was wrong.** Same cause as WO-2058: CivicClerk gives the building's
+address, or none, and never the government's name.
+
+| Page | Was | Now |
+|---|---|---|
+| 1132, 2025-08-12 budget workshop | Inverness city FL | Citrus County (`us:county:12017`) |
+| 5233, 2026-08-25 Tourist Development Council | "Sumterville, FL", no `gov_id` | Sumter County (`us:county:12119`) |
+| 2969, 2026-08-25 Community Update | Tillamook city OR | Tillamook County (`us:county:41057`) |
+
+All three were moved live with `/internal/jurisdiction/override` (Ryan
+approved) and read back. The Inverness, Sumterville and Tillamook city hubs
+each held only that page, so they go to 404.
+
+**It would have continued.** Current naming rules applied to the recorded
+meetings among each portal's newest 450 events:
+
+| Portal | Recorded | Not filed under the county | With the pin |
+|---|---|---|---|
+| Citrus | 138 | 31 | 0 |
+| Sumter | 444 | 444 | 0 |
+| Tillamook | 370 | 141 | 0 |
+
+**Pins.** Sumter and Tillamook are `fallback`. Citrus is `authoritative`
+(Ryan approved): a `fallback` pin there still left 25 meetings under
+Inverness, because that name matches a registry city unrelated to the
+county's name. The trade-off is that any other government's meeting on the
+Citrus portal would be filed under the county. None was seen in the newest
+450.
+
+**Also.** Page 2075 was filed right but its address said `inverness-fl`, so
+it gets a redirect too. The Inverness city and Crystal River city rows in
+`rtr-business/research/jurisdiction_coverage.csv` listed Citrus County's
+portal as their own; corrected. The four renames wait for a deploy: see
+`BACKLOG.md`.
+
 ## [Done 2026-12-27] WO-2058: Santa Rosa County FL and Fairbanks North Star Borough AK meetings moved out of their cities
 
 **What was wrong.** Archive pages 720 (2024-06-24) and 1204 (2024-04-11)
@@ -53,8 +90,8 @@ and 5233 (Sumter County FL, named "Sumterville, FL", no `gov_id`) have the
 same address cause. 2969 (Tillamook County OR, filed under Tillamook city)
 has no address on the event now, so its cause is not confirmed. Page 14046
 is a different problem: a Westmoreland County VA Board of Supervisors
-meeting filed under the county's schools. All four are open in
-`BACKLOG.md`.
+meeting filed under the county's schools. The first three were fixed in
+WO-2059; 14046 is open in `BACKLOG.md`.
 
 ## [Done 2026-12-27] WO-2056: CivicClerk agenda items only get a time when the time is real
 
