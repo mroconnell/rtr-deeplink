@@ -15598,3 +15598,5 @@ https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,
 https://drive.google.com/file/d/1dHIHjMENUePKxMLJI0woirgG0sidbTg3/preview,direct_file,head+ffprobe,,,,0,reject-dead,Google Drive did not serve the file: it served the file's first bytes but ffprobe could not read a duration,0.79,2026-12-27T06:35:59+00:00,,0
 https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.16,2026-12-27T13:59:51+00:00,,0
 https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.20,2026-12-27T22:40:11+00:00,,0
+https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.16,2026-12-28T07:25:31+00:00,,0
+https://drive.google.com/file/d/1dHIHjMENUePKxMLJI0woirgG0sidbTg3/preview,direct_file,head+ffprobe,9582.60,2026-07-14,7388845763,1,accept,,1.76,2026-12-28T07:25:35+00:00,,0
