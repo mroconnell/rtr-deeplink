@@ -1580,6 +1580,26 @@ def test_port_of_san_diego_classifies_special_district_on_the_raw_name():
     assert match.tier == resolver.TIER_REGISTRY
 
 
+def test_santa_rosa_county_fl_host_pin_only_fills_a_blank_name():
+    """WO-2058: about a quarter of this CivicClerk portal's events carry no
+    venue address, so the adapter has no name to send. The pin is
+    `fallback`: it fills the blank and never overrules a name."""
+    host = "santarosacofl.portal.civicclerk.com"
+    assert resolve(None, host).gov_id == "us:county:12113"
+    assert resolve("Milton, FL", host).gov_id == "us:place:1245750"
+
+
+def test_fairbanks_north_star_borough_host_pin_beats_the_venue_city():
+    """WO-2058: every event on this portal gives the assembly chambers'
+    address, so the adapter sends "Fairbanks, AK". The human-checked
+    `fallback` pin wins because the two governments share that name
+    (WO-1068)."""
+    host = "fnsb.portal.civicclerk.com"
+    assert resolve("Fairbanks, AK", host).gov_id == "us:county:02090"
+    assert resolve(None, host).gov_id == "us:county:02090"
+    assert resolve("North Pole, AK", host).gov_id == "us:place:0255910"
+
+
 def test_port_of_san_diego_host_pin_resolves_with_no_name_at_all():
     """`portofsandiego.granicus.com` is single-tenant (confirmed live
     2026-09-12) -- a page from it with no jurisdiction string at all
