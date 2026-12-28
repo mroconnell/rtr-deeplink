@@ -146,8 +146,9 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (41)
-  [HUMAN] Four more CivicClerk pages look filed under the wrong…
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (42)
+  [HUMAN] Deploy the Archive, then rename four page addresses in Citrus…
+  [HUMAN] Page 14046 looks filed under the wrong government:…
   [HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056,…
   [WAIT] YouTube pages get a CivicClerk agenda only by hand (WO-2056,…
   [HUMAN] Deploy the Archive and worker, then post the WO-2042 bodies…
@@ -962,12 +963,18 @@ Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
 
-- **[HUMAN] Four more CivicClerk pages look filed under the wrong government (found in WO-2058, 2026-12-27).**
-  - **Issue**: 14046 (Westmoreland County VA, Board of Supervisors, 2026-09-28) carries the county schools' id, `us:sd:5103980`; the county is `us:county:51193`. 1132 (Citrus County FL commissioners) is filed under Inverness city. 5233 (Sumter County FL) is named "Sumterville, FL" with no `gov_id`. 2969 (Tillamook County OR) is filed under Tillamook city; its cause is not confirmed.
-  - **Impact**: four pages show the wrong government or none.
-  - **Next action**: check each meeting's own source, dry-run the jurisdiction override, then ask Ryan. Find what pinned 14046 to the schools, since other pages may share that pin.
+- **[HUMAN] Deploy the Archive, then rename four page addresses in Citrus and Sumter FL and Tillamook OR (WO-2059, 2026-12-27).**
+  - **Issue**: pages 1132, 2075, 5233 and 2969 are filed under the right county, but their addresses still name a city.
+  - **Impact**: four pages. They open normally until the deploy. After it, they return 404 until the rename runs, because the old addresses redirect to names that do not exist yet. Until the deploy, new meetings from these three portals are still misfiled.
+  - **Next action**: deploy `rtr-deeplink-archive`, then straight away `POST /internal/admin/reslug-page?dry_run=false` for each of the four old addresses in `_SLUG_REDIRECTS` (`archive/main.py`, WO-2059 block).
+  - **Constraint**: production write. The dry run must preview exactly the new names in `_SLUG_REDIRECTS`.
+  - **History**: `BACKLOG_DONE.md`, WO-2059.
+- **[HUMAN] Page 14046 looks filed under the wrong government: Westmoreland County VA (found in WO-2058, 2026-12-27).**
+  - **Issue**: a Board of Supervisors work session (2026-09-28) carries the county schools' id, `us:sd:5103980`; the county is `us:county:51193`.
+  - **Impact**: one page under the wrong government. How it got that id is not known.
+  - **Next action**: check the transcript to see which body met, find what sent the schools' id, then dry-run the override and ask Ryan.
   - **Constraint**: production write. A move changes the page address, so it needs a redirect and a rename after a deploy, as in WO-2058.
-  - **History**: `BACKLOG_DONE.md`, WO-2058. Current filings re-read 2026-12-28; nothing changed.
+  - **History**: `BACKLOG_DONE.md`, WO-2058.
 - **[HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056, 2026-12-27).**
   - **Issue**: these pages show no agenda list. In a sample of 42 customers, about three in four had one to add.
   - **Impact**: readers miss an outline of the meeting. Nothing on the pages is wrong.

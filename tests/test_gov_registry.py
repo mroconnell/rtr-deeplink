@@ -1600,6 +1600,20 @@ def test_fairbanks_north_star_borough_host_pin_beats_the_venue_city():
     assert resolve("North Pole, AK", host).gov_id == "us:place:0255910"
 
 
+@pytest.mark.parametrize(
+    "host, venue_city, gov_id",
+    [
+        ("citrusclerk.portal.civicclerk.com", "Inverness, FL", "us:county:12017"),
+        ("sumterclerkfl.portal.civicclerk.com", "Sumterville, FL", "us:county:12119"),
+        ("tillamookcoor.portal.civicclerk.com", "Tillamook, OR", "us:county:41057"),
+    ],
+)
+def test_wo2059_county_portals_beat_the_venue_city(host, venue_city, gov_id):
+    """WO-2059: the adapter sends the meeting building's city, or nothing."""
+    assert resolve(venue_city, host).gov_id == gov_id
+    assert resolve(None, host).gov_id == gov_id
+
+
 def test_port_of_san_diego_host_pin_resolves_with_no_name_at_all():
     """`portofsandiego.granicus.com` is single-tenant (confirmed live
     2026-09-12) -- a page from it with no jurisdiction string at all

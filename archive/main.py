@@ -3088,6 +3088,13 @@ _SLUG_REDIRECTS: dict[str, str] = {
     # filed under the City of Fairbanks, where the assembly chambers are.
     "fairbanks-ak-2024-01-11-regular-assembly-meeting": "fairbanks-north-star-borough-ak-2024-01-11-regular-assembly-meeting",
     "fairbanks-ak-2025-01-23-reconvened-senior-citizens-advisory-commission-meeting": "fairbanks-north-star-borough-ak-2025-01-23-reconvened-senior-citizens-advisory-c",
+    # 2026-12-27 (WO-2059): the same mix-up on three more county portals
+    # (Citrus and Sumter FL, Tillamook OR). Page 2075's government was
+    # already right; only its address named the city.
+    "inverness-fl-2025-08-12-5-year-financial-forecast-workshop": "citrus-county-fl-2025-08-12-5-year-financial-forecast-workshop",
+    "inverness-fl-2023-04-25-board-of-county-commissioners-regular-meeting-april-25-2": "citrus-county-fl-2023-04-25-board-of-county-commissioners-regular-meeting-april",
+    "sumterville-fl-2026-08-25-tourist-development-council-meeting": "sumter-county-fl-2026-08-25-tourist-development-council-meeting",
+    "tillamook-or-2026-08-25-community-update": "tillamook-county-or-2026-08-25-community-update",
     # 2026-10-05 (WO-1182/1183): five Santa Clara Valley Water District pages
     # had wrong stored dates frozen into their slugs and no government; the
     # Oliver, BC page's slug named Oliver County ND. Dates and gov_id fixed,
