@@ -346,6 +346,24 @@ holds under a day of work. Pages on `/internal/transcript-wanted` (YouTube
 and Vimeo) are counted in the lane that reads that list, even while they
 rest after failed tries.
 
+## A stuck turn restarts the drip (WO-2061)
+
+On 2026-12-28 the YouTube drip's turn after 01:45 never finished. The
+process was alive and idle, but it logged nothing for 6.4 hours, until a
+person restarted it at 08:10. The cause was not found: the main thread sat
+in the event loop, awaiting something that never returned.
+
+Now a watchdog thread checks every minute. If one turn has run for more
+than 90 minutes (`TURN_STALL_LIMIT_SECONDS`) and no Whisper job is
+running, it writes an alert ("a turn has run N min without finishing") and
+restarts the drip with the same flags, the way the self-update does. State
+is saved after every turn, so the drip resumes from the last finished one.
+It never restarts during a Whisper job. It is off for `--once` and
+`--dry-run`.
+
+If `alerts.log` shows this alert often, look for the lane named in it: a
+lookup there is hanging.
+
 ## One bad item never holds the drip (WO-1175)
 
 A lane that raises on the same item twice, or is blocked on it three times,
