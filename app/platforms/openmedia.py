@@ -12,6 +12,7 @@ from .granicus import GOVERNING_BODY_KEYWORDS
 from .models import ResolvedMeeting
 from .youtube import YouTubeAssetFinder
 from ..utils import jurisdiction_enrich
+from ..utils.meeting_body import stated_body
 from ..utils.url_guard import guarded_get, read_capped_text
 
 logger = logging.getLogger("rtr_deeplink.openmedia")
@@ -207,7 +208,7 @@ class OpenMediaAssetFinder(AssetFinder):
         if isinstance(name, str) and any(
             word in name.lower() for word in GOVERNING_BODY_KEYWORDS
         ):
-            resolved.meeting_body = name.strip()
+            resolved.meeting_body = stated_body(name, title)
 
         jurisdiction = None
         site_title = (

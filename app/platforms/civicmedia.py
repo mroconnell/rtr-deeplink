@@ -228,6 +228,7 @@ from bs4 import BeautifulSoup
 from .base import AssetFinder, CalendarCandidate, CalendarPageError
 from .models import ResolvedMeeting, TranscriptSegment
 from ..utils import jurisdiction_enrich
+from ..utils.meeting_body import names_one_body, stated_body
 from ..utils.tenant_key import civicmedia_chid
 from ..utils.url_guard import read_capped_text
 from ..utils.vtt_parser import (
@@ -554,6 +555,7 @@ class CivicMediaAssetFinder(AssetFinder):
             await self._raise_category_listing(url)
         title: Optional[str] = None
         jurisdiction: Optional[str] = None
+        meeting_body: Optional[str] = None
         video_id = _video_id_from_url(url)
 
         if not is_tikilive_embed_url(url):
@@ -583,6 +585,13 @@ class CivicMediaAssetFinder(AssetFinder):
                     ],
                 )
             title = _title_from_page(soup, iframe)
+            # The page's <h1> is the channel the video is filed in (WO-2069):
+            # "City Council" on Seagoville TX, but "City of Hobart Public
+            # Meetings" elsewhere, so it must name exactly one body.
+            channel = soup.find("h1")
+            name = channel.get_text(" ", strip=True) if channel else ""
+            if names_one_body(name):
+                meeting_body = stated_body(name, title)
             embed_src = iframe.get("src")
             if not video_id and embed_src:
                 video_id = _video_id_from_url(urljoin(url, embed_src))
@@ -626,6 +635,7 @@ class CivicMediaAssetFinder(AssetFinder):
             external_id=f"civicmedia:{video_id}",
             title=title,
             jurisdiction=jurisdiction,
+            meeting_body=meeting_body,
             video_url=video_url,
             video_format="m3u8" if video_url else None,
             video_channel=f"civicmedia:{chid}" if chid else None,

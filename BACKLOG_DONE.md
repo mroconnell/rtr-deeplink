@@ -1,12 +1,13 @@
 # Backlog — done
 
-## [Done 2026-12-28] WO-2069: four platforms named the meeting body and we did not store it
+## [Done 2026-12-28] WO-2069: five platforms named the meeting body and we did not store it
 
 **Why.** Ryan suspected that some platforms tell us the body ("City Council",
 "Planning Commission") and we ignore it. Every adapter was read against its
-saved real responses in `tests/fixtures/`. No new live requests were made.
+saved real responses in `tests/fixtures/`. ChampDS and CivicMedia were also read
+live from Ryan's Mac.
 
-**Four adapters received the body and dropped it.** They store it now:
+**Five adapters received the body and dropped it.** They store it now:
 
 | Platform | Field | Real example |
 |---|---|---|
@@ -14,14 +15,21 @@ saved real responses in `tests/fixtures/`. No new live requests were made.
 | Chicago ELMS | `body` | "Committee on Budget and Government Operations" (was used as the title only) |
 | swd-live | `category.translations.<lang>.name` | title "Public Executive Committee Meeting", body "Executive Committee" |
 | open.media (rebuilt sites) | `category.name` | title "City Council Meeting: November 23, 2026", body "City Council" |
+| CivicMedia | the channel, the page's `<h1>` | title "2025-05-19 Regular Session (Part 2)", body "City Council" |
+
+A CivicMedia channel must name exactly one body ("City of Hobart Public
+Meetings" names none). On ChampDS, 2 of 11 live meetings had a board that
+disagrees with the title (Morristown TN files "Beer Board" under "City
+Council"). On ChampDS, open.media and CivicMedia, such a body is left blank,
+and so is "Other" (`app/utils/meeting_body.py`).
 
 swd-live and open.media use a general category, so the name must contain a
 body word (council, committee, board...). Otherwise the body stays blank.
 
 **Checked, nothing stored.** 12milesout, SuiteOne, Town Hall Streams, Hyland,
 BoardDocs, Castus and Viebit give only a title on the page we read. Ryan's
-rule (2026-12-28) keeps titles out of the body field. CATS TV, Municode
-Meetings and CivicMedia have a code or a list; see `BACKLOG.md`'s "Meeting
+rule (2026-12-28) keeps titles out of the body field. CATS TV and Municode
+Meetings have only a code, and CivicWeb's robots.txt closes its list; see `BACKLOG.md`'s "Meeting
 body is blank" entry. Old pages were not changed.
 
 ## [Done 2026-12-28] WO-2068: one rule for a meeting's date, on every platform
