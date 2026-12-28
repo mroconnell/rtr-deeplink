@@ -4538,7 +4538,7 @@ def test_accent_free_spelling_matches_the_accented_census_name(raw, gov_id):
 
 
 def test_single_government_sites_file_under_that_government():
-    """WO-2063: each site serves one government, but its pages were filed
+    """WO-2065: each site serves one government, but its pages were filed
     under a minted duplicate, a neighbour with the same name, or nothing."""
     cases = [
         ("Allen ISD, TX", "allenisd.new.swagit.com", "us:sd:4807890"),
@@ -4556,7 +4556,7 @@ def test_single_government_sites_file_under_that_government():
         assert resolve(name, host).gov_id == gov_id, host
 
 
-def test_city_portals_beside_the_wo2063_sites_are_unchanged():
+def test_city_portals_beside_the_wo2065_sites_are_unchanged():
     """The city of Hamilton and the city of Nanaimo keep their own portals."""
     assert (
         resolve("Hamilton, ON", "pub-hamilton.escribemeetings.com").gov_id
