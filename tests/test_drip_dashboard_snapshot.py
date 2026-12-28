@@ -1290,3 +1290,21 @@ def test_wo2057_the_oldest_process_keeps_its_lanes():
         assert got["audio"]["audio_per_day"] == 6.0
         assert got["audio"]["started"] == "2026-12-23 09:52"
         assert got["leads"]["audio_per_day"] == 6.0
+
+
+def test_wo2057_leads_left_skips_governments_already_passed():
+    # The lane takes one channel per government. On 2026-12-28 all 494
+    # unchecked channels were for governments already passed, so the lane
+    # had nothing to do while the dashboard counted 494.
+    rows = [
+        {"channel_url": "https://www.youtube.com/@a", "gov_id": "us:place:1"},
+        {"channel_url": "https://www.youtube.com/@b", "gov_id": "us:place:1"},
+        {"channel_url": "https://www.youtube.com/@c", "gov_id": "us:place:2"},
+        {"channel_url": "https://www.youtube.com/@d", "gov_id": ""},
+    ]
+    progress = {
+        "done_urls": ["https://www.youtube.com/@a"],
+        "passed_govs": ["us:place:1"],
+    }
+    assert snap.leads_waiting(rows, progress) == 2  # @c and @d
+    assert snap.leads_waiting(rows, {}) == 4

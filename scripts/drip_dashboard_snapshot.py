@@ -1106,6 +1106,28 @@ def running_processes() -> dict[str, dict]:
     return pick_processes(out.splitlines())
 
 
+def leads_waiting(rows: list[dict], progress: dict) -> int:
+    """Channels the leads lane can still take, by the lane's own rule
+    (youtube_drip.lane_leads): not done, and not for a government that
+    already has a channel that passed (one per government).
+
+    WO-2057: the count used to be every channel not done. On 2026-12-28 it
+    read 494, and the diagnosis called it a red "large queue", while the
+    lane itself had nothing left: all 494 were for governments already
+    passed. A channel set aside for now still counts; it comes back."""
+    done = set(progress.get("done_urls") or [])
+    passed = set(progress.get("passed_govs") or [])
+    return len(
+        {
+            r["channel_url"]
+            for r in rows
+            if r.get("channel_url")
+            and r["channel_url"] not in done
+            and (r.get("gov_id") or "") not in passed
+        }
+    )
+
+
 def pick_processes(lines: list[str]) -> dict[str, dict]:
     """lane word -> settings, from `ps -o lstart=,command=` lines.
 
@@ -2518,14 +2540,14 @@ def main() -> int:
 
     leads_now = None
     try:
-        with (STATE_ROOT / "youtube_drip" / "leads_queue.csv").open() as fh:
-            urls = {r["channel_url"] for r in csv.DictReader(fh)}
-        done = set(
-            json.loads(
-                (STATE_ROOT / "youtube_drip" / "leads_progress.json").read_text()
-            ).get("done_urls", [])
+        with (STATE_ROOT / "youtube_drip" / "leads_queue.csv").open(
+            newline="", encoding="utf-8"
+        ) as fh:
+            rows = list(csv.DictReader(line for line in fh if not line.startswith("#")))
+        progress = json.loads(
+            (STATE_ROOT / "youtube_drip" / "leads_progress.json").read_text()
         )
-        leads_now = len(urls - done)
+        leads_now = leads_waiting(rows, progress)
     except Exception as e:
         problems.append(f"leads queue not read: {type(e).__name__}")
 
