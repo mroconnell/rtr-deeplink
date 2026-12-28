@@ -283,7 +283,9 @@ Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (87)
   16 pins in `tenant_overrides.csv` name a minted id with no registry…
   Four TelVue pages for special bodies would be re-keyed to a town or…
 
-Reliability, ops & cost  (9)
+Reliability, ops & cost  (11)
+  CI never tests the Archive's own library versions
+  Move all three services to sentry-sdk 3 together, with logging set up…
   `[EASY]` The drip's captions lane never retries a page whose captions…
   A drip restart during an audio job downloads that page again on the…
   `[BIG]` Make BACKLOG.md a generated doc: one file per entry
@@ -2180,6 +2182,22 @@ actionability sections above.
 - **History**: `backfill_gov_id.py` dry runs on the Archive shell, 2026-10-16 and 2026-10-17.
 
 ## Reliability, ops & cost
+
+### CI never tests the Archive's own library versions
+
+- **Issue**: `test.yml` installs only the root `requirements.txt` (the resolver's versions). The Archive deploys from `archive/requirements.txt`, which now differs (for example SQLAlchemy 2.1 against 2.0). So a green check on an Archive library PR does not show that the Archive works with it.
+- **Impact**: a bad Archive library update can pass CI and fail after deploy. PR #2320 (sentry-sdk 3) passed CI and would have stopped the Archive's logged errors from reaching Sentry.
+- **Next action**: add a CI job that installs `archive/requirements.txt` first, then the root-only packages, then pytest, and runs the suite. Run `alembic check` there too: under SQLAlchemy 2.1 it reports `transcription_jobs.probed_duration_seconds` as FLOAT in the migrations and Double in the model. Settle that difference first, or the job starts red.
+- **Constraint**: until this exists, test an Archive library PR by hand that way. Splitting `tests/` by file into four processes takes about two minutes; `pytest-xdist` produced false errors (2026-12-28).
+- **History**: `BACKLOG_DONE.md`, WO-2062.
+
+### Move all three services to sentry-sdk 3 together, with logging set up by hand
+
+- **Issue**: sentry-sdk 3 no longer turns on its logging integration by itself, and creates no event for a logged error unless `event_level` is set. Checked 2026-12-28 with our own `init()` arguments: 2.71.0 sent 2 events for 2 logged errors, 3.1.0 sent 0. It also collects request bodies, more cookies and user details by default, and no longer scrubs local variables.
+- **Impact**: none today. The Archive stays on 2.71.0 and Dependabot skips the major version.
+- **Next action**: when there is a reason to upgrade, change `_init_sentry()` in `app/`, `archive/` and `worker/` together: add `LoggingIntegration(event_level=logging.ERROR)`, and set `data_collection` to no more than 2.x collects. Then remove the `ignore` in `.github/dependabot.yml`.
+- **Constraint**: tests do not cover Sentry reporting. Log one test error after the deploy and look for it in Sentry.
+- **History**: closed PR #2320; `BACKLOG_DONE.md`, WO-2062.
 
 ### `[EASY]` The drip's captions lane never retries a page whose captions request failed for a passing reason
 

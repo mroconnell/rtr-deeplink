@@ -6,7 +6,7 @@ aiosignal==1.4.0
     # via aiohttp
 aiosqlite==0.22.1
     # via -r requirements.in
-alembic==1.20.0
+alembic==1.20.1
     # via -r requirements.in
 annotated-doc==0.0.5
     # via fastapi
@@ -14,6 +14,7 @@ annotated-types==0.8.0
     # via pydantic
 anyio==4.14.2
     # via
+    #   fastapi
     #   httpx
     #   starlette
     #   watchfiles
@@ -40,7 +41,7 @@ cryptography==50.0.0
     # via
     #   clerk-backend-api
     #   pdfminer-six
-fastapi==0.143.0
+fastapi==0.168.3
     # via -r requirements.in
 frozenlist==1.8.0
     # via
@@ -83,9 +84,9 @@ opentelemetry-api==1.45.0
     # via fastapi
 pdfminer-six==20260107
     # via pdfplumber
-pdfplumber==0.11.10
+pdfplumber==0.11.11
     # via -r requirements.in
-pillow==12.3.0
+pillow==13.0.0
     # via pdfplumber
 propcache==0.5.2
     # via
@@ -101,9 +102,9 @@ pydantic-core==2.46.5
     # via pydantic
 pyjwt==2.13.0
     # via clerk-backend-api
-pypdf==6.19.0
+pypdf==7.4.1
     # via -r requirements.in
-pypdfium2==5.13.0
+pypdfium2==5.15.2
     # via pdfplumber
 python-dotenv==1.2.4
     # via

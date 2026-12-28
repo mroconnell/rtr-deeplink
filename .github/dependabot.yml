@@ -29,6 +29,13 @@ updates:
     directory: "/archive"
     schedule:
       interval: "weekly"
+    # sentry-sdk 3 stops sending logger.error()/logger.exception() calls to
+    # Sentry unless the logging integration is set up by hand, and collects
+    # more visitor data by default (WO-2062, 2026-12-28; closed PR #2320).
+    # See BACKLOG.md's sentry-sdk entry before lifting this.
+    ignore:
+      - dependency-name: "sentry-sdk"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "pip"
     directory: "/worker"
