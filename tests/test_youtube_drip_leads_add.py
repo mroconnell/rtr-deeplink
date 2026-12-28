@@ -55,6 +55,23 @@ def _leads_files(tmp_path, monkeypatch, verdict):
     return buffer
 
 
+LEAD_KEY = "leads|https://www.youtube.com/@example"
+
+
+def _page_under(gov_id):
+    async def lookup(session, slug):
+        return {"slug": slug, "gov_id": gov_id}
+
+    return lookup
+
+
+def _progress(tmp_path):
+    import json
+
+    p = json.loads((tmp_path / "progress.json").read_text())
+    return p["done_urls"], p["passed_govs"]
+
+
 def _verdict(kind="pass", reason="ok"):
     return leads.Verdict(
         "https://www.youtube.com/@example",
@@ -68,20 +85,25 @@ def _verdict(kind="pass", reason="ok"):
 
 
 def test_a_lead_is_added_at_once(tmp_path, monkeypatch):
-    drip, calls = _drip(tmp_path, monkeypatch, [f"[OK] {VIDEO} -> (no url)"])
+    drip, calls = _drip(tmp_path, monkeypatch, [f"[OK] {VIDEO} -> /m/x"])
     buffer = _leads_files(tmp_path, monkeypatch, _verdict())
+    monkeypatch.setattr(yd, "lookup_recent_page", _page_under("us:test"))
     assert asyncio.run(drip.lane_leads(None)) == (True, None)
     assert calls == [(VIDEO, "us:test")]
     assert drip.state.data["fed"][VIDEO].startswith("[OK]")
     assert not buffer.exists()
+    assert _progress(tmp_path) == (["https://www.youtube.com/@example"], ["us:test"])
 
 
-def test_a_lead_that_cannot_be_added_goes_to_the_buffer(tmp_path, monkeypatch):
+def test_a_reload_error_on_the_add_keeps_the_lead(tmp_path, monkeypatch):
     drip, _ = _drip(tmp_path, monkeypatch, [RELOAD])
     buffer = _leads_files(tmp_path, monkeypatch, _verdict())
     assert asyncio.run(drip.lane_leads(None)) == (True, None)
     assert VIDEO not in drip.state.data["fed"]
-    assert buffer.read_text().startswith(VIDEO)
+    assert not buffer.exists()
+    assert _progress(tmp_path) == ([], [])
+    assert drip.state.is_deferred(LEAD_KEY)
+    assert drip.state.data["strikes"].get(LEAD_KEY) is None  # YouTube's, not a strike
 
 
 def test_a_reload_error_on_the_channel_keeps_the_lead(tmp_path, monkeypatch):
@@ -159,3 +181,117 @@ def test_a_short_video_with_no_transcript_is_still_refused(monkeypatch):
     outcome, seen = _push_with(monkeypatch, _meeting(video_duration_seconds=5))
     assert outcome.startswith("[SKIP] reject-short")
     assert "length_probe" not in seen  # never reached the ingest
+
+
+# --- WO-2063: a government is done only once its page exists under its id ---
+#
+# Synthetic: no network and no YouTube. The add results copy the real
+# strings _push_if_has_video() returns ("[FAIL] ingest failed: <url>
+# (ingest failed (409): ...)", bulk_ingest._ingest()'s RuntimeError, and
+# archive/main.py's 409 body). The `gov_id` keyword failure is the real one
+# 26 lines hit on 2026-09-14, before PR #1182.
+
+GOV_KWARG_FAIL = (
+    f"[FAIL] ingest failed: {VIDEO} (_ingest() got an unexpected keyword "
+    "argument 'gov_id')"
+)
+MISMATCH_409 = (
+    f"[FAIL] ingest failed: {VIDEO} (ingest failed (409): "
+    '{"detail":"gov_id mismatch with the existing page","existing_gov_id":'
+    '"us:other","supplied_gov_id":"us:test"})'
+)
+
+
+def test_a_failed_add_leaves_the_government_open(tmp_path, monkeypatch):
+    drip, _ = _drip(tmp_path, monkeypatch, [GOV_KWARG_FAIL])
+    buffer = _leads_files(tmp_path, monkeypatch, _verdict())
+    assert asyncio.run(drip.lane_leads(None)) == (True, None)
+    assert _progress(tmp_path) == ([], [])
+    assert drip.state.data["strikes"][LEAD_KEY] == 1
+    assert drip.state.is_deferred(LEAD_KEY)
+    assert drip.current_item is None  # so tick() keeps the strike
+    assert not buffer.exists()  # the lead itself is retried
+    assert VIDEO not in drip.state.data["fed"]
+
+
+def test_a_lead_that_keeps_failing_is_given_up(tmp_path, monkeypatch):
+    drip, calls = _drip(tmp_path, monkeypatch, [GOV_KWARG_FAIL] * 3)
+    buffer = _leads_files(tmp_path, monkeypatch, _verdict())
+    alerts = []
+    monkeypatch.setattr(drip, "_alert", alerts.append)  # no macOS notification
+    for _ in range(3):
+        drip.state.data["deferred_until"].pop(LEAD_KEY, None)  # time passes
+        asyncio.run(drip.lane_leads(None))
+    assert len(calls) == 3
+    done, passed = _progress(tmp_path)
+    assert done == ["https://www.youtube.com/@example"]
+    assert passed == []  # never done for the government
+    assert LEAD_KEY not in drip.state.data["strikes"]
+    assert buffer.read_text().startswith(VIDEO)  # the feed lane gets a try
+    assert len(alerts) == 1
+
+
+def test_a_409_gov_id_mismatch_is_held_for_a_person(tmp_path, monkeypatch):
+    drip, _ = _drip(tmp_path, monkeypatch, [MISMATCH_409])
+    _leads_files(tmp_path, monkeypatch, _verdict())
+    held = tmp_path / "held.csv"
+    monkeypatch.setattr(yd, "LEADS_ADD_HELD_CSV", held)
+    asyncio.run(drip.lane_leads(None))
+    done, passed = _progress(tmp_path)
+    assert done == ["https://www.youtube.com/@example"]  # not retried
+    assert passed == []
+    assert "us:test" in held.read_text() and "409" in held.read_text()
+
+
+def test_a_page_under_another_government_is_not_done(tmp_path, monkeypatch):
+    drip, _ = _drip(tmp_path, monkeypatch, [f"[OK] {VIDEO} -> /m/x"])
+    _leads_files(tmp_path, monkeypatch, _verdict())
+    held = tmp_path / "held.csv"
+    monkeypatch.setattr(yd, "LEADS_ADD_HELD_CSV", held)
+    monkeypatch.setattr(yd, "lookup_recent_page", _page_under("us:other"))
+    asyncio.run(drip.lane_leads(None))
+    assert _progress(tmp_path)[1] == []
+    assert "us:test" in held.read_text()
+
+
+def test_a_block_on_the_add_does_not_consume_the_lead(tmp_path, monkeypatch):
+    blocked = f"[SKIP] resolve raised: {VIDEO} (Sign in to confirm you're not a bot)"
+    drip, _ = _drip(tmp_path, monkeypatch, [blocked])
+    buffer = _leads_files(tmp_path, monkeypatch, _verdict())
+    touched, override = asyncio.run(drip.lane_leads(None))
+    assert touched and override is not None
+    assert _progress(tmp_path) == ([], [])
+    assert drip.current_item == LEAD_KEY  # tick() strikes it
+    assert not buffer.exists()
+
+
+def test_an_earlier_page_for_the_video_counts_without_a_new_add(tmp_path, monkeypatch):
+    drip, calls = _drip(tmp_path, monkeypatch, [])
+    _leads_files(tmp_path, monkeypatch, _verdict())
+    drip.state.data["fed"][VIDEO] = f"[OK] {VIDEO} -> /m/x"
+    asyncio.run(drip.lane_leads(None))
+    assert calls == []
+    assert _progress(tmp_path)[1] == ["us:test"]
+
+
+def test_an_earlier_fail_for_the_video_is_tried_again(tmp_path, monkeypatch):
+    drip, calls = _drip(tmp_path, monkeypatch, [f"[OK] {VIDEO} -> /m/x"])
+    _leads_files(tmp_path, monkeypatch, _verdict())
+    monkeypatch.setattr(yd, "lookup_recent_page", _page_under(None))
+    drip.state.data["fed"][VIDEO] = GOV_KWARG_FAIL
+    asyncio.run(drip.lane_leads(None))
+    assert calls == [(VIDEO, "us:test")]
+    assert _progress(tmp_path)[1] == ["us:test"]
+
+
+def test_lead_add_outcome():
+    ok = f"[OK] {VIDEO} -> /m/x"
+    assert yd.lead_add_outcome(ok, "us:a", "us:a") == "page"
+    assert yd.lead_add_outcome(ok, "us:a", None) == "page"  # row not read
+    assert yd.lead_add_outcome(ok, "us:a", "us:b") == "held"
+    assert yd.lead_add_outcome(f"[OK] {VIDEO} -> (no url)", "us:a", None) == "failed"
+    assert yd.lead_add_outcome(MISMATCH_409, "us:test", None) == "held"
+    assert yd.lead_add_outcome("[SKIP] gov_id disagreement: x", "us:a", None) == "held"
+    assert yd.lead_add_outcome(RELOAD, "us:a", None) == "reload"
+    assert yd.lead_add_outcome(GOV_KWARG_FAIL, "us:test", None) == "failed"
+    assert yd.lead_add_outcome("[SKIP] reject-dead: gone", "us:a", None) == "failed"

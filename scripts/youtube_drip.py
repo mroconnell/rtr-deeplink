@@ -42,8 +42,10 @@ the daily launchd burst was blocked within 9-38 pages every morning):
 
 leads     (WO-1027) one channel from the leads file per turn. A video that
             looks like a meeting is added as a page on the next turn
-            (WO-1991); if that cannot finish, its line is buffered for the
-            queue instead.
+            (WO-1991). The government counts as done only once that page
+            exists under its own gov_id (WO-2063): a failed add is retried
+            (4 h, then 8 h) and then buffered for the queue; an add refused
+            over the government goes to leads_add_held.csv for a person.
 
 A "page needs to be reloaded" error from yt-dlp never consumes a line or a
 lead (WO-1991).
@@ -244,6 +246,25 @@ LEADS_QUEUE_CSV = DEFAULT_STATE_DIR / "leads_queue.csv"
 LEADS_PROGRESS_PATH = DEFAULT_STATE_DIR / "leads_progress.json"
 LEADS_RESULTS_PATH = DEFAULT_STATE_DIR / "leads_results.jsonl"
 LOCAL_LEADS_QUEUE_BUFFER = REPO_ROOT / "scripts" / "tier3_leads_new_lines.local.txt"
+# WO-2063 (2026-12-28): a lead's government counts as done only once its
+# page exists under that same gov_id. Before this, lane_leads() marked the
+# government done before the add ran, so a refused or failed add left the
+# government "done" with no page. A failed add is now a strike on the lead
+# (retried after 4 h, then 8 h); after LEADS_ADD_MAX_STRIKES the lead is
+# given up and its line buffered for the feed lane, as before. An add the
+# Archive refuses over the government (a 409 gov_id mismatch, a gov_id
+# disagreement) or a page filed under another government is never "done":
+# it goes to LEADS_ADD_HELD_CSV for a person to look at.
+LEADS_ADD_MAX_STRIKES = 3
+LEADS_ADD_HELD_CSV = DEFAULT_STATE_DIR / "leads_add_held.csv"
+LEADS_ADD_HELD_HEADER = [
+    "held_at",
+    "channel_url",
+    "gov_id",
+    "government",
+    "video",
+    "reason",
+]
 
 # WO-1997: Vimeo videos whose every path robots.txt disallows. The drip
 # appends to the local (gitignored) buffer while it runs and `advance` folds
@@ -1684,6 +1705,45 @@ def is_reload_error(text: str) -> bool:
     return RELOAD_ERROR_TEXT in (text or "").lower()
 
 
+# WO-2063: add results the Archive refused over WHICH government, not over
+# the video. Retrying them changes nothing; a person has to decide.
+_LEAD_HOLD_MARKERS = (
+    "ingest failed (409)",  # gov_id mismatch / school id on a council meeting
+    "ingest failed (400)",  # unknown gov_id
+    "gov_id disagreement",  # queue line and tenant_overrides.csv pin differ
+)
+
+
+def lead_add_outcome(result: str, gid: str, page_gov_id: Optional[str]) -> str:
+    """WO-2063: what one lead add means for its government.
+
+    "page"     the Archive made (or already had) the page under `gid`
+    "held"     refused over the government, or the page sits under another
+               government (`page_gov_id`, from the export, when it was read)
+    "reload"   YouTube's "page needs to be reloaded": retry, no strike
+    "blocked"  a YouTube block: retry, the tick strikes it
+    "failed"   anything else: a strike, retried later, given up after
+               LEADS_ADD_MAX_STRIKES
+
+    An [OK] whose page row could not be read counts as "page": the Archive
+    takes a caller's gov_id as a pin and answers 409 when the page already
+    sits under another id (CLAUDE.md, "Send the government's id")."""
+    text = result or ""
+    if text.startswith("[OK]"):
+        if "/m/" not in text:
+            return "failed"
+        if page_gov_id and page_gov_id != gid:
+            return "held"
+        return "page"
+    if any(m in text for m in _LEAD_HOLD_MARKERS):
+        return "held"
+    if is_reload_error(text):
+        return "reload"
+    if is_block_text(text):
+        return "blocked"
+    return "failed"
+
+
 # --- the drip ---------------------------------------------------------------
 
 
@@ -2812,8 +2872,13 @@ class Drip:
         url: str,
         src: Optional[str],
         result: str,
-    ) -> None:
-        """Bookkeeping for one finished add (added, or refused for good)."""
+        *,
+        want_page_row: bool = False,
+    ) -> Optional[dict]:
+        """Bookkeeping for one finished add (added, or refused for good).
+        Returns the new page's export row when it was read (WO-2063: the
+        leads lane checks its gov_id; `want_page_row` reads it even without
+        a fed_pages.csv), else None."""
         self.state.data["fed"][url] = result[:200]
         if not result.startswith("[OK]"):
             self.state.bump("fed_skipped")
@@ -2823,19 +2888,21 @@ class Drip:
                     {"slug": "", "source_url_normalized": src or url, "video_url": url},
                     result,
                 )
-            return
+            return None
         self.state.bump("fed_ok")
         slug = slug_from_page_url(result.split("->", 1)[-1].strip())
         if slug and slug not in self.state.data["prefer"]:
             self.state.data["prefer"].append(slug)
-        if slug and self.fed_pages_csv is not None:
+        found = None
+        if slug and (self.fed_pages_csv is not None or want_page_row):
             try:
-                export_row = await lookup_recent_page(session, slug) or {"slug": slug}
+                found = await lookup_recent_page(session, slug)
             except (
                 Exception
             ) as e:  # identity lookup is bookkeeping, never a reason to stop
                 logger.warning("identity lookup failed for %s: %s", slug, e)
-                export_row = {"slug": slug}
+        if slug and self.fed_pages_csv is not None:
+            export_row = found or {"slug": slug}
             row = fed_page_row(
                 export_row,
                 queue_url=url,
@@ -2845,45 +2912,111 @@ class Drip:
             append_fed_page_row(self.fed_pages_csv, row)
             if row["needs_review"]:
                 self.state.bump("fed_needs_review")
+        return found
 
     async def _add_lead(
         self, session: aiohttp.ClientSession, url: str, gid: str
-    ) -> Optional[float]:
+    ) -> Tuple[Optional[float], str, str]:
         """WO-1991 (Ryan, 2026-12-10): a lead's meeting becomes a page on the
-        next YouTube turn instead of waiting on the list. Anything that does
-        not finish goes to the local buffer, which `advance` folds into the
-        queue for the feed lane. Returns a sleep on a YouTube block."""
+        next YouTube turn instead of waiting on the list.
+
+        Returns (sleep on a YouTube block, outcome, add result). The outcome
+        is lead_add_outcome()'s (WO-2063); lane_leads() marks the government
+        done only on "page". With no gov_id, or in a dry run, the line goes
+        to the local buffer that `advance` folds into the queue for the feed
+        lane, as before, with outcome "buffered"."""
         from app.platforms.queue_probe import append_queue_line
         from scripts import feed_tier3_auto_transcription as feed
 
-        if url in self.state.data["fed"]:
-            return None
-        override = None
+        before = self.state.data["fed"].get(url)
+        # WO-2063: an earlier answer for this video. A page or a refusal for
+        # good is reused (no second YouTube fetch); an earlier [FAIL] is
+        # tried again.
+        if before is not None and not before.startswith("[FAIL]"):
+            return None, lead_add_outcome(before, gid, None), before
         # Without a gov_id the add could only answer NO-OWNER.
-        if gid and not self.dry_run:
-            wait = self._gate_wait_seconds()
-            logger.info("gate     waiting %.0fs before adding this lead", wait)
-            await asyncio.sleep(wait)
-            try:
-                result = await feed._push_if_has_video(
-                    session,
-                    url,
-                    None,
-                    gid,
-                    probe_sidecar_path=LOCAL_PROBE_SIDECAR_PATH,
-                )
-            except Exception as e:  # the line must not be lost
-                result = f"[FAIL] {type(e).__name__}: {e}"
-            logger.info("leads    add %s", result[:180])
-            if is_block_text(result):
-                override = self._block("blocked_until", "block_level", result)
-            elif result.startswith("[OK]") or (
-                result.startswith("[SKIP]") and not is_reload_error(result)
-            ):
-                await self._record_add(session, url, None, result)
-                return None
-        append_queue_line(url, gov_id=gid, queue_path=LOCAL_LEADS_QUEUE_BUFFER)
-        return override
+        if not gid or self.dry_run:
+            append_queue_line(url, gov_id=gid, queue_path=LOCAL_LEADS_QUEUE_BUFFER)
+            return None, "buffered", ""
+        wait = self._gate_wait_seconds()
+        logger.info("gate     waiting %.0fs before adding this lead", wait)
+        await asyncio.sleep(wait)
+        try:
+            result = await feed._push_if_has_video(
+                session,
+                url,
+                None,
+                gid,
+                probe_sidecar_path=LOCAL_PROBE_SIDECAR_PATH,
+            )
+        except Exception as e:  # the line must not be lost
+            result = f"[FAIL] {type(e).__name__}: {e}"
+        logger.info("leads    add %s", result[:180])
+        page_row = None
+        if result.startswith("[OK]") or (
+            result.startswith("[SKIP]") and not is_reload_error(result)
+        ):
+            page_row = await self._record_add(
+                session, url, None, result, want_page_row=True
+            )
+        outcome = lead_add_outcome(result, gid, (page_row or {}).get("gov_id"))
+        override = None
+        if outcome == "blocked":
+            override = self._block("blocked_until", "block_level", result)
+        return override, outcome, result
+
+    def _hold_lead(self, row: dict, video: str, reason: str) -> None:
+        """WO-2063: an add refused over the government, or a page filed under
+        another one. Not done, not retried: one line in LEADS_ADD_HELD_CSV for
+        a person."""
+        LEADS_ADD_HELD_CSV.parent.mkdir(parents=True, exist_ok=True)
+        is_new = not LEADS_ADD_HELD_CSV.exists()
+        with LEADS_ADD_HELD_CSV.open("a", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            if is_new:
+                w.writerow(LEADS_ADD_HELD_HEADER)
+            w.writerow(
+                [
+                    time.strftime("%Y-%m-%dT%H:%M:%S"),
+                    row.get("channel_url"),
+                    row.get("gov_id"),
+                    row.get("government"),
+                    video,
+                    " ".join(reason.split())[:300],
+                ]
+            )
+        self.state.bump("leads_add_held")
+        logger.warning(
+            "leads    HELD %s %s -- %s", row.get("gov_id"), video, reason[:160]
+        )
+
+    def _lead_add_failed(self, key: str, video: str, gid: str, result: str) -> bool:
+        """WO-2063: a strike on the lead after a failed add. Returns True once
+        it has failed LEADS_ADD_MAX_STRIKES times: the lead is given up and
+        its line buffered for the feed lane (WO-1991's fallback). Before
+        that it is deferred (4 h, then 8 h) and stays takeable."""
+        from app.platforms.queue_probe import append_queue_line
+
+        n, _retry_at = self.state.add_strike(key, 1)
+        # tick() clears the strikes of an item it counts as handled.
+        self.current_item = None
+        if n < LEADS_ADD_MAX_STRIKES:
+            logger.warning(
+                "leads    add failed %d/%d, retry later %s -- %s",
+                n,
+                LEADS_ADD_MAX_STRIKES,
+                key,
+                result[:160],
+            )
+            return False
+        self.state.clear_strikes(key)
+        self.state.bump("leads_add_given_up")
+        if not result.startswith("[SKIP]"):
+            append_queue_line(video, gov_id=gid, queue_path=LOCAL_LEADS_QUEUE_BUFFER)
+        self._alert(
+            f"{key} add failed {n}x; given up, government left open: {result[:160]}"
+        )
+        return True
 
     async def lane_feed(
         self, session: aiohttp.ClientSession
@@ -3659,13 +3792,34 @@ class Drip:
             return True, None
 
         override = None
-        done.add(row["channel_url"])
+        key = f"leads|{row['channel_url']}"
+        add_outcome, add_result = "", ""
         if verdict.verdict == "pass" and verdict.picked_video_url:
+            video = verdict.picked_video_url
             gid = (row.get("gov_id") or "").strip()
-            if gid:
-                passed_govs.add(gid)
             # Before the progress write: a stop in the middle redoes the row.
-            override = await self._add_lead(session, verdict.picked_video_url, gid)
+            override, add_outcome, add_result = await self._add_lead(
+                session, video, gid
+            )
+            # WO-2063: the government is done only once its page exists
+            # under this same gov_id. Anything else leaves it takeable.
+            if add_outcome == "page":
+                done.add(row["channel_url"])
+                if gid:
+                    passed_govs.add(gid)
+            elif add_outcome == "held":
+                done.add(row["channel_url"])
+                self._hold_lead(row, video, add_result)
+            elif add_outcome == "reload":
+                self._retry_later(key, add_result)
+            elif add_outcome == "failed":
+                if self._lead_add_failed(key, video, gid, add_result):
+                    done.add(row["channel_url"])
+            elif add_outcome == "buffered":
+                done.add(row["channel_url"])
+            # "blocked": not done; tick() strikes the lead (current_item).
+        else:
+            done.add(row["channel_url"])
 
         LEADS_PROGRESS_PATH.parent.mkdir(parents=True, exist_ok=True)
         LEADS_PROGRESS_PATH.write_text(
@@ -3684,6 +3838,9 @@ class Drip:
                         "picked_video_url": verdict.picked_video_url,
                         "picked_title": verdict.picked_title,
                         "identity_tier": verdict.identity_tier,
+                        # WO-2063: what the add did ("" when none ran).
+                        "add_outcome": add_outcome,
+                        "add_result": add_result[:300],
                         "checked_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
                     }
                 )

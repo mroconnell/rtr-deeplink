@@ -28,10 +28,17 @@ was blocked after 9–38 pages. Lanes do not otherwise hold each other up:
 - Captions go first, then new queue lines, then an audio download, and
   leads fill the turns left over.
 - A lead that looks like a meeting is added as a page on the next turn
-  (WO-1991). If that cannot finish (a block, a failed ingest, a YouTube
-  error), its line goes to the local buffer that `advance` folds into the
-  queue. A "page needs to be reloaded" error never consumes a line or a
-  lead; it is retried 4 hours later, and 5 in a day raise an alert.
+  (WO-1991). The government counts as done only once that page exists
+  under the lead's own gov_id (WO-2063). A failed add is a strike on the
+  lead: it is tried again after 4 hours, then 8. After the third failure
+  the lead is given up, its line goes to the local buffer that `advance`
+  folds into the queue, and the government stays open for its other leads.
+  An add the Archive refuses over the government (a 409 gov_id mismatch, an
+  unknown gov_id, a gov_id disagreement), or a page that lands under
+  another government, is never done: it goes to
+  `~/.rtr/youtube_drip/leads_add_held.csv` for a person. A block leaves the
+  lead in place. A "page needs to be reloaded" error never consumes a line
+  or a lead; it is retried 4 hours later, and 5 in a day raise an alert.
 - A lead that needs a second fetch (the video is not a meeting, so the
   drip looks at its channel) waits a gap before the second one. So does the
   channel listing after a dead video.
