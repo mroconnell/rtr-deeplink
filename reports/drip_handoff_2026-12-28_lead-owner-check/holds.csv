@@ -1,0 +1,414 @@
+gov_id,government,state,channel_url,kind,archive_files_it_under,also_listed_for
+ca:csd:2458227,Longueuil,Quebec,https://www.youtube.com/user/VilledeLongueuil,channel,,ca:cd:2458
+us:sd:3405700,Frenchtown Borough School District,New Jersey,https://www.youtube.com/@DelValTVMedia,channel,,us:place:3446260 us:sd:3403750
+us:sd:3405700,Frenchtown Borough School District,New Jersey,https://www.youtube.com/@delawarevalleyregionalhs,channel,us:place:3446260,us:place:3446260
+us:place:1918435,Danville city,IA,https://www.youtube.com/channel/UCIkbIFG01maO7Rs_yW9XkKA/,channel,,us:place:2763778 us:place:3682986 us:place:3856620 us:place:4671580
+us:place:0219060,Diomede city,AK,https://www.youtube.com/channel/UC7R_SI65b92ktfqebcxNh7g,channel,,us:place:0229180
+us:cousub:1707751466,Murphysboro township,IL,https://www.youtube.com/channel/UC9TXvTlEhzY540afQr8nmUw,channel,,us:place:1751453
+us:place:3613739,Champlain village,NY,https://www.youtube.com/@TownofChamplainNY,channel,,us:cousub:3601913750
+us:cousub:2608977620,Suttons Bay township,MI,https://www.youtube.com/channel/UCNQTgIgcTedF2qB8floC1GQ,channel,,us:cousub:2608908440 us:cousub:2608916400 us:cousub:2608925700 us:cousub:2608926000 us:cousub:2608942320 us:cousub:2608946820 us:cousub:2608974500
+us:county:26011,Arenac County,Michigan,https://www.youtube.com/watch?v=zjEL_xDwtbY,single_video,,us:cousub:2601152120
+ca:csd:2484020,Portage-du-Fort,Quebec,https://youtu.be/OcHifgHX3Qc,single_video,,ca:csd:2452050
+us:county:13021,Bibb County,Georgia,https://www.youtube.com/@maconbibbcounty,channel,us:place:1349008,
+us:county:13059,Clarke County,Georgia,https://www.youtube.com/accgov,channel,us:place:1303440,
+us:county:36037,Genesee County,New York,https://www.youtube.com/@geneseecountynygovernment8122,channel,,us:cousub:3603704726
+us:county:26141,Presque Isle County,Michigan,https://www.youtube.com/channel/UCcea2-S3X5gbDe1HA9nz0JA,channel,,us:cousub:2614166460
+us:county:21087,Green County,Kentucky,https://www.youtube.com/@cityofgreensburg9639,channel,,us:place:2132968
+us:place:3678553,Waterloo village,New York,https://www.youtube.com/channel/UCeU-_6YHGQFcVSHLbEXLNlA/playlists,channel,,us:cousub:5511343400
+us:sd:3013560,Havre Elementary School District,Montana,https://www.youtube.com/@HavrePublicSchools16A,channel,,us:sd:3013590
+us:place:2628360,Flat Rock city,Michigan,https://youtube.com/@CityofFlatRock48134?si=Mlek6UzkjSlR227v,channel,us:place:1726350,
+us:place:2453625,Morningside town,Maryland,https://www.youtube.com/tagDiv,channel,,us:county:40129
+us:place:2763778,Swanville city,Minnesota,https://www.youtube.com/channel/UCIkbIFG01maO7Rs_yW9XkKA/,channel,,us:place:1918435 us:place:3682986 us:place:3856620 us:place:4671580
+us:place:3644710,Malone village,New York,https://www.youtube.com/watch?v=PcO5FCE9Vfw,single_video,,us:place:2039550 us:place:3612749
+us:place:3679939,Westfield village,New York,http://www.youtube.com/user/WestfieldNY,channel,,us:cousub:3601379950
+us:place:3682986,Woodsburgh village,New York,https://www.youtube.com/channel/UCIkbIFG01maO7Rs_yW9XkKA/,channel,,us:place:1918435 us:place:2763778 us:place:3856620 us:place:4671580
+us:place:3856620,New Rockford city,North Dakota,https://www.youtube.com/channel/UCIkbIFG01maO7Rs_yW9XkKA/,channel,,us:place:1918435 us:place:2763778 us:place:3682986 us:place:4671580
+us:place:4671580,Whitewood city,South Dakota,https://www.youtube.com/channel/UCIkbIFG01maO7Rs_yW9XkKA/,channel,,us:place:1918435 us:place:2763778 us:place:3682986 us:place:3856620
+us:cousub:2614166460,Pulawski Township,Michigan,https://www.youtube.com/channel/UCcea2-S3X5gbDe1HA9nz0JA,channel,,us:county:26141
+us:cousub:2615104400,Austin Township,Michigan,https://www.youtube.com/channel/UCKoIvVQwAlYFln3qjfeLsAw,channel,,us:cousub:2615119460 us:cousub:2615129500 us:cousub:2615145460 us:cousub:2615151720 us:cousub:2615186580
+us:cousub:2615129500,Forester Township,Michigan,https://www.youtube.com/channel/UCKoIvVQwAlYFln3qjfeLsAw,channel,,us:cousub:2615104400 us:cousub:2615119460 us:cousub:2615145460 us:cousub:2615151720 us:cousub:2615186580
+us:cousub:2615145460,Lamotte Township,Michigan,https://www.youtube.com/channel/UCKoIvVQwAlYFln3qjfeLsAw,channel,,us:cousub:2615104400 us:cousub:2615119460 us:cousub:2615129500 us:cousub:2615151720 us:cousub:2615186580
+us:cousub:2615186580,Wheatland Township,Michigan,https://www.youtube.com/channel/UCKoIvVQwAlYFln3qjfeLsAw,channel,,us:cousub:2615104400 us:cousub:2615119460 us:cousub:2615129500 us:cousub:2615145460 us:cousub:2615151720
+us:cousub:2601152120,Mason Township,Michigan,https://www.youtube.com/watch?v=zjEL_xDwtbY,single_video,,us:county:26011
+us:cousub:2615119460,Custer Township,Michigan,https://www.youtube.com/channel/UCKoIvVQwAlYFln3qjfeLsAw,channel,,us:cousub:2615104400 us:cousub:2615129500 us:cousub:2615145460 us:cousub:2615151720 us:cousub:2615186580
+us:cousub:2615151720,Marion Township,Michigan,https://www.youtube.com/channel/UCKoIvVQwAlYFln3qjfeLsAw,channel,,us:cousub:2615104400 us:cousub:2615119460 us:cousub:2615129500 us:cousub:2615145460 us:cousub:2615186580
+us:place:0268340,Seldovia city,Alaska,https://www.youtube.com/embed//4xZDccgbIb4,single_video,,us:cousub:2703710306
+us:sd:2505130,Gardner School District,Massachusetts,https://www.youtube.com/watch?v=83DF3TAEQO4,single_video,us:place:2525485,
+ca:csd:1001505,Pouch Cove,Newfoundland and Labrador,https://www.youtube.com/embed/live_stream?channel=UCWgSUSmFwvUGmQj2ypOJomg,single_video,,ca:csd:3509030 us:county:18149 us:place:1322304 us:place:2949070 us:place:3963954 us:sd:0200600 us:sd:0404230 us:sd:0406300 us:sd:1807290 us:sd:2400660 us:sd:3404920 us:sd:3412600 us:sd:4841520 us:sd:5308040
+us:place:3140920,Red Cloud city,Nebraska,https://www.youtube.com/channel/UCDk0vF7XX1xhxAMSk0zXQzw,single_video,,us:place:3120365
+us:place:3612749,Cassadaga village,New York,https://www.youtube.com/embed/PcO5FCE9Vfw?wmode=opaque,single_video,,us:place:2039550 us:place:3644710
+us:place:3120365,Guide Rock village,Nebraska,https://www.youtube.com/channel/UCDk0vF7XX1xhxAMSk0zXQzw,single_video,,us:place:3140920
+us:cousub:2703710306,Castle Rock township,Minnesota,https://www.youtube.com/embed/?html5=1&wmode=transparent,single_video,,us:place:0268340
+us:sd:5100036,James City County Public Schools,Virginia,https://www.youtube.com/watch?v=zk3WRCIrnNs,single_video,us:sd:5104020,
+us:sd:2501890,,,https://youtube.com/@arpstubechannel806?si=Pxewrcw7LAU4NTSQ,channel,,us:sd:2501920
+us:sd:0632040,,,https://www.youtube.com/channel/UC9b29ZirdVMxd_96Z3kth0w/,channel,,us:sd:0618160
+us:sd:5000446,,,https://youtube.com/@wnesuvt,channel,,us:sd:5008246
+rtr:us:ca:tulare-county-office-of-education,Tulare County Office of Education,CA,https://www.youtube.com/channel/UC7OlV21GxDCDUTQKb1oH-lA,channel,,us:sd:0639600
+us:sd:3904837,,,https://www.youtube.com/channel/UC7aCNrXoQX4ldSaJDXhscVg,channel,,us:sd:3905006
+us:cousub:1711100698,,,https://www.youtube.com/channel/UCBmwzQnSoj9b6HzNmFrg_yw/,channel,,us:sd:2930900
+us:county:18177,,,https://www.youtube.com/user/WCTV112021,channel,us:place:1830402,
+us:cousub:1719782114,,,https://www.youtube.com/channel/UCkyATwHPh43LiCZ0y8tpSMQ,channel,,us:place:1782101
+us:sd:2302850,,,https://www.youtube.com/@mdirssaos91,channel,,us:sd:2308500
+ca:csd:5905023,,,https://www.youtube.com/channel/UCyouyD3-wU1glqiOcshA87w,channel,,ca:csd:5903011
+us:place:2010375,,,https://www.youtube.com/channel/UCn20LNddZRb-5b3pdg82RLA,channel,,us:sd:2004410
+us:sd:3004440,,,https://www.youtube.com/channel/UCKlFSHKbQH86Ii0oHV6kUbQ/videos?view_as=subscriber,channel,,us:sd:3004500
+us:sd:3003290,,,https://www.youtube.com/channel/UCGoWXPMRyPApAKCjbmbyHXQ,channel,,us:sd:3003330
+us:county:12125,,,https://www.youtube.com/channel/UCf4SsugKwHEOKyFHzooIonQ,channel,,us:sd:1201890
+us:county:40129,,,https://www.youtube.com/user/tagdiv,channel,,us:place:2453625
+us:place:4016500,,,https://www.youtube.com/channel/UCX-RGF4cc9jbyC7DmpyR3eA,channel,,us:sd:4032670
+us:sd:0100270,,,http://www.youtube.com/@bcbeboardvideos9344,channel,,us:place:0144608
+us:cousub:2501701605,,,https://www.youtube.com/c/AcmiTv,channel,us:sd:2501980,
+us:place:5318965,DuPont city,Washington,https://www.youtube.com/piercecountytv,channel,,us:county:53053 us:place:5352005
+us:sd:4827270,Leveretts Chapel Independent School District,Texas,https://www.youtube.com/user/TxEdAgency,channel,,us:sd:4835730
+us:sd:1720250,Iuka Community Consolidated School District 7,Illinois,https://www.youtube.com/channel/UCZanXd5Ec2T-bydMGz_b2Lw,channel,,us:sd:1735770
+us:place:2669680,Rose City city,Michigan,https://youtu.be/bXdFvqz4ZxE,single_video,,us:cousub:2612569580
+us:county:17053,Ford County,Illinois,https://www.youtube.com/channel/UCEbwKS7ZQ5WWvkPSeiQr8HA,channel,,us:sd:1735160
+us:cousub:0911022070,East Granby,Connecticut,https://www.youtube.com/channel/UCd3_Mpan6EgfQYl4ZLyO8Cg,channel,,us:sd:0901170
+us:cousub:0911022070,East Granby,Connecticut,https://youtu.be/bH__8yStH6I,single_video,,us:sd:0901170
+us:sd:2929850,Swedeborg R-III School District,Missouri,https://www.youtube.com/embed/WbktVyxPzQ8,single_video,,us:sd:2918510
+us:county:48443,Terrell County,Texas,https://www.youtube.com/user/TxDOTpio,channel,,us:place:4834148
+us:sd:1305280,Upson County School District,Georgia,https://www.youtube.com/@T-USchools,channel,,us:place:1376168
+us:place:4212104,Centerport borough,Pennsylvania,https://youtu.be/t-A54qxcMvA,single_video,,us:place:4203984
+us:cousub:3603150144,Newcomb town,New York,https://youtu.be/Dz1nP1XRdW8,single_video,,us:sd:3620730
+us:sd:0630230,Petaluma City Elementary School District,California,https://www.youtube.com/channel/UCVyvDOp3MPF0ynhxZAIpsew/featured,channel,,us:sd:0630250
+us:sd:0630230,Petaluma City Elementary School District,California,https://www.youtube.com/embed/https://www.youtube.com/playlist?list=PLYoZKUi9DgsYL5-KI_QA69jQa-AJeuouC,single_video,,us:sd:0630250
+us:sd:1706930,Bradley School District 61,Illinois,https://youtu.be/j37uH6bIuvs,single_video,,us:sd:1716560
+us:sd:3006790,Circle Elementary School District,Montana,https://youtu.be/uIp20DWaRjU,single_video,,us:sd:3006810
+us:cousub:3906174121,Springfield township,Ohio,https://www.youtube.com/user/waycrossCM,channel,,us:sd:3904408
+us:sd:0802260,Arriba-Flagler School District C-20,Colorado,https://www.youtube-nocookie.com/embed/Q90QD_wJ4zw?cc_load_policy=1&wmode=opaque&rel=0?enablejsapi=1&enablejsapi=1,single_video,,us:sd:2910710
+us:county:01119,Sumter County,Alabama,https://www.youtube.com/channel/UC2_U1H2msToyPRex48kZigw,channel,,us:sd:0103090
+us:sd:1727570,Mundelein Consolidated High School District 120,Illinois,https://www.youtube.com/channel/UCuOGnrhHne96SjsOUXWlajQ/https://www.youtube.com/channel/UCuOGnrhHne96SjsOUXWlajQ/,channel,,us:sd:1727540
+ca:csd:3549031,McDougall,Ontario,https://www.youtube-nocookie.com/embed/M47q2KiAz5A?rel=1,single_video,,us:place:3681622
+us:cousub:1805360372,Pleasant township,Indiana,https://www.youtube.com/channel/UCalupJM3YZeZ5szxiYigemg,channel,,us:county:18053
+ca:csd:3509030,Mississippi Mills,Ontario,https://www.youtube.com/embed/live_stream?channel=UCNxCUigF6uElHGCn9u8cfKQ,single_video,,ca:csd:1001505 us:county:18149 us:place:1322304 us:place:2949070 us:place:3963954 us:sd:0200600 us:sd:0404230 us:sd:0406300 us:sd:1807290 us:sd:2400660 us:sd:3404920 us:sd:3412600 us:sd:4841520 us:sd:5308040
+us:county:01093,Marion County,Alabama,https://www.youtube.com/@MarionCountyTVnewsevents1989/streams,channel,us:place:0182992,
+us:place:2173164,Stanton city,Kentucky,https://www.youtube.com/channel/UCoWFyJofFt2LlUbjRtRB_Yw,channel,,us:sd:2103090
+us:place:2173164,Stanton city,Kentucky,https://www.youtube.com/watch?v=ElPrQSKDduc,single_video,,us:sd:2103090
+us:county:54091,Taylor County,West Virginia,http://www.youtube.com/@taylorcountyschools3428,channel,,us:sd:5401380
+us:place:5615325,Clearmont town,Wyoming,https://www.youtube.com/channel/UCb0ctySPsKS3iK0K9c-hHPg,channel,,us:sd:5605680
+us:sd:1906960,Central Lyon Community School District,Iowa,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=1229993495&timestamp=1790391489485,single_video,,us:sd:0504930 us:sd:0611760 us:sd:0621150 us:sd:1715480 us:sd:1728920 us:sd:1917100 us:sd:1925590 us:sd:1926670 us:sd:2619580 us:sd:2800820 us:sd:2922110 us:sd:2931070 us:sd:3403720 us:sd:3618960 us:sd:3904772 us:sd:3904963 us:sd:4211520 us:sd:4704230 us:sd:5002820
+us:sd:0621150,Laton Joint Unified School District,California,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=-470539614&timestamp=1790393026483,single_video,,us:sd:0504930 us:sd:0611760 us:sd:1715480 us:sd:1728920 us:sd:1906960 us:sd:1917100 us:sd:1925590 us:sd:1926670 us:sd:2619580 us:sd:2800820 us:sd:2922110 us:sd:2931070 us:sd:3403720 us:sd:3618960 us:sd:3904772 us:sd:3904963 us:sd:4211520 us:sd:4704230 us:sd:5002820
+us:sd:0638280,Summerville Union High School District,California,https://www.youtube.com/embed/eNZs_AloU-c,single_video,,us:sd:3904552 us:sd:4206430
+us:sd:3408100,Lacey Township School District,New Jersey,https://www.youtube.com/user/wltstv21/videos%22%20target=%22_blank,channel,us:cousub:3402937380,
+us:sd:5514220,Spooner Area School District,Wisconsin,https://www.youtube.com/channel/UCAE_2HBWStzE66uFOjCAqbA,channel,,us:sd:5507590
+us:sd:2922110,New York R-IV School District,Missouri,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=1336299985&timestamp=1790394465800,single_video,,us:sd:0504930 us:sd:0611760 us:sd:0621150 us:sd:1715480 us:sd:1728920 us:sd:1906960 us:sd:1917100 us:sd:1925590 us:sd:1926670 us:sd:2619580 us:sd:2800820 us:sd:2931070 us:sd:3403720 us:sd:3618960 us:sd:3904772 us:sd:3904963 us:sd:4211520 us:sd:4704230 us:sd:5002820
+us:sd:5505520,Glenwood City School District,Wisconsin,https://www.youtube.com/@GlenwoodCitySchoolDistrict,channel,,us:sd:5502580
+us:sd:4015480,Inola Public Schools,Oklahoma,https://www.youtube.com/@LonghornNews/featured,channel,rtr:unknown:inolaok.com,
+us:sd:3404770,Englewood Cliffs Borough School District,New Jersey,https://www.youtube.com/watch?v=HzUOvDm_QZU,single_video,,us:sd:3627330
+us:sd:2309240,Orient,Maine,https://www.youtube.com/playlist?list=PLsSwR-6MUPutug8naKrv_gSJZnk2q-Bnv,single_video,,us:sd:2310680
+us:sd:3010140,Fairfield Elementary School District,Montana,https://www.youtube.com/@FairfieldSD21,channel,,us:sd:3010170
+us:sd:1728920,North Pekin-Marquette Heights School District 102,Illinois,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=-462731904&timestamp=1790397492038,single_video,,us:sd:0504930 us:sd:0611760 us:sd:0621150 us:sd:1715480 us:sd:1906960 us:sd:1917100 us:sd:1925590 us:sd:1926670 us:sd:2619580 us:sd:2800820 us:sd:2922110 us:sd:2931070 us:sd:3403720 us:sd:3618960 us:sd:3904772 us:sd:3904963 us:sd:4211520 us:sd:4704230 us:sd:5002820
+us:sd:5506270,Hayward Community School District,Wisconsin,https://www.youtube.com/channel/UCNTdsim17YjSj-X_OBLQ4YA/videos,channel,,us:sd:5507590
+us:sd:2505070,Freetown-Lakeville School District,Massachusetts,https://www.youtube.com/@LakeCAMTV/videos,channel,,us:cousub:2502333920
+us:sd:4704230,Unicoi County School District,Tennessee,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=1599737732&timestamp=1790400172738,single_video,,us:sd:0504930 us:sd:0611760 us:sd:0621150 us:sd:1715480 us:sd:1728920 us:sd:1906960 us:sd:1917100 us:sd:1925590 us:sd:1926670 us:sd:2619580 us:sd:2800820 us:sd:2922110 us:sd:2931070 us:sd:3403720 us:sd:3618960 us:sd:3904772 us:sd:3904963 us:sd:4211520 us:sd:5002820
+us:sd:4010650,El Reno Public Schools,Oklahoma,https://www.youtube.com/channel/UCCElx5LYIqFeQbSnsLI_MNA,channel,,us:sd:2507500
+us:sd:4010650,El Reno Public Schools,Oklahoma,https://www.youtube.com/watch?v=evXxtxaeMm4&rel=0&origin=https://www.myschoolbucks.com,single_video,,us:sd:2507500
+us:sd:4626490,Gayville-Volin School District 63-1,South Dakota,https://www.youtube.com/channel/UCTafBpgPGvy0JDcojoUy6kw,channel,,us:sd:4600028
+us:sd:4655710,Plankinton School District 01-1,South Dakota,https://www.youtube.com/@mvptitans9941,channel,,us:sd:4649650
+us:sd:5002820,Burlington School District,Vermont,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=-166264851&timestamp=1790401687483,single_video,,us:sd:0504930 us:sd:0611760 us:sd:0621150 us:sd:1715480 us:sd:1728920 us:sd:1906960 us:sd:1917100 us:sd:1925590 us:sd:1926670 us:sd:2619580 us:sd:2800820 us:sd:2922110 us:sd:2931070 us:sd:3403720 us:sd:3618960 us:sd:3904772 us:sd:3904963 us:sd:4211520 us:sd:4704230
+us:sd:1714490,Evanston Township High School District 202,Illinois,https://www.youtube.com/c/ETHSWildkits/live,channel,,us:sd:1728200
+us:sd:3627330,South Kortright Central School District,New York,https://www.youtube.com/embed/HzUOvDm_QZU?embed_config=%7B%22enc%22:%22AXH1ezk6_PwFcP1a5VWiZ1_M4dj8x7UqYVjgz1Okhq0BV8bdD6LB4Hcwn_hdYJUDhAGlXkF76DwdwtQ6a4Y4GSEWuWS4Kc6tiFEHNFMNL6BWaTiKOlzL81CaiSSVszEZZb5vALfaxvV6moUT0zEJZIe_suL6kl-H5bVbUa75owGr5QcUNU4C4JRtMS1bBsl-leGG-p2itw-jG0brXl361Jcw6_j1NwGpE5N0CwEbswMFIi4QzinItwFvAx0NmiY6-bV5Hu-yk2R6A_JorOi0oxa1ktjQR84uzgXQQTat_PYC2WasZ9cs-mgE8LNqk1SwyU2ue1vgnjTnYx17LZkcNNFmW6JV3gIhcZRXsrNihVZG4rDsq4mBGxH7b2nt5vCLkzZT01aflEQoAUBqLA%3D%3D%22%7D&enablejsapi=1&errorlinks=1&origin=https://sites.google.com&vl=1,single_video,,us:sd:3404770
+us:sd:3301620,Barnstead School District,New Hampshire,https://www.youtube.com/@PMSAU_Events,channel,,us:sd:3300049
+us:sd:3618960,Medina Central School District,New York,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=-896073166&timestamp=1790403249654,single_video,,us:sd:0504930 us:sd:0611760 us:sd:0621150 us:sd:1715480 us:sd:1728920 us:sd:1906960 us:sd:1917100 us:sd:1925590 us:sd:1926670 us:sd:2619580 us:sd:2800820 us:sd:2922110 us:sd:2931070 us:sd:3403720 us:sd:3904772 us:sd:3904963 us:sd:4211520 us:sd:4704230 us:sd:5002820
+us:sd:2609840,Clarenceville School District,Michigan,https://www.youtube.com/@LivoniaTV,channel,us:place:2649000,
+us:sd:3301710,Bath School District,New Hampshire,https://www.youtube.com/@SAU23NH,channel,,us:sd:3303660
+us:sd:0900540,Brookfield School District,Connecticut,https://www.youtube.com/@BrookfieldK12CTUS,channel,,us:cousub:0919008980
+us:sd:1900032,Alden Community School District,Iowa,https://www.youtube.com/@IowaFallsAldenSchools,channel,,us:sd:1914730
+us:sd:3606500,Spackenkill Union Free School District,New York,https://www.youtube-nocookie.com/embed/TJr2nIJQ6Ls?si=3awdUhg1LnSaHWyx,single_video,,us:sd:3609420
+us:sd:1917100,North Cedar Community School District,Iowa,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=506815151&timestamp=1790406763529,single_video,,us:sd:0504930 us:sd:0611760 us:sd:0621150 us:sd:1715480 us:sd:1728920 us:sd:1906960 us:sd:1925590 us:sd:1926670 us:sd:2619580 us:sd:2800820 us:sd:2922110 us:sd:2931070 us:sd:3403720 us:sd:3618960 us:sd:3904772 us:sd:3904963 us:sd:4211520 us:sd:4704230 us:sd:5002820
+us:sd:1925590,Sergeant Bluff-Luton Community School District,Iowa,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=322425055&timestamp=1790406707898,single_video,,us:sd:0504930 us:sd:0611760 us:sd:0621150 us:sd:1715480 us:sd:1728920 us:sd:1906960 us:sd:1917100 us:sd:1926670 us:sd:2619580 us:sd:2800820 us:sd:2922110 us:sd:2931070 us:sd:3403720 us:sd:3618960 us:sd:3904772 us:sd:3904963 us:sd:4211520 us:sd:4704230 us:sd:5002820
+us:sd:2730510,Red Lake Public School District,Minnesota,https://www.youtube.com/watch?v=g5jG9VoROFs,single_video,,us:sd:0625410
+us:sd:4211520,Harmony Area School District,Pennsylvania,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=-84668792&timestamp=1790410116407,single_video,,us:sd:0504930 us:sd:0611760 us:sd:0621150 us:sd:1715480 us:sd:1728920 us:sd:1906960 us:sd:1917100 us:sd:1925590 us:sd:1926670 us:sd:2619580 us:sd:2800820 us:sd:2922110 us:sd:2931070 us:sd:3403720 us:sd:3618960 us:sd:3904772 us:sd:3904963 us:sd:4704230 us:sd:5002820
+us:sd:0101740,Henry County School District,Alabama,https://www.youtube.com/@henrycountyschooldistrict,channel,,us:county:01067
+us:sd:3410170,Milford Borough School District,New Jersey,https://www.youtube.com/user/NewJerseyGovernment,channel,,us:state:34
+us:sd:3410170,Milford Borough School District,New Jersey,https://www.youtube.com/channel/UCWI7HUvv2FdDfsPpctrJhzg,channel,,us:sd:3416680
+us:sd:2931070,Warsaw R-IX School District,Missouri,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=54915338&timestamp=1790411144956,single_video,,us:sd:0504930 us:sd:0611760 us:sd:0621150 us:sd:1715480 us:sd:1728920 us:sd:1906960 us:sd:1917100 us:sd:1925590 us:sd:1926670 us:sd:2619580 us:sd:2800820 us:sd:2922110 us:sd:3403720 us:sd:3618960 us:sd:3904772 us:sd:3904963 us:sd:4211520 us:sd:4704230 us:sd:5002820
+us:sd:1929310,Vinton-Shellsburg Community School District,Iowa,https://www.youtube.com/@CityofVintonIA,channel,us:place:1981210,
+us:sd:4007140,Central Public Schools,Oklahoma,https://www.youtube.com/watch?v=nz3eJJ6HHik,single_video,,us:sd:4008310
+us:sd:0625130,Modesto City Elementary School District,California,https://www.youtube.com/channel/UC6RHJCeKy8rDxRHyRUPVJIw,channel,,us:sd:0625150
+us:sd:2619580,Ithaca Public Schools,Michigan,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=805526255&timestamp=1790412298679,single_video,,us:sd:0504930 us:sd:0611760 us:sd:0621150 us:sd:1715480 us:sd:1728920 us:sd:1906960 us:sd:1917100 us:sd:1925590 us:sd:1926670 us:sd:2800820 us:sd:2922110 us:sd:2931070 us:sd:3403720 us:sd:3618960 us:sd:3904772 us:sd:3904963 us:sd:4211520 us:sd:4704230 us:sd:5002820
+us:sd:1903360,Algona Community School District,Iowa,https://www.youtube.com/@AHSBroadcasting,channel,rtr:unknown:www.algonaiowa.gov,us:place:1901135
+us:sd:3904963,Northwest Local School District,Ohio,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=-862336845&timestamp=1790413100034,single_video,,us:sd:0504930 us:sd:0611760 us:sd:0621150 us:sd:1715480 us:sd:1728920 us:sd:1906960 us:sd:1917100 us:sd:1925590 us:sd:1926670 us:sd:2619580 us:sd:2800820 us:sd:2922110 us:sd:2931070 us:sd:3403720 us:sd:3618960 us:sd:3904772 us:sd:4211520 us:sd:4704230 us:sd:5002820
+us:sd:0611760,Earlimart Elementary School District,California,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=1354379673&timestamp=1790413878000,single_video,,us:sd:0504930 us:sd:0621150 us:sd:1715480 us:sd:1728920 us:sd:1906960 us:sd:1917100 us:sd:1925590 us:sd:1926670 us:sd:2619580 us:sd:2800820 us:sd:2922110 us:sd:2931070 us:sd:3403720 us:sd:3618960 us:sd:3904772 us:sd:3904963 us:sd:4211520 us:sd:4704230 us:sd:5002820
+us:sd:4000032,Hydro-Eakly Public Schools,Oklahoma,https://www.youtube.com/@wrightmedia3588/podcasts,channel,,us:sd:4031770
+us:sd:5007800,Stowe Town School District,Vermont,https://youtu.be/gc9gfTScnUI,single_video,,us:sd:3003820
+us:sd:3403720,Delaware Township School District,New Jersey,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=-686174001&timestamp=1790415784371,single_video,,us:sd:0504930 us:sd:0611760 us:sd:0621150 us:sd:1715480 us:sd:1728920 us:sd:1906960 us:sd:1917100 us:sd:1925590 us:sd:1926670 us:sd:2619580 us:sd:2800820 us:sd:2922110 us:sd:2931070 us:sd:3618960 us:sd:3904772 us:sd:3904963 us:sd:4211520 us:sd:4704230 us:sd:5002820
+us:sd:3023900,Shelby Elementary School District,Montana,https://www.youtube.com/watch?v=q8QyktiexA8&list=PLVDKtDT0KefQxW_q8_vQt3oPQ4b7xZeUP&index=8,single_video,,us:sd:3023910
+us:sd:1926670,South Page Community School District,Iowa,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=351419410&timestamp=1790417327930,single_video,,us:sd:0504930 us:sd:0611760 us:sd:0621150 us:sd:1715480 us:sd:1728920 us:sd:1906960 us:sd:1917100 us:sd:1925590 us:sd:2619580 us:sd:2800820 us:sd:2922110 us:sd:2931070 us:sd:3403720 us:sd:3618960 us:sd:3904772 us:sd:3904963 us:sd:4211520 us:sd:4704230 us:sd:5002820
+us:sd:3904772,New London Local School District,Ohio,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=-109823122&timestamp=1790417499474,single_video,,us:sd:0504930 us:sd:0611760 us:sd:0621150 us:sd:1715480 us:sd:1728920 us:sd:1906960 us:sd:1917100 us:sd:1925590 us:sd:1926670 us:sd:2619580 us:sd:2800820 us:sd:2922110 us:sd:2931070 us:sd:3403720 us:sd:3618960 us:sd:3904963 us:sd:4211520 us:sd:4704230 us:sd:5002820
+us:sd:3410710,Moorestown Township School District,New Jersey,https://youtu.be/4N0_fV0F0O0?list=PLAOU_KIPrpE8,single_video,,us:sd:3413770
+us:sd:0103030,Shelby County School District,Alabama,https://www.youtube.com/@shelbyalschools,channel,,us:county:01117
+us:sd:5507620,Lake Geneva Joint No. 1 School District,Wisconsin,https://www.youtube.com/channel/UCWlv2sjnBdbJSph8fzcWkDQ,channel,,us:sd:5507650
+us:sd:2720670,Milaca Public School District,Minnesota,https://www.youtube.com/embed/KDgfX6tgOCM?si=toj14D_cf-t5Hplk,single_video,us:sd:2700107,us:sd:2700107 us:sd:2702730
+us:sd:3413770,Ridgefield Borough School District,New Jersey,https://youtube.com/watch?v=NUowGmNRJVA&feature=youtu.be,single_video,,us:sd:3400008 us:sd:3414550 us:sd:3417820
+us:sd:3413770,Ridgefield Borough School District,New Jersey,https://youtube.com/watch?v=4N0_fV0F0O0&feature=youtu.be,single_video,,us:sd:3410710
+us:sd:3305820,Portsmouth School District,New Hampshire,https://youtube.com/user/CityofPortsmouth,channel,us:place:3362900,
+us:sd:1715480,Forest Ridge School District 142,Illinois,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=239902553&timestamp=1790418966983,single_video,,us:sd:0504930 us:sd:0611760 us:sd:0621150 us:sd:1728920 us:sd:1906960 us:sd:1917100 us:sd:1925590 us:sd:1926670 us:sd:2619580 us:sd:2800820 us:sd:2922110 us:sd:2931070 us:sd:3403720 us:sd:3618960 us:sd:3904772 us:sd:3904963 us:sd:4211520 us:sd:4704230 us:sd:5002820
+us:sd:4700090,Anderson County School District,Tennessee,https://www.youtube.com/channel/UCYTQlugIspG8XzzmUdcCtKQ/featured?view_as=subscriber,channel,,us:county:47001
+us:sd:3015200,Joliet Elementary School District,Montana,https://www.youtube.com/@jolietpublicschoolsstreami6968,channel,,us:sd:3015260
+us:sd:2800820,Booneville School District,Mississippi,https://accounts.youtube.com/accounts/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com&v=2063998568&timestamp=1790419391167,single_video,,us:sd:0504930 us:sd:0611760 us:sd:0621150 us:sd:1715480 us:sd:1728920 us:sd:1906960 us:sd:1917100 us:sd:1925590 us:sd:1926670 us:sd:2619580 us:sd:2922110 us:sd:2931070 us:sd:3403720 us:sd:3618960 us:sd:3904772 us:sd:3904963 us:sd:4211520 us:sd:4704230 us:sd:5002820
+us:sd:3028590,Wolf Point Elementary School District,Montana,https://www.youtube.com/@wpsdwolves,channel,,us:sd:3028620
+us:sd:4101120,Greater Albany School District 8J,Oregon,https://www.youtube.com/@GreaterAlbanyPublicSchools,channel,us:place:4172600,
+us:sd:1720180,Iroquois West Community Unit School District 10,Illinois,https://youtu.be/6NPw0lLyfOc,single_video,,us:sd:1721630
+us:sd:3400008,Great Meadows Regional School District,New Jersey,https://www.youtube.com/watch?v=NUowGmNRJVA,single_video,,us:sd:3413770 us:sd:3414550 us:sd:3417820
+us:sd:4835730,Prairie Valley Independent School District,Texas,http://www.youtube.com/user/TxEdAgency,channel,,us:sd:4827270
+us:sd:4660450,Redfield School District 56-4,South Dakota,https://www.youtube.com/@redfieldpheasantslive5652,channel,,us:sd:4622560
+us:sd:3808710,Hankinson Public School District 8,North Dakota,https://www.youtube.com/@YourLiveEvent,channel,,us:sd:3812930
+us:sd:1803510,Fayette County School Corporation,Indiana,https://www.youtube.com/@LocalTV3/streams,channel,us:place:1814932,
+us:sd:3417820,Westwood Regional School District,New Jersey,https://www.youtube.com/watch?v=NUowGmNRJVA&list=PLAOU_KIPrpE8&index=5,single_video,,us:sd:3400008 us:sd:3413770 us:sd:3414550
+us:place:2722958,Fulda city,Minnesota,https://www.youtube.com/watch?v=SLTVqkXVvNk,single_video,,us:place:4814704
+us:sd:3000006,Broadus Elementary School District,Montana,https://www.youtube.com/watch?v=9ORJpR718v0,single_video,,us:sd:3004860
+us:place:0946450,Meriden city,Connecticut,https://www.youtube.com/embed/2K6194mhOds,single_video,,us:sd:0902400
+us:sd:0500012,Riverside School District,Arkansas,https://www.youtube.com/embed/IgS-hoSIjnw,single_video,,us:sd:3606090
+us:place:3710240,"Canton town, NC",,https://www.youtube.com/watch?v=HhtlyTX49RE&t=30s,single_video,,us:place:1205150
+us:cousub:3605515957,"Clarkson town, NY",,https://youtu.be/72QuLo5Q9MY,single_video,,us:cousub:3602377596
+us:cousub:3602377596,,,https://www.youtube.com/watch?v=72QuLo5Q9MY,single_video,,us:cousub:3605515957
+ca:csd:4614042,,,https://www.youtube.com/watch?v=vIaeqh00Nb8,single_video,,us:sd:4109150
+us:place:2039550,,,https://www.youtube.com/embed/PcO5FCE9Vfw?si=1-UzYSqgDkMu8Gqp,single_video,,us:place:3612749 us:place:3644710
+us:cousub:5511343400,,,https://www.youtube.com/channel/UCeU-_6YHGQFcVSHLbEXLNlA/playlists?utm_campaign=plesk_server_default_page_js,channel,,us:place:3678553
+us:place:3434200,,,https://youtu.be/28qi2WIbM0s,single_video,,us:sd:3407650
+us:cousub:2501135285,,,https://youtube.com/@greenfieldctv,channel,us:place:2527060,
+us:place:4667020,,,https://www.youtube.com/channel/UCVc3920dOz8VU0qfX0IH_Dw/live,channel,,us:sd:4674520
+us:cousub:4209561088,,,https://www.youtube.com/watch?v=0fIXhs6DzIE,single_video,,us:cousub:3301567620
+us:place:1322304,,,https://www.youtube.com/embed/live_stream?channel=UCIsPJbtUuz8HBinyMelICcQ,single_video,,ca:csd:1001505 ca:csd:3509030 us:county:18149 us:place:2949070 us:place:3963954 us:sd:0200600 us:sd:0404230 us:sd:0406300 us:sd:1807290 us:sd:2400660 us:sd:3404920 us:sd:3412600 us:sd:4841520 us:sd:5308040
+us:cousub:2605382800,,,https://www.youtube.com/embed/e0mMkyxu3QA,single_video,,us:cousub:2614962480
+ca:csd:2452050,,,https://www.youtube.com/watch?v=OcHifgHX3Qc,single_video,,ca:csd:2484020
+us:sd:3904552,Montpelier Exempted Village School District,Ohio,https://www.youtube.com/watch?v=eNZs_AloU-c,single_video,,us:sd:0638280 us:sd:4206430
+us:sd:4206430,Conemaugh Valley School District,Pennsylvania,https://youtu.be/eNZs_AloU-c?si=6X8uh5wuiUnKChTZ,single_video,,us:sd:0638280 us:sd:3904552
+us:sd:2510500,Saugus School District,Massachusetts,https://www.youtube.com/@DCATDanvers,channel,us:sd:2503990,
+us:sd:3411640,North Plainfield Borough School District,New Jersey,https://www.youtube.com/@NorthPlainfieldSchools,channel,,us:place:3453280
+us:sd:3606090,Byron-Bergen Central School District,New York,https://www.youtube.com/watch?v=IgS-hoSIjnw,single_video,,us:sd:0500012
+us:place:1777551,Vermilion village,Illinois,https://www.youtube.com/@vermilioncountylocalgovern5949,channel,,us:county:17183
+us:sd:3005280,Butte Elementary School District,Montana,https://youtu.be/5FQY6JO-_Uk,single_video,,us:sd:3005310
+us:place:4203984,Bally borough,Pennsylvania,https://youtu.be/t-A54qxcMvA,single_video,,us:place:4212104
+us:place:4814704,China city,Texas,http://www.youtube.com/watch?v=SLTVqkXVvNk,single_video,,us:place:2722958
+us:place:4819672,De Leon city,Texas,https://www.youtube.com/watch?v=lEHhivPJQ5w,single_video,,us:place:3957764
+us:cousub:2717122760,French Lake township,Minnesota,https://www.youtube.com/embed/1Zu0qRknQZI?feature=oembed,single_video,,us:cousub:2713722724
+us:place:2132968,Greensburg city,Kentucky,https://www.youtube.com/@cityofgreensburg9639,channel,,us:county:21087
+us:place:3620126,Delhi village,New York,https://www.youtube.com/channel/UCQ-Va0aBozM4XrrxTH1vzRg,channel,,us:cousub:3602520137
+us:place:3681622,Whitehall village,New York,https://www.youtube-nocookie.com/embed/M47q2KiAz5A?rel=1,single_video,,ca:csd:3549031
+us:place:3963954,Poland village,Ohio,https://www.youtube.com/embed/live_stream?channel=UCi4hnV2pFDZuWvRbwqoes0A,single_video,,ca:csd:1001505 ca:csd:3509030 us:county:18149 us:place:1322304 us:place:2949070 us:sd:0200600 us:sd:0404230 us:sd:0406300 us:sd:1807290 us:sd:2400660 us:sd:3404920 us:sd:3412600 us:sd:4841520 us:sd:5308040
+us:county:56017,Hot Springs County,Wyoming,https://www.youtube.com/channel/UCZNA0zn1VU1ATv3XugYmFGw,channel,,us:place:5683040
+us:cousub:3611530686,Greenwich town,New York,https://www.youtube.com/@TownofGreenwichNY,channel,us:place:3630675,us:place:3630675
+us:cousub:3601379950,Westfield town,New York,http://www.youtube.com/user/WestfieldNY,channel,,us:place:3679939
+us:sd:0103090,Sumter County School District,Alabama,https://www.youtube.com/channel/UC2_U1H2msToyPRex48kZigw,channel,,us:county:01119
+us:sd:0625410,Monte Rio Union Elementary School District,California,https://youtu.be/g5jG9VoROFs,single_video,,us:sd:2730510
+us:sd:0901170,East Granby School District,Connecticut,https://www.youtube.com/channel/UCd3_Mpan6EgfQYl4ZLyO8Cg,channel,,us:cousub:0911022070
+us:sd:0901170,East Granby School District,Connecticut,https://youtu.be/bH__8yStH6I,single_video,,us:cousub:0911022070
+us:sd:1716560,Germantown Hills School District 69,Illinois,https://youtu.be/j37uH6bIuvs,single_video,,us:sd:1706930
+us:sd:1721630,LaGrange School District 105,Illinois,https://youtu.be/6NPw0lLyfOc,single_video,,us:sd:1720180
+us:sd:1727540,Mundelein Elementary School District 75,Illinois,https://www.youtube.com/channel/UCuOGnrhHne96SjsOUXWlajQ/https://www.youtube.com/channel/UCuOGnrhHne96SjsOUXWlajQ/,channel,,us:sd:1727570
+us:sd:1735160,Salem School District 111,Illinois,https://www.youtube.com/channel/UCEbwKS7ZQ5WWvkPSeiQr8HA,channel,,us:county:17053
+us:sd:2507500,Maynard School District,Massachusetts,https://www.youtube.com/channel/UCCElx5LYIqFeQbSnsLI_MNA,channel,,us:sd:4010650
+us:sd:2507500,Maynard School District,Massachusetts,https://www.youtube.com/watch?v=evXxtxaeMm4&rel=0&origin=https://www.myschoolbucks.com,single_video,,us:sd:4010650
+us:sd:2910710,Dent-Phelps R-III School District,Missouri,https://www.youtube-nocookie.com/embed/Q90QD_wJ4zw?cc_load_policy=1&wmode=opaque&rel=0?enablejsapi=1&enablejsapi=1,single_video,,us:sd:0802260
+us:sd:3027150,Valley View Elementary School District,Montana,https://www.lakemt.gov/youtube,single_video,,us:county:30047
+us:sd:3300049,Prospect Mountain High School Joint Maintenance Agreement District,New Hampshire,https://www.youtube.com/@PMSAU_Events,channel,,us:sd:3301620
+us:sd:3416680,Ventnor City School District,New Jersey,https://www.youtube.com/channel/UCWI7HUvv2FdDfsPpctrJhzg,channel,,us:sd:3410170
+us:sd:3620730,Newcomb Central School District,New York,https://youtu.be/Dz1nP1XRdW8,single_video,,us:cousub:3603150144
+us:sd:4008310,Coleman Public Schools,Oklahoma,https://www.youtube.com/watch?v=nz3eJJ6HHik,single_video,,us:sd:4007140
+us:sd:4032670,Whitebead Public School,Oklahoma,https://www.youtube.com/channel/UCX-RGF4cc9jbyC7DmpyR3eA,channel,,us:place:4016500
+us:sd:4109150,Oakridge School District 76,Oregon,https://www.youtube.com/watch?v=vIaeqh00Nb8,single_video,,ca:csd:4614042
+us:sd:4600028,Alcester-Hudson School District 61-1,South Dakota,https://www.youtube.com/channel/UCTafBpgPGvy0JDcojoUy6kw,channel,,us:sd:4626490
+us:sd:5401380,Taylor County School District,West Virginia,http://www.youtube.com/@taylorcountyschools3428,channel,,us:county:54091
+us:sd:5605680,Sheridan County School District 3,Wyoming,https://www.youtube.com/channel/UCb0ctySPsKS3iK0K9c-hHPg,channel,,us:place:5615325
+us:cousub:4201708768,Bristol township,Pennsylvania,https://www.youtube.com/@bristoltownship4817/streams,channel,unknown,
+us:place:3675779,Tuxedo village,NY,https://www.youtube.com/channel/UCMpwL_NYJpY2CyC6h6eKhjw?utm_source=chatgpt.com,channel,,us:cousub:3607175781
+us:cousub:4203751792,Mount Pleasant township,Pennsylvania,https://www.youtube.com/channel/UCSRDCV2YEbfonPDRfPMnEuw,channel,,us:county:42081
+us:place:3635672,Hornell city,New York,https://www.youtube.com/watch?v=HrmfeP6QOqYV4,single_video,,us:place:3726740
+us:place:2657760,Niles city,Michigan,https://www.youtube.com/channel/UCmM1ZFk8hLzi57B3VCj6Irw,channel,,us:county:26021
+us:place:3740540,Macon town,North Carolina,https://www.youtube.com/channel/UC59-D2PQ94Ax9NAfgyMgJKA/videos.html,channel,,us:county:37113
+us:place:0918780,Danielson borough,Connecticut,https://www.youtube.com/channel/UCUT8mByfPfMQAqR9Q8-PiSg,channel,,us:cousub:0915040500
+us:place:3732980,Hudson town,North Carolina,https://www.youtube.com/channel/UCOsX-YDt65IPLOO2t3Qxk7g,channel,,us:county:37027
+us:place:1831000,Hammond city,Indiana,https://www.youtube.com/@CityofHammond,channel,us:place:1732499,
+us:place:1319168,Concord city,Georgia,https://www.youtube.com/embed/YYAHNv7l-IQ,single_video,,us:county:13045
+us:place:0525780,Garland town,Arkansas,https://www.youtube.com/playlist?list=PLChfXtMD0FN502Xw57ZCeS6KH9TcAAFOT,playlist,,us:county:05051
+us:cousub:2613377760,Sylvan township,Michigan,https://www.youtube.com/@SylvanTownship/videos,channel,,us:cousub:2616177800
+us:cousub:2615984820,Waverly Township,Michigan,https://www.youtube.com/channel/UCA-YlUJPurcVKPj6xTaoePg,channel,,us:cousub:2615905160
+us:place:2513205,Chelsea city,Massachusetts,https://www.youtube.com/channel/UC795R5jmLF9kwv7Ot6kTREw/videos,channel,,us:sd:2503540
+us:cousub:4400720080,Cumberland,Rhode Island,https://www.youtube.com/@cumberlandtowncouncil/videos,channel,unknown,
+us:place:4816240,Commerce city,Texas,https://www.youtube.com/@cityofcommerce199/streams,channel,us:place:0816495,
+us:cousub:2608908440,Bingham Township,Michigan,https://www.youtube.com/channel/UCNQTgIgcTedF2qB8floC1GQ,channel,,us:cousub:2608916400 us:cousub:2608925700 us:cousub:2608926000 us:cousub:2608942320 us:cousub:2608946820 us:cousub:2608974500 us:cousub:2608977620
+us:cousub:2602111420,Buchanan Township,Michigan,https://www.youtube.com/channel/UC31aMeldpCDIO4z64Dtkn1A,channel,,us:place:2611400
+us:cousub:2713722724,French township,Minnesota,https://www.youtube.com/embed/1Zu0qRknQZI?feature=oembed,single_video,,us:cousub:2717122760
+us:cousub:2614962480,Park Township,Michigan,https://www.youtube.com/watch?v=e0mMkyxu3QA,single_video,,us:cousub:2605382800
+us:cousub:2608925700,Elmwood charter Township,Michigan,https://www.youtube.com/channel/UCNQTgIgcTedF2qB8floC1GQ,channel,,us:cousub:2608908440 us:cousub:2608916400 us:cousub:2608926000 us:cousub:2608942320 us:cousub:2608946820 us:cousub:2608974500 us:cousub:2608977620
+us:cousub:2608942320,Kasson Township,Michigan,https://www.youtube.com/channel/UCNQTgIgcTedF2qB8floC1GQ,channel,,us:cousub:2608908440 us:cousub:2608916400 us:cousub:2608925700 us:cousub:2608926000 us:cousub:2608946820 us:cousub:2608974500 us:cousub:2608977620
+us:cousub:2608946820,Leland Township,Michigan,https://www.youtube.com/channel/UCNQTgIgcTedF2qB8floC1GQ,channel,,us:cousub:2608908440 us:cousub:2608916400 us:cousub:2608925700 us:cousub:2608926000 us:cousub:2608942320 us:cousub:2608974500 us:cousub:2608977620
+us:cousub:2608974500,Solon Township,Michigan,https://www.youtube.com/channel/UCNQTgIgcTedF2qB8floC1GQ,channel,,us:cousub:2608908440 us:cousub:2608916400 us:cousub:2608925700 us:cousub:2608926000 us:cousub:2608942320 us:cousub:2608946820 us:cousub:2608977620
+us:cousub:2502333920,Lakeville,Massachusetts,https://www.youtube.com/@LakeCAMTV/videos,channel,,us:sd:2505070
+us:place:3979282,Valleyview village,Ohio,https://www.youtube.com/@valleyviewvillagecouncil/streams,channel,,us:place:3979268
+us:place:3979268,Valley View village,Ohio,https://www.youtube.com/@valleyviewvillagecouncil/streams,channel,,us:place:3979282
+us:place:1816624,Dale town,Indiana,https://youtube.com/@GovBraun,channel,,us:place:1827324 us:state:18
+us:place:0144608,Loxley city,Alabama,http://www.youtube.com/@bcbeboardvideos9344,channel,,us:sd:0100270
+us:place:1827324,Georgetown town,Indiana,https://www.youtube.com/@GovBraun,channel,,us:place:1816624 us:state:18
+us:cousub:5002756350,Pomfret town,Vermont,https://www.youtube.com/c/WoodstockCommunityTelevision/search?query=WCSU,channel,,us:sd:5000450
+us:place:4003300,Atoka city,Oklahoma,https://www.youtube.com/@CityofAtoka/streams,channel,,us:county:40005
+us:place:5179456,Troutdale town,Virginia,https://www.youtube.com/channel/UC-sS3ScIL1WGz3A0h6-7H3A,channel,,us:county:51077
+us:cousub:4609906820,Brandon township,South Dakota,https://www.youtube.com/playlist?list=PLCvVBOK6lIHvfhs3ofpxZe9p0xUL52UR9,playlist,,us:sd:4600053
+us:place:4834148,Hilshire Village city,Texas,https://www.youtube.com/user/TxDOTpio,channel,,us:county:48443
+us:place:2949070,Mokane city,Missouri,https://www.youtube.com/embed/live_stream?channel=UCeHxfeo3l2Y2Q6_gjSd9GiQ,channel,,ca:csd:1001505 ca:csd:3509030 us:county:18149 us:place:1322304 us:place:3963954 us:sd:0200600 us:sd:0404230 us:sd:0406300 us:sd:1807290 us:sd:2400660 us:sd:3404920 us:sd:3412600 us:sd:4841520 us:sd:5308040
+us:cousub:0915040500,Killingly,Connecticut,https://www.youtube.com/channel/UCUT8mByfPfMQAqR9Q8-PiSg,channel,,us:place:0918780
+us:county:54015,Clay County,WV,https://www.youtube.com/channel/UCW84nM-EAuCsIO7jHRtnOwg,channel,,us:place:5400748 us:place:5450524
+us:county:17183,Vermilion County,IL,https://www.youtube.com/@vermilioncountylocalgovern5949,channel,,us:place:1777551
+us:county:45069,Marlboro County,SC,https://youtube.com/@marlborocountygovernment1646?si=g7pmizamN_1gHiMX,channel,rtr:unknown:marlborocounty.sc.gov,
+us:county:05051,Garland County,AR,https://www.youtube.com/embed/3NZMa1daWLw?si=BeJbFULr8lTgutY8,single_video,,us:place:0525780
+us:county:54053,Mason County,WV,https://www.youtube.com/channel/UCEQshYGKXF35ZeDz0jQ92_w,channel,,us:sd:5400780
+us:county:13289,Twiggs County,GA,https://www.youtube.com/channel/UCqwu9YEYeDpjFAWJzlgdj1w,channel,,us:sd:1305220
+us:state:18,State of Indiana,Indiana,https://www.youtube.com/@GovBraun,channel,,us:place:1816624 us:place:1827324
+us:sd:2602820,Ann Arbor Public Schools,MI,http://www.youtube.com/@CTNAnnArbor,channel,us:place:2603000,us:place:2603000
+us:sd:3013830,Helena High School District,MT,https://www.youtube.com/channel/UCiHNSlSXqugAzlgviY7uxww,channel,,us:sd:3000005
+us:sd:0404230,Kyrene Elementary District,AZ,https://www.youtube.com/embed/live_stream?channel=UCXUZH8Tj97oBP7ZFUxmS_Kw,channel,,ca:csd:1001505 ca:csd:3509030 us:county:18149 us:place:1322304 us:place:2949070 us:place:3963954 us:sd:0200600 us:sd:0406300 us:sd:1807290 us:sd:2400660 us:sd:3404920 us:sd:3412600 us:sd:4841520 us:sd:5308040
+us:sd:2400660,Washington County Public Schools,MD,https://www.youtube.com/embed/live_stream?channel=UC0V2Q2OMv_TEBMlf34TEYgg,channel,,ca:csd:1001505 ca:csd:3509030 us:county:18149 us:place:1322304 us:place:2949070 us:place:3963954 us:sd:0200600 us:sd:0404230 us:sd:0406300 us:sd:1807290 us:sd:3404920 us:sd:3412600 us:sd:4841520 us:sd:5308040
+us:sd:3013050,Great Falls High School District,MT,https://youtu.be/jV4gKPPHTqg,single_video,us:sd:3013040,us:sd:3013040
+us:sd:1728200,New Trier Township High School District 203,IL,https://www.youtube.com/@ETHSWildkits,channel,,us:sd:1714490
+us:sd:2501920,Amherst-Pelham School District,MA,https://youtube.com/@arpstubechannel806?si=Pxewrcw7LAU4NTSQ,channel,,us:sd:2501890
+us:sd:3404920,Ewing Township School District,NJ,https://www.youtube.com/embed/live_stream?channel=UCk-qYMF42T2T8iG2FyV0iqQ,channel,,ca:csd:1001505 ca:csd:3509030 us:county:18149 us:place:1322304 us:place:2949070 us:place:3963954 us:sd:0200600 us:sd:0404230 us:sd:0406300 us:sd:1807290 us:sd:2400660 us:sd:3412600 us:sd:4841520 us:sd:5308040
+us:sd:2503540,Chelsea School District,MA,https://www.youtube.com/channel/UC795R5jmLF9kwv7Ot6kTREw/videos,channel,,us:place:2513205
+us:sd:4841520,Stephenville Independent School District,TX,https://www.youtube.com/embed/live_stream?channel=UCxn_HJIMM_TW8Y2y9BFMvuw,channel,,ca:csd:1001505 ca:csd:3509030 us:county:18149 us:place:1322304 us:place:2949070 us:place:3963954 us:sd:0200600 us:sd:0404230 us:sd:0406300 us:sd:1807290 us:sd:2400660 us:sd:3404920 us:sd:3412600 us:sd:5308040
+us:sd:3003330,Belgrade High School District,MT,https://www.youtube.com/channel/UCGoWXPMRyPApAKCjbmbyHXQ,channel,,us:sd:3003290
+us:sd:2512660,Westford School District,MA,https://www.youtube.com/@WestfordCAT,channel,us:cousub:2501776135,
+us:sd:0905190,Windham School District,CT,https://www.youtube.com/c/WindhamPublicSchools,channel,,us:cousub:0918086790
+us:sd:3412600,Passaic County Manchester Regional School District,NJ,https://www.youtube.com/embed/live_stream?channel=UCO73Ryngui-iqJzKKPClFUQ,channel,,ca:csd:1001505 ca:csd:3509030 us:county:18149 us:place:1322304 us:place:2949070 us:place:3963954 us:sd:0200600 us:sd:0404230 us:sd:0406300 us:sd:1807290 us:sd:2400660 us:sd:3404920 us:sd:4841520 us:sd:5308040
+us:sd:2506330,Hopkinton School District,MA,https://www.youtube.com/user/HCAMtv/featured,channel,,us:cousub:2501731085
+us:sd:3016200,Laurel Elementary School District,MT,https://www.youtube.com/@laurelpublicschools,channel,,us:sd:3016230
+us:sd:0625150,Modesto City High School District,CA,https://www.youtube.com/channel/UC6RHJCeKy8rDxRHyRUPVJIw,channel,,us:sd:0625130
+us:sd:0902400,Meriden School District,CT,https://www.youtube.com/embed/2K6194mhOds,single_video,,us:place:0946450
+us:sd:0630250,Petaluma Joint Union High School District,CA,https://www.youtube.com/embed/videoseries?list=PLYoZKUi9DgsYL5-KI_QA69jQa-AJeuouC,playlist,,us:sd:0630230
+us:sd:0630250,Petaluma Joint Union High School District,CA,https://www.youtube.com/channel/UCVyvDOp3MPF0ynhxZAIpsew/featured,channel,,us:sd:0630230
+us:sd:2307320,Lewiston,ME,https://www.youtube.com/@lewistonpublicschoolsmedia3804/streams,channel,us:place:2338740,
+us:sd:0900270,Bethel School District,CT,https://www.youtube.com/@Bethel-ctGov,channel,us:cousub:0919004720,us:cousub:0919004720
+us:sd:0900270,Bethel School District,CT,https://www.youtube.com/channel/UCnm2GREVYVezvuoayA-gtZQ,channel,,us:cousub:0919004720
+us:sd:2512810,Westwood School District,MA,https://www.youtube.com/c/WestwoodMediaCenterProgramming,channel,us:cousub:2502178690,
+us:sd:1201890,Union County School District,FL,https://www.youtube.com/channel/UCf4SsugKwHEOKyFHzooIonQ,channel,,us:county:12125
+us:sd:3403750,Delaware Valley Regional School District,NJ,https://www.youtube.com/@DelValTVMedia,channel,,us:place:3446260 us:sd:3405700
+us:sd:2102040,Fort Thomas Independent School District,KY,https://www.youtube.com/@HHSFilmAndBroadcast,channel,us:place:2128594,
+us:sd:3005910,Cascade High School District,MT,https://youtu.be/RUzKlZYSUj8,single_video,us:sd:3005880,us:sd:3005880
+us:sd:3303660,Haverhill Cooperative School District,NH,https://www.youtube.com/@SAU23NH,channel,,us:sd:3301710
+us:sd:3027840,Whitehall High School District,MT,https://youtube.com/@whitehallmtschooldistrict?si=-cP94uWG0PpAwd76,channel,us:sd:3027810,us:sd:3027810
+us:sd:0406300,Phoenix Elementary District,AZ,https://www.youtube.com/embed/live_stream?channel=UCbR3KvWnnwvKRqC3cle4fDA,channel,,ca:csd:1001505 ca:csd:3509030 us:county:18149 us:place:1322304 us:place:2949070 us:place:3963954 us:sd:0200600 us:sd:0404230 us:sd:1807290 us:sd:2400660 us:sd:3404920 us:sd:3412600 us:sd:4841520 us:sd:5308040
+us:sd:3904408,Winton Woods City School District,OH,https://www.youtube.com/user/waycrossCM,channel,,us:cousub:3906174121
+us:sd:5507650,Lake Geneva-Genoa City Union High School District,WI,https://www.youtube.com/channel/UCWlv2sjnBdbJSph8fzcWkDQ,channel,,us:sd:5507620
+us:sd:2507410,Masconomet School District,MA,https://www.youtube.com/@salemaccesstv-education8198,channel,us:sd:2510380,
+us:sd:3021090,Polson High School District,MT,https://www.youtube.com/embed/hdRpJhTVTp8?si=3LFPPKjqosNXRyDk,single_video,,us:sd:3021060
+us:sd:5502580,Clayton School District,WI,https://www.youtube.com/@GlenwoodCitySchoolDistrict/streams,channel,,us:sd:5505520
+us:sd:3004860,Powder River County High School District,MT,https://www.youtube.com/watch?v=9ORJpR718v0,single_video,,us:sd:3000006
+us:sd:3005610,Carter County High School District,MT,https://www.youtube.com/@ekalakapublicschools,channel,,us:sd:3009670
+us:sd:3812930,Milnor Public School District 2,ND,https://www.youtube.com/c/YourLiveEvent/featured,channel,,us:sd:3808710
+us:sd:1914730,Iowa Falls Community School District,IA,https://www.youtube.com/@IowaFallsAldenSchools,channel,,us:sd:1900032
+us:sd:3028620,Wolf Point High School District,MT,https://www.youtube.com/@wpsdwolves,channel,,us:sd:3028590
+us:sd:3405550,Fredon Township School District,NJ,https://youtube.com/@kittatinnyregionalhighscho4966?si=AHi5xLLDZFpZLzjm,channel,us:sd:3408060,us:sd:3408060
+us:sd:3023910,Shelby High School District,MT,https://www.youtube.com/watch?v=q8QyktiexA8&list=PLVDKtDT0KefQxW_q8_vQt3oPQ4b7xZeUP&index=8,playlist,,us:sd:3023900
+us:sd:4674520,Viborg Hurley School District 60-6,SD,https://www.youtube.com/channel/UCVc3920dOz8VU0qfX0IH_Dw/live,channel,,us:place:4667020
+us:sd:3015260,Joliet High School District,MT,https://www.youtube.com/@jolietpublicschoolsstreami6968,channel,,us:sd:3015200
+us:sd:3010170,Fairfield High School District,MT,https://www.youtube.com/@FairfieldSD21,channel,,us:sd:3010140
+us:sd:3006810,Circle High School District,MT,https://youtu.be/uIp20DWaRjU,single_video,,us:sd:3006790
+us:sd:4700900,Cumberland County School District,TN,https://www.youtube.com/watch?v=I2CzNqIa0_g,single_video,,us:county:47035
+us:sd:4649650,Mount Vernon School District 17-3,SD,https://www.youtube.com/@mvptitans9941,channel,,us:sd:4655710
+us:sd:4622560,Eureka School District 44-1,SD,https://www.youtube.com/@redfieldpheasantslive5652,channel,,us:sd:4660450
+us:sd:3005310,Butte High School District,MT,https://youtu.be/5FQY6JO-_Uk,single_video,,us:sd:3005280
+us:sd:3004500,Box Elder High School District,MT,https://www.youtube.com/channel/UCKlFSHKbQH86Ii0oHV6kUbQ/videos?view_as=subscriber,channel,,us:sd:3004440
+us:sd:3407650,Interlaken Borough School District,NJ,https://youtu.be/28qi2WIbM0s,single_video,,us:place:3434200
+us:sd:2308500,Mount Desert Community School District,ME,https://www.youtube.com/@mdirssaos91,channel,,us:sd:2302850
+us:sd:3013590,Havre High School District,MT,https://www.youtube.com/@HavrePublicSchools16A,channel,,us:sd:3013560
+us:sd:1305220,Twiggs County School District,GA,https://www.youtube.com/channel/UCqwu9YEYeDpjFAWJzlgdj1w,channel,,us:county:13289
+us:sd:5100720,Charles City County Public Schools,VA,https://www.youtube.com/@charlescitycountyvacommuni9488/videos,channel,us:county:51036,us:county:51036
+us:place:2431525,Garrett Park town,MD,https://www.youtube.com/@MontgomeryMunicipalCable,channel,us:place:2416620,us:place:2481675
+us:cousub:3402359280,Plainsboro township,NJ,https://www.youtube.com/watch?v=y_zJg-XLde0,single_video,,us:cousub:3403905320
+us:county:22015,Bossier Parish,Louisiana,https://www.youtube.com/@BossierCityParishMPC,channel,us:place:2208920,
+us:sd:3306450,Stratford School District,New Hampshire,https://www.youtube.com/watch?v=gjBzSormFoE,single_video,,us:sd:3305400
+ca:csd:4704003,Val Marie No. 17,Saskatchewan,https://www.youtube.com/watch?v=t5sU7BM_7-A,single_video,,ca:csd:4704002
+us:place:1852704,New Carlisle town,Indiana,https://www.youtube.com/@cityofnewcarlisle,channel,us:place:3954334,
+ca:csd:4715008,Humboldt,Saskatchewan,https://www.youtube.com/@CityofHumboldt,channel,unknown,
+us:place:0229180,Golovin city,Alaska,https://www.youtube.com/channel/UC7R_SI65b92ktfqebcxNh7g,channel,,us:place:0219060
+us:place:1376168,Thomaston city,GA,https://www.youtube.com/@T-USchools,channel,,us:sd:1305280
+us:place:1901135,Algona city,Iowa,https://www.youtube.com/@AHSBroadcasting/videos,channel,rtr:unknown:www.algonaiowa.gov,us:sd:1903360
+us:cousub:2615905160,Bangor Township,Michigan,https://www.youtube.com/channel/UCA-YlUJPurcVKPj6xTaoePg,channel,,us:cousub:2615984820
+us:place:4801576,Alamo city,Texas,https://www.youtube.com/@CityofAlamoRGV,channel,unknown,
+us:place:3453280,North Plainfield borough,New Jersey,https://www.youtube.com/@NorthPlainfieldSchools,channel,,us:sd:3411640
+us:county:47153,Sequatchie County,TN,https://m.youtube.com/c/btcfiber,channel,rtr:unknown:sequatchiecountytn.gov,
+us:county:01117,Shelby County,AL,https://www.youtube.com/@shelbyalschools,channel,,us:sd:0103030
+us:county:47035,Cumberland County,TN,https://www.youtube.com/watch?v=I2CzNqIa0_g,single_video,,us:sd:4700900
+us:county:01067,Henry County,AL,https://www.youtube.com/@henrycountyschooldistrict,channel,,us:sd:0101740
+us:county:40005,Atoka County,OK,https://www.youtube.com/@CityofAtoka/streams,channel,,us:place:4003300
+us:cousub:2614710820,Brockway Township,Michigan,https://www.youtube.com/watch?v=a7pq3eRZIhA&list=UUvA7S5vHfE4ewWgrQ0f1dUQ,playlist,,us:county:26147
+us:sd:2930900,West Nodaway County R-I School District,Missouri,https://www.youtube.com/channel/UCBmwzQnSoj9b6HzNmFrg_yw/,channel,,us:cousub:1711100698
+us:sd:1735770,Selmaville Community Consolidated School District 10,Illinois,https://www.youtube.com/channel/UCZanXd5Ec2T-bydMGz_b2Lw,channel,,us:sd:1720250
+us:sd:0639600,Traver Joint Elementary School District,California,https://www.youtube.com/channel/UC7OlV21GxDCDUTQKb1oH-lA,channel,,rtr:us:ca:tulare-county-office-of-education
+us:place:3130345,Malcolm village,Nebraska,https://www.youtube.com/channel/UCGKwS-hZQFZIlggQEwQAq4g,channel,,us:place:3146380
+us:place:3146380,Sprague village,Nebraska,https://www.youtube.com/channel/UCGKwS-hZQFZIlggQEwQAq4g,channel,,us:place:3130345
+us:place:1921900,Doon city,Iowa,https://www.youtube.com/playlist?list=PLcBKGRtPYdRAEVuu8J19uIcI_V-e9-5d0,playlist,,us:place:1945795
+us:place:1237625,Lake Buena Vista city,Florida,https://www.youtube.com/watch?v=2fwmCv9NjJ0,single_video,,us:place:1204150
+us:place:1204150,Bay Lake city,Florida,https://www.youtube.com/watch?v=2fwmCv9NjJ0,single_video,,us:place:1237625
+us:place:1945795,Little Rock city,Iowa,https://www.youtube.com/playlist?list=PLcBKGRtPYdRAEVuu8J19uIcI_V-e9-5d0,playlist,,us:place:1921900
+us:place:0525780,Garland town,Arkansas,https://www.youtube.com/watch?v=3NZMa1daWLw,single_video,,us:county:05051
+us:cousub:3403905320,Berkeley Heights Township,New Jersey,https://www.youtube.com/watch?v=y_zJg-XLde0,single_video,,us:cousub:3402359280
+us:place:5450524,Madison city,West Virginia,https://www.youtube.com/channel/UCW84nM-EAuCsIO7jHRtnOwg,channel,,us:county:54015 us:place:5400748
+us:place:5400748,Albright town,West Virginia,https://www.youtube.com/channel/UCW84nM-EAuCsIO7jHRtnOwg,channel,,us:county:54015 us:place:5450524
+us:place:1205150,Belleair Shore town,Florida,https://www.youtube.com/watch?v=HhtlyTX49RE,single_video,,us:place:3710240
+us:cousub:2612569580,Rose Township,Michigan,https://youtu.be/bXdFvqz4ZxE,single_video,,us:place:2669680
+us:place:5085900,Woodstock village,Vermont,https://www.youtube.com/watch?v=hw-fjNK-rf4,single_video,,us:place:5048850
+us:cousub:0918086790,Windham,Connecticut,https://www.youtube.com/c/WindhamPublicSchools,channel,,us:sd:0905190
+ca:csd:5903011,Salmo,British Columbia,https://www.youtube.com/channel/UCyouyD3-wU1glqiOcshA87w,channel,,ca:csd:5905023
+us:county:37113,Macon County,NC,https://www.youtube.com/channel/UC59-D2PQ94Ax9NAfgyMgJKA/videos.html,channel,,us:place:3740540
+us:county:05051,Garland County,AR,https://www.youtube.com/playlist?list=PLChfXtMD0FN502Xw57ZCeS6KH9TcAAFOT,playlist,,us:place:0525780
+us:sd:3905006,Springfield Local School District,OH,https://www.youtube.com/channel/UC7aCNrXoQX4ldSaJDXhscVg,channel,,us:sd:3904837
+us:sd:2103090,Kenton County School District,KY,https://www.youtube.com/channel/UCoWFyJofFt2LlUbjRtRB_Yw,channel,,us:place:2173164
+us:sd:2103090,Kenton County School District,KY,https://www.youtube.com/watch?v=ElPrQSKDduc,single_video,,us:place:2173164
+us:sd:3609420,Dunkirk City School District,NY,https://www.youtube.com/watch?v=TJr2nIJQ6Ls,single_video,,us:sd:3606500
+us:sd:3410890,Mount Ephraim Borough School District,NJ,https://www.youtube.com/watch?v=v3nE7Fa1YHY&feature=youtu.be,single_video,us:sd:3406300,us:sd:3406300
+us:sd:4031770,Watonga Public Schools,OK,https://www.youtube.com/@wrightmedia3588/podcasts,channel,,us:sd:4000032
+us:sd:4600053,Sisseton School District 54-2,SD,https://www.youtube.com/playlist?list=PLCvVBOK6lIHvfhs3ofpxZe9p0xUL52UR9,playlist,,us:cousub:4609906820
+us:sd:3414550,Salem City School District,NJ,https://www.youtube.com/watch?v=NUowGmNRJVA,single_video,,us:sd:3400008 us:sd:3413770 us:sd:3417820
+us:sd:2311430,School Administrative District 37,ME,https://youtu.be/TZIPR8XATNU,single_video,,us:sd:2302980
+us:sd:2908320,Johnson County R-VII School District,MO,https://www.youtube.com/live/89XOn7XhTO8?si=Pg_BuWxPEdq5U3Q8,single_video,,us:sd:2915270
+us:sd:2004410,Caney Valley Unified School District 436,KS,https://www.youtube.com/channel/UCn20LNddZRb-5b3pdg82RLA,channel,,us:place:2010375
+us:sd:2918510,Liberal R-II School District,MO,https://www.youtube.com/watch?v=WbktVyxPzQ8,single_video,,us:sd:2929850
+us:sd:2915270,Pettis County R-V School District,MO,https://www.youtube.com/live/89XOn7XhTO8?si=Pg_BuWxPEdq5U3Q8,single_video,,us:sd:2908320
+us:sd:2310680,School Administrative District 14,ME,https://www.youtube.com/playlist?list=PLsSwR-6MUPutug8naKrv_gSJZnk2q-Bnv,playlist,,us:sd:2309240
+us:sd:2302980,Beddington,ME,https://youtu.be/TZIPR8XATNU,single_video,,us:sd:2311430
+us:sd:5507590,Ladysmith School District,WI,https://www.youtube.com/channel/UCNTdsim17YjSj-X_OBLQ4YA,channel,,us:sd:5506270
+us:sd:5507590,Ladysmith School District,WI,https://www.youtube.com/channel/UCAE_2HBWStzE66uFOjCAqbA,channel,,us:sd:5514220
+us:sd:2702730,Adrian Public School District,MN,https://www.youtube.com/watch?v=KDgfX6tgOCM,single_video,us:sd:2700107,us:sd:2700107 us:sd:2720670
+us:sd:3305400,Northumberland School District,NH,https://www.youtube.com/watch?v=gjBzSormFoE,single_video,,us:sd:3306450
+us:sd:0618160,"Igo, Ono, Platina Union Elementary School District",CA,https://www.youtube.com/channel/UC9b29ZirdVMxd_96Z3kth0w/,channel,,us:sd:0632040
+us:cousub:3603704726,Batavia town,New York,https://www.youtube.com/@geneseecountynygovernment8122,channel,,us:county:36037
+us:cousub:2608916400,Cleveland Township,Michigan,https://www.youtube.com/channel/UCNQTgIgcTedF2qB8floC1GQ,channel,,us:cousub:2608908440 us:cousub:2608925700 us:cousub:2608926000 us:cousub:2608942320 us:cousub:2608946820 us:cousub:2608974500 us:cousub:2608977620
+ca:cd:2458,Longueuil,Quebec,https://www.youtube.com/user/VilledeLongueuil,channel,,ca:csd:2458227
+us:place:1210725,Carrabelle city,Florida,https://www.youtube.com/watch?v=MiH4QyJWobo,single_video,,us:place:1221350
+us:cousub:2502357775,Rockland town,Massachusetts,https://www.youtube.com/@WRPSRockland,channel,us:sd:2510170,
+us:cousub:2502141690,Milton town,Massachusetts,https://www.youtube.com/@miltonaccesstv,channel,,us:sd:2507980
+us:cousub:2501731085,Hopkinton town,Massachusetts,https://www.youtube.com/hcamtv,channel,,us:sd:2506330
+us:cousub:2602111420,Buchanan Township,Michigan,https://www.youtube.com/channel/UCiNjecc6KfhmTE7clTIodVg,channel,,us:place:2611400
+ca:csd:4704002,Val Marie,Saskatchewan,https://www.youtube.com/watch?v=t5sU7BM_7-A,single_video,,ca:csd:4704003
+us:cousub:2608926000,Empire Township,Michigan,https://www.youtube.com/channel/UCNQTgIgcTedF2qB8floC1GQ/,channel,,us:cousub:2608908440 us:cousub:2608916400 us:cousub:2608925700 us:cousub:2608942320 us:cousub:2608946820 us:cousub:2608974500 us:cousub:2608977620
+us:state:34,State of New Jersey,New Jersey,https://www.youtube.com/user/NewJerseyGovernment,channel,,us:sd:3410170
+us:sd:2314130,York,Maine,https://youtube.com/@townofyork?si=IzSA3WxnQNAS-sYs,channel,,us:county:23031
+us:cousub:2502333220,Kingston town,Massachusetts,https://www.youtube.com/channel/UCD-GhKw6OnFswLeYGFCaREw,channel,,us:cousub:2502317895 us:cousub:2502352630 us:cousub:2502354310
+us:sd:2507980,Milton School District,Massachusetts,https://www.youtube.com/@miltonaccesstv,channel,,us:cousub:2502141690
+us:sd:3019500,Noxon High School District,Montana,https://www.youtube.com/@NoxonPublicSchools,channel,,us:sd:3000090
+us:sd:3000090,Noxon Elementary School District,Montana,https://www.youtube.com/@NoxonPublicSchools,channel,,us:sd:3019500
+us:sd:3025130,Centerville Elementary School District,Montana,https://www.youtube.com/watch?v=LK0bbu0y5AM,single_video,,us:sd:3025140
+us:sd:3009670,Ekalaka Elementary School District,Montana,https://www.youtube.com/@ekalakapublicschools,channel,,us:sd:3005610
+us:cousub:2616177800,Sylvan township,Michigan,https://www.youtube.com/@SylvanTownship/videos,channel,,us:cousub:2613377760
+us:sd:3000005,Helena Elementary School District,MT,https://www.youtube.com/channel/UCiHNSlSXqugAzlgviY7uxww,channel,,us:sd:3013830
+us:sd:3016230,Laurel High School District,MT,https://www.youtube.com/@laurelpublicschools,channel,,us:sd:3016200
+us:sd:3018570,Missoula Elementary School District,MT,https://www.youtube.com/channel/UCT33su4k_Qyn6rhGFywzZYA,channel,,us:sd:3018540
+us:sd:3021060,Polson Elementary School District,MT,https://www.youtube.com/embed/hdRpJhTVTp8?si=3LFPPKjqosNXRyDk,single_video,,us:sd:3021090
+us:sd:3025140,Centerville High School District,Montana,https://www.youtube.com/watch?v=LK0bbu0y5AM,single_video,,us:sd:3025130
+us:place:2636960,Hartford city,Michigan,https://www.youtube.com/@hartfordcityhall8530,channel,us:place:4627540,
+us:county:31003,Antelope County,Nebraska,https://www.youtube.com/channel/UCR9abI1lZzAZ6HwQXc-dLFQ,channel,,us:county:31057
+us:county:31057,Dundy County,Nebraska,https://www.youtube.com/channel/UCR9abI1lZzAZ6HwQXc-dLFQ,channel,,us:county:31003
+us:sd:3007860,Culbertson High School District,Montana,https://youtu.be/c57I2cw3PmE,single_video,us:sd:3007830,us:sd:3007830
+us:place:4820152,Devine city,Texas,https://www.youtube.com/@devinenews7472,channel,us:sd:4816950,
+rtr:ca:nb:five-rivers,Five Rivers,New Brunswick,https://www.youtube.com/@MunicipalityofFiveRivers,channel,rtr:unknown:5-rivers.ca,
+rtr:us:tx:medina-county-emergency-services-district-4,Medina County Emergency Services District #4,Texas,https://www.youtube.com/watch?v=XHOmBV4js_E,single_video,,rtr:us:tx:medina-county-emergency-services-district-1
+rtr:us:tx:medina-county-emergency-services-district-1,Medina County Emergency Services District #1,Texas,https://www.youtube.com/watch?v=XHOmBV4js_E,single_video,,rtr:us:tx:medina-county-emergency-services-district-4
+us:place:3726740,Godwin town,North Carolina,https://www.youtube.com/watch?v=VIDEO_ID_HERE,single_video,,us:place:3635672
+us:cousub:3601913750,Champlain town,New York,https://www.youtube.com/@TownofChamplainNY,channel,,us:place:3613739
+us:cousub:3608912342,Canton town,New York,https://www.youtube.com/@cantonvillagetownyoutube9253,channel,us:place:3612331,
+us:cousub:3905749336,Miami township,OH,https://www.youtube.com/@YellowSpringsCommunityAccess,channel,us:place:3986940,
+us:county:37027,Caldwell County,NC,https://www.youtube.com/channel/UCOsX-YDt65IPLOO2t3Qxk7g/videos,channel,,us:place:3732980
+us:cousub:0916086440,Winchester,CT,https://www.youtube.com/@Winchester_CT,channel,us:sd:0905160,
+us:cousub:0911070550,Southington,CT,https://www.youtube.com/@townofsouthington7646,channel,us:sd:0904230,
+us:place:2203985,Baker city,LA,https://www.youtube.com/@BakerForward,channel,rtr:us:la:east-baton-rouge-recreation-and-park-commission,
