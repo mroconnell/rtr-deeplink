@@ -246,6 +246,9 @@ YOUTUBE_ONLY_LANES = ("captions", "audio", "leads")
 LEADS_QUEUE_CSV = DEFAULT_STATE_DIR / "leads_queue.csv"
 LEADS_PROGRESS_PATH = DEFAULT_STATE_DIR / "leads_progress.json"
 LEADS_RESULTS_PATH = DEFAULT_STATE_DIR / "leads_results.jsonl"
+# WO-2066: leads to read again, in the repo so the drip Mac gets it by its
+# own hourly update. See leads_retry_rows().
+LEADS_RETRY_CSV = Path(__file__).resolve().parent / "youtube_leads_retry.csv"
 LOCAL_LEADS_QUEUE_BUFFER = REPO_ROOT / "scripts" / "tier3_leads_new_lines.local.txt"
 # WO-2063: Ryan counts a government whose newest meeting is older than this as
 # uncovered.
@@ -1701,6 +1704,21 @@ def title_day(title: Optional[str]) -> Optional[str]:
     day = _parse_meeting_date_from_title(title)
     if day:
         return day
+    # WO-2066: "12.14.26", "09 09 26" and "20211018", which that parser
+    # leaves alone.
+    for pattern, order in (
+        (r"(?<!\d)(\d{1,2})([. ])(\d{1,2})\2(\d{2})(?!\d)", (4, 1, 3)),
+        (r"(?<!\d)(20\d\d)(\d\d)(\d\d)(?!\d)", (1, 2, 3)),
+    ):
+        m = re.search(pattern, title or "")
+        if m:
+            year, month, dom = (int(m.group(i)) for i in order)
+            try:
+                found = date(year % 100 + 2000, month, dom)
+            except ValueError:
+                continue
+            if found.year <= date.today().year + 1:
+                return found.isoformat()
     years = re.findall(r"(?<!\d)(20\d\d)(?!\d)", title or "")
     return f"{max(years)}-12-31" if years else None
 
@@ -1796,6 +1814,38 @@ async def fetch_leads_index(
         after = body.get("next_after_id")
         if not after:
             return index
+
+
+def worth_another_try(fed_result: Optional[str]) -> bool:
+    """WO-2066: a video the drip handled but the site never judged. Before
+    WO-1176 a line was refused as [NO-OWNER] when the feeder did not know its
+    government; a lead always names one now. "ingest failed (5xx)" means the
+    site was down."""
+    r = fed_result or ""
+    return r.startswith("[NO-OWNER]") or bool(
+        re.match(r"\[FAIL\].*\(ingest failed \(5\d\d\)", r, re.S)
+    )
+
+
+def leads_retry_rows(rows: List[dict]) -> List[dict]:
+    """WO-2066: scripts/youtube_leads_retry.csv as leads. Each line names a
+    lead (`gov_id`, `lead_url`) and the address to read this time
+    (`read_url`, often the same channel's Live tab). The rest of the lead
+    (source, kind) comes from the queue file. A lead no longer in that file
+    was taken out on purpose, so its retry is left out too."""
+    import csv
+
+    if not LEADS_RETRY_CSV.exists():
+        return []
+    leads = {((r.get("gov_id") or "").strip(), r["channel_url"]): r for r in rows}
+    out = []
+    with LEADS_RETRY_CSV.open(newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(line for line in f if not line.startswith("#")):
+            lead = leads.get((r["gov_id"], r["lead_url"]))
+            if lead is not None:
+                key = f"{r['gov_id']}|{r['read_url']}"
+                out.append({**lead, "channel_url": r["read_url"], "retry_key": key})
+    return out
 
 
 def waiting_lead_picks(fed: Collection[str]) -> Tuple[set, set]:
@@ -3046,8 +3096,11 @@ class Drip:
             return "not a single video", None
         fed = self.state.data["fed"]
         key = _dedupe_key(url)
-        if url in fed or any(_dedupe_key(u) == key for u in fed):
+        tried = [u for u in fed if u == url or _dedupe_key(u) == key]
+        if any(not worth_another_try(fed[u]) for u in tried):
             return "already tried", None
+        for u in tried:  # else the feed lane would never take it again
+            del fed[u]
         if key in waiting_lead_picks(fed)[1]:
             return "already waiting", None
         override = None
@@ -3796,6 +3849,27 @@ class Drip:
         self._audio_requests_cache = (now, pages)
         return pages
 
+    def _retry_skips(self) -> Callable[[str, str], bool]:
+        """WO-2066: the videos a retry passes over: a title dated over 2
+        years ago, or a video already tried (unless worth_another_try())."""
+        from app.platforms.queue_probe import _dedupe_key
+
+        tried = {
+            _dedupe_key(u)
+            for u, result in self.state.data["fed"].items()
+            if not worth_another_try(result)
+        }
+
+        def skip(video_id: str, title: str) -> bool:
+            day = title_day(title)
+            if day and (date.today() - date.fromisoformat(day)).days > (
+                LEADS_COVERED_DAYS
+            ):
+                return True
+            return _dedupe_key(f"https://www.youtube.com/watch?v={video_id}") in tried
+
+        return skip
+
     async def lane_leads(
         self, session: aiohttp.ClientSession
     ) -> Tuple[bool, Optional[float]]:
@@ -3808,7 +3882,12 @@ class Drip:
         years old, or while one of its picks waits in the leads buffer or the
         queue. A refused, failed, misfiled or old pick leaves it open, so its
         next lead is tried. `passed_govs` in leads_progress.json is rewritten
-        from the Archive every turn, so wrong entries reopen by themselves."""
+        from the Archive every turn, so wrong entries reopen by themselves.
+
+        WO-2066: once no new lead is left, the lines of
+        scripts/youtube_leads_retry.csv get one turn each, under the same
+        rules (`done_retries` in leads_progress.json). A retry passes over
+        meetings over 2 years old and videos already tried."""
         import csv
         import json
 
@@ -3821,6 +3900,7 @@ class Drip:
         if LEADS_PROGRESS_PATH.exists():
             progress = json.loads(LEADS_PROGRESS_PATH.read_text())
         done = set(progress["done_urls"])
+        done_retries = set(progress.get("done_retries") or [])
         index = await self._read_leads_index(session)
         if index is None:
             self._wait_notes["leads"] = "the Archive's page list could not be read"
@@ -3833,8 +3913,12 @@ class Drip:
         row = next(
             (
                 r
-                for r in rows
-                if r["channel_url"] not in done
+                for r in rows + leads_retry_rows(rows)
+                if (
+                    r["retry_key"] not in done_retries
+                    if "retry_key" in r
+                    else r["channel_url"] not in done
+                )
                 and not index.covered(r.get("gov_id"))
                 and index.gov_key(r.get("gov_id")) not in waiting_govs
                 and not self.state.is_deferred(f"leads|{r['channel_url']}")
@@ -3845,6 +3929,9 @@ class Drip:
             return False, None
         self.current_item = f"leads|{row['channel_url']}"
 
+        retry_key = row.get("retry_key")
+        extra = {"skip_video": self._retry_skips()} if retry_key else {}
+
         # WO-1990: in a thread, so Whisper and the other lanes' bookkeeping
         # are not frozen; a second YouTube fetch waits for its own gap.
         verdict = await asyncio.to_thread(
@@ -3852,6 +3939,7 @@ class Drip:
             row,
             None if self.dry_run else self._gate_sleep,
             partial(index.other_owners, row.get("gov_id")),
+            **extra,
         )
 
         if verdict.verdict == "needs-human" and "block signature" in verdict.reason:
@@ -3867,7 +3955,10 @@ class Drip:
 
         override = None
         add_result = None
-        done.add(row["channel_url"])
+        if retry_key:
+            done_retries.add(retry_key)
+        else:
+            done.add(row["channel_url"])
         if verdict.verdict == "pass" and verdict.picked_video_url:
             gid = (row.get("gov_id") or "").strip()
             # Before the progress write: a stop in the middle redoes the row.
@@ -3884,7 +3975,13 @@ class Drip:
         }
         LEADS_PROGRESS_PATH.parent.mkdir(parents=True, exist_ok=True)
         LEADS_PROGRESS_PATH.write_text(
-            json.dumps({"done_urls": sorted(done), "passed_govs": sorted(passed_govs)})
+            json.dumps(
+                {
+                    "done_urls": sorted(done),
+                    "passed_govs": sorted(passed_govs),
+                    "done_retries": sorted(done_retries),
+                }
+            )
         )
         with LEADS_RESULTS_PATH.open("a", encoding="utf-8") as f:
             f.write(
@@ -3900,6 +3997,7 @@ class Drip:
                         "picked_title": verdict.picked_title,
                         "identity_tier": verdict.identity_tier,
                         "add_result": add_result,
+                        "retry": bool(retry_key),
                         "checked_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
                     }
                 )

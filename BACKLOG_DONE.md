@@ -9,6 +9,39 @@
 **Governments added** to `curated_governments.csv` (Ryan, chat, 2026-12-28), for eight pages filed under the wrong government: Indiana Bail and Release Commission, North Carolina Wildlife Resources Commission, New York State Advisory Council on Procurement Lobbying, South Dakota Board of Education Standards, Washington State Water Supply Availability Committee, Lakehead Rural Planning Board (ON), Bettsville Local School District (OH). The Bettsville video's pin moved from the village to the district.
 
 **Not done.** The pages (14916, 15947, 14935, 15099, 15634, 15751, 15869, 9831) can be moved only after the Archive service runs this commit.
+## [Done 2026-12-28] WO-2066: 296 governments whose drip lead gave no usable page get one more read
+
+**Why.** WO-2063 reopened 401 governments. 336 of them had no untried lead, so
+nothing would have happened to them.
+
+**What was found.** A channel lead without a tab in its address reads only the
+channel's uploads. Current meetings are often under the Live tab. Of the 181
+governments whose page is over 2 years old, 180 never had a Live tab read. In
+the drip's own results, 2 of 76 dated picks from a Live tab were over 2 years
+old, against 132 of 656 from channels without a tab.
+
+54 more picks were refused as `[NO-OWNER]`, most on 2026-09-25 and 26, before
+a line's own `gov_id` counted. The drip would have called them "already tried".
+
+**What was built.** `scripts/youtube_leads_retry.csv` and
+`leads_retry_rows()`; the rules are in `docs/YOUTUBE_DRIP_RUNBOOK.md`. Also:
+a playlist filed as a channel is read as a playlist (it was read at
+`/playlist/videos`, which does not exist; 35 leads), and `title_day()` reads
+"12.14.26", "09 09 26" and "20211018".
+
+**The 336** (`reports/wo2066_leads_retry/governments.csv` has each one):
+
+| What happens | Count of 336 |
+|---|---|
+| Read again | 296 |
+| Needs a new lead: one video, channel not known | 23 |
+| Left out: lead on hold, taken off the list, or a template video | 13 |
+| Already covered once the title's date is read | 3 |
+| Government id not in the registry (Plessisville, QC) | 1 |
+
+**Limits.** No YouTube request was made, so how many of the 296 give a page is
+not known. A long playlist that lists its oldest videos first may show only
+old ones, since 8 are read.
 
 ## [Done 2026-12-28] WO-2065: filing rules for 76 sites used by one government
 

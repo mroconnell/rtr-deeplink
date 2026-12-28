@@ -587,6 +587,25 @@ video". A `pass` there means the pick was good, not that a page exists.
 `needs-human` now also covers a pick that may be another government's; the
 reason says why (`scripts/youtube_leads_owner.py`).
 
+## Leads lane: reading a lead again (WO-2066)
+
+`scripts/youtube_leads_retry.csv` lists leads to read once more. It is in the
+repo, so the drip Mac gets it with its own hourly update; `done_urls` needs no
+edit and the drip need not stop.
+
+- `gov_id` and `lead_url` name a lead in `leads_queue.csv`. `read_url` is the
+  address to read this time. A lead no longer in the queue file is left out.
+- Retries come after every new lead. A government the Archive covers, or with
+  a pick waiting, is passed over, so a second line of the same government is
+  used only when the first gave no page.
+- A retry ignores a video whose title is dated over 2 years ago and a video
+  already tried. A video refused as `[NO-OWNER]`, or that failed because the
+  site was down (`ingest failed (5xx)`), may be tried again.
+- Finished lines are in `done_retries` in `leads_progress.json`, as
+  `gov_id|read_url`. Results are in `leads_results.jsonl` with `"retry": true`.
+- To read a lead again, add a line with a `read_url` not listed for that
+  government yet.
+
 ## Leads lane: where the identity guard reads (WO-1178)
 
 The leads lane's "linked from the government's own site" credit refuses
