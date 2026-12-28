@@ -564,6 +564,29 @@ work it spent running a job or waiting out the gap after a start.
 --no-self-update                           WO-2047: no hourly fetch, no worktree update, no restart on new code (on by default; off with --once and --dry-run)
 ```
 
+## Leads lane: when a government is passed (WO-2063)
+
+A government is passed when the Archive has a page under its `gov_id` with a
+meeting under 2 years old. The lane reads that from the Archive (at start,
+every 12 hours, and after each page it adds), not from its own verdicts:
+
+- `passed_govs` in `leads_progress.json` is rewritten on every lead. Editing
+  it has no effect. `done_urls` still says which leads were tried.
+- A refused, failed, old or misfiled pick leaves the government open, so its
+  next lead is tried. A lead already in `done_urls` is not tried again; take
+  its address out of `done_urls` (drip stopped) to retry it.
+- While a pick waits in the leads buffer or the queue, that government's
+  other leads wait.
+- If the Archive's list was never read and the Archive does not answer, the
+  lane waits; the log says so and it tries again after 15 minutes.
+
+Each row of `leads_results.jsonl` has `add_result`: the add's own answer,
+"waiting in the queue", "already waiting", "already tried" or "not a single
+video". A `pass` there means the pick was good, not that a page exists.
+
+`needs-human` now also covers a pick that may be another government's; the
+reason says why (`scripts/youtube_leads_owner.py`).
+
 ## Leads lane: where the identity guard reads (WO-1178)
 
 The leads lane's "linked from the government's own site" credit refuses

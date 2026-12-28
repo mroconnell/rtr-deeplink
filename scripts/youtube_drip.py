@@ -43,7 +43,9 @@ the daily launchd burst was blocked within 9-38 pages every morning):
 leads     (WO-1027) one channel from the leads file per turn. A video that
             looks like a meeting is added as a page on the next turn
             (WO-1991); if that cannot finish, its line is buffered for the
-            queue instead.
+            queue instead. WO-2063: a government is passed only when the
+            Archive has a page under its gov_id with a meeting under 2 years
+            old; until then its other leads are tried, one at a time.
 
 A "page needs to be reloaded" error from yt-dlp never consumes a line or a
 lead (WO-1991).
@@ -161,6 +163,7 @@ import sys
 import threading
 import time
 from datetime import date, datetime
+from functools import partial
 from pathlib import Path
 from typing import Callable, Collection, Dict, List, Optional, Tuple
 
@@ -244,6 +247,9 @@ LEADS_QUEUE_CSV = DEFAULT_STATE_DIR / "leads_queue.csv"
 LEADS_PROGRESS_PATH = DEFAULT_STATE_DIR / "leads_progress.json"
 LEADS_RESULTS_PATH = DEFAULT_STATE_DIR / "leads_results.jsonl"
 LOCAL_LEADS_QUEUE_BUFFER = REPO_ROOT / "scripts" / "tier3_leads_new_lines.local.txt"
+# WO-2063: Ryan counts a government whose newest meeting is older than this as
+# uncovered.
+LEADS_COVERED_DAYS = 730
 
 # WO-1997: Vimeo videos whose every path robots.txt disallows. The drip
 # appends to the local (gitignored) buffer while it runs and `advance` folds
@@ -1687,6 +1693,132 @@ def is_reload_error(text: str) -> bool:
 # --- the drip ---------------------------------------------------------------
 
 
+def title_day(title: Optional[str]) -> Optional[str]:
+    """The meeting date a title states, as YYYY-MM-DD. A title that gives
+    only a year ("5 mai 2020") counts as that year's last day."""
+    from app.platforms.youtube import _parse_meeting_date_from_title
+
+    day = _parse_meeting_date_from_title(title)
+    if day:
+        return day
+    years = re.findall(r"(?<!\d)(20\d\d)(?!\d)", title or "")
+    return f"{max(years)}-12-31" if years else None
+
+
+class LeadsIndex:
+    """WO-2063: what the leads lane needs to know about the Archive: the
+    newest meeting date per government, and which governments each YouTube
+    channel is filed under. Built from GET /internal/export/pages rows; no
+    YouTube request."""
+
+    def __init__(self) -> None:
+        self.read_at = time.time()
+        self.newest: Dict[str, str] = {}
+        self.owners: Dict[str, set] = {}
+        self.undated: Dict[str, set] = {}  # video key -> its governments
+
+    @staticmethod
+    def gov_key(gov_id: Optional[str]) -> Optional[str]:
+        """The id the Archive files this government under: a consolidated
+        city-county has two Census ids and one hub."""
+        from app.utils.gov_registry.registry import consolidated
+
+        gov = real_gov_id(gov_id)
+        return consolidated().get(gov, gov) if gov else None
+
+    def note_page(self, row: dict) -> None:
+        gov = self.gov_key(row.get("gov_id"))
+        if gov is None:
+            return
+        day = str(row.get("date") or "")[:10]
+        try:
+            date.fromisoformat(day)
+        except ValueError:
+            day = ""
+        # "" marks a page with no readable date: a page, but not proof of a
+        # meeting in the last 2 years.
+        self.newest[gov] = max(self.newest.get(gov, ""), day)
+        if not day and row.get("video_url"):
+            from app.platforms.queue_probe import _dedupe_key
+
+            self.undated.setdefault(_dedupe_key(row["video_url"]), set()).add(gov)
+        channel_id = (row.get("video_channel_id") or "").strip()
+        handle = (row.get("video_channel") or "").strip().lower()
+        for key in (channel_id, handle if handle.startswith("@") else ""):
+            if key:
+                self.owners.setdefault(key, set()).add(gov)
+
+    def date_from_title(self, video_url: Optional[str], title: Optional[str]) -> None:
+        """Dates an undated page from its video's own title. On 2026-12-28,
+        213 passed governments had one page with neither a date nor a title;
+        the drip's results log still has the title it picked."""
+        from app.platforms.queue_probe import _dedupe_key
+
+        govs = self.undated.get(_dedupe_key(video_url or ""))
+        day = title_day(title) if govs else None
+        for gov in govs or ():
+            self.newest[gov] = max(self.newest[gov], day or "")
+
+    def covered(self, gov_id: Optional[str]) -> bool:
+        day = self.newest.get(self.gov_key(gov_id) or "")
+        if not day:
+            return False
+        return (date.today() - date.fromisoformat(day)).days <= LEADS_COVERED_DAYS
+
+    def other_owners(
+        self, gov_id: Optional[str], channel_id: Optional[str], handle: Optional[str]
+    ) -> set:
+        found = self.owners.get((channel_id or "").strip(), set()) | self.owners.get(
+            (handle or "").strip().lower(), set()
+        )
+        return found - {self.gov_key(gov_id)}
+
+
+async def fetch_leads_index(
+    session: aiohttp.ClientSession, *, page_size: int = 500
+) -> LeadsIndex:
+    """Walks every Archive page once (light rows). Raises on any failure."""
+    from scripts import fetch_youtube_transcripts as fetch
+
+    index = LeadsIndex()
+    after = 0
+    while True:
+        async with session.get(
+            f"{fetch._base_url()}/internal/export/pages",
+            params={"after_id": after, "limit": page_size},
+            headers=fetch._headers(),
+            timeout=aiohttp.ClientTimeout(total=120),
+        ) as r:
+            r.raise_for_status()
+            body = await r.json()
+        for p in body.get("pages") or []:
+            index.note_page(p)
+        after = body.get("next_after_id")
+        if not after:
+            return index
+
+
+def waiting_lead_picks(fed: Collection[str]) -> Tuple[set, set]:
+    """WO-2063: (governments, video keys) of YouTube lines still waiting in
+    the leads buffer or the queue. A line the feed lane already handled
+    (`fed`) stays in the queue file until `advance`, and is not waiting."""
+    from app.platforms.queue_probe import _dedupe_key, parse_queue_entry
+
+    govs: set = set()
+    videos: set = set()
+    for path in (LOCAL_LEADS_QUEUE_BUFFER, QUEUE_FILE):
+        if not path.exists():
+            continue
+        for line, url, _src in youtube_queue_lines(path.read_text().splitlines()):
+            if url in fed or _classify_queue_url(url)[1] == "vimeo":
+                continue
+            videos.add(_dedupe_key(url))
+            gov = LeadsIndex.gov_key(parse_queue_entry(line).gov_id)
+            if gov:
+                govs.add(gov)
+    return govs, videos
+
+
 class Drip:
     def __init__(
         self,
@@ -1724,6 +1856,9 @@ class Drip:
         ] = None
         self._audio_coverage_failed_at = 0.0
         self.audio_coverage_path: Optional[Path] = None
+        # WO-2063: see LeadsIndex. In memory only; read again after a restart.
+        self._leads_index: Optional[LeadsIndex] = None
+        self._leads_index_failed_at = 0.0
         self._vimeo_tidied = False
         # WO-2035: times a lane said it could work again (the Vimeo gap), so
         # an idle tick sleeps until then rather than the full 15 minutes.
@@ -2828,7 +2963,7 @@ class Drip:
         slug = slug_from_page_url(result.split("->", 1)[-1].strip())
         if slug and slug not in self.state.data["prefer"]:
             self.state.data["prefer"].append(slug)
-        if slug and self.fed_pages_csv is not None:
+        if slug and (self.fed_pages_csv is not None or self._leads_index is not None):
             try:
                 export_row = await lookup_recent_page(session, slug) or {"slug": slug}
             except (
@@ -2836,6 +2971,15 @@ class Drip:
             ) as e:  # identity lookup is bookkeeping, never a reason to stop
                 logger.warning("identity lookup failed for %s: %s", slug, e)
                 export_row = {"slug": slug}
+            if self._leads_index is not None:
+                if export_row.get("gov_id"):
+                    self._leads_index.note_page(export_row)
+                else:
+                    # Added, but its page could not be read back: read the
+                    # whole list again before the next lead (WO-2063).
+                    self._leads_index = None
+            if self.fed_pages_csv is None:
+                return
             row = fed_page_row(
                 export_row,
                 queue_url=url,
@@ -2846,18 +2990,66 @@ class Drip:
             if row["needs_review"]:
                 self.state.bump("fed_needs_review")
 
+    async def _read_leads_index(
+        self, session: aiohttp.ClientSession
+    ) -> Optional[LeadsIndex]:
+        """WO-2063: the Archive list, at most VIMEO_COVERAGE_CACHE_SECONDS
+        old. None when it was never read and the Archive does not answer."""
+        now = time.time()
+        cached = self._leads_index
+        if cached is not None and now - cached.read_at < VIMEO_COVERAGE_CACHE_SECONDS:
+            return cached
+        if now - self._leads_index_failed_at < VIMEO_COVERAGE_RETRY_SECONDS:
+            return cached
+        try:
+            self._leads_index = await fetch_leads_index(session)
+        except Exception as e:
+            self._leads_index_failed_at = now
+            logger.warning(
+                "leads    could not read the Archive's page list (%s: %s)%s",
+                type(e).__name__,
+                str(e)[:160],
+                "; using the last one" if cached else "; this lane waits",
+            )
+            return cached
+        if LEADS_RESULTS_PATH.exists():
+            for line in LEADS_RESULTS_PATH.read_text(encoding="utf-8").splitlines():
+                try:
+                    pick = json.loads(line)
+                except ValueError:
+                    continue  # a line cut short by a stop
+                self._leads_index.date_from_title(
+                    pick.get("picked_video_url"), pick.get("picked_title")
+                )
+        logger.info(
+            "leads    Archive list read: %d governments, %d YouTube channels",
+            len(self._leads_index.newest),
+            len(self._leads_index.owners),
+        )
+        return self._leads_index
+
     async def _add_lead(
         self, session: aiohttp.ClientSession, url: str, gid: str
-    ) -> Optional[float]:
+    ) -> Tuple[str, Optional[float]]:
         """WO-1991 (Ryan, 2026-12-10): a lead's meeting becomes a page on the
         next YouTube turn instead of waiting on the list. Anything that does
         not finish goes to the local buffer, which `advance` folds into the
-        queue for the feed lane. Returns a sleep on a YouTube block."""
-        from app.platforms.queue_probe import append_queue_line
+        queue for the feed lane. Returns (what happened, a sleep on a YouTube
+        block or None). WO-2063: what happened is the add's own result line,
+        or "not a single video", "already tried", "already waiting" or
+        "waiting in the queue"; only the Archive says a page exists."""
+        from app.platforms.queue_probe import _dedupe_key, append_queue_line
         from scripts import feed_tier3_auto_transcription as feed
+        from scripts.youtube_leads_fetch import single_video_id
 
-        if url in self.state.data["fed"]:
-            return None
+        if single_video_id(url) is None:
+            return "not a single video", None
+        fed = self.state.data["fed"]
+        key = _dedupe_key(url)
+        if url in fed or any(_dedupe_key(u) == key for u in fed):
+            return "already tried", None
+        if key in waiting_lead_picks(fed)[1]:
+            return "already waiting", None
         override = None
         # Without a gov_id the add could only answer NO-OWNER.
         if gid and not self.dry_run:
@@ -2881,9 +3073,9 @@ class Drip:
                 result.startswith("[SKIP]") and not is_reload_error(result)
             ):
                 await self._record_add(session, url, None, result)
-                return None
+                return result[:200], None
         append_queue_line(url, gov_id=gid, queue_path=LOCAL_LEADS_QUEUE_BUFFER)
-        return override
+        return "waiting in the queue", override
 
     async def lane_feed(
         self, session: aiohttp.ClientSession
@@ -3609,7 +3801,14 @@ class Drip:
     ) -> Tuple[bool, Optional[float]]:
         """WO-1027: one row of youtube_channel_leads.csv per tick, Ryan's
         2026-09-25 hand-check spec (scripts/youtube_leads_fetch.py). A pass
-        is added as a page on the next turn (_add_lead())."""
+        is added as a page on the next turn (_add_lead()).
+
+        WO-2063: "passed" is read from the Archive, never from the verdict.
+        A government is skipped while it has a page with a meeting under 2
+        years old, or while one of its picks waits in the leads buffer or the
+        queue. A refused, failed, misfiled or old pick leaves it open, so its
+        next lead is tried. `passed_govs` in leads_progress.json is rewritten
+        from the Archive every turn, so wrong entries reopen by themselves."""
         import csv
         import json
 
@@ -3622,7 +3821,11 @@ class Drip:
         if LEADS_PROGRESS_PATH.exists():
             progress = json.loads(LEADS_PROGRESS_PATH.read_text())
         done = set(progress["done_urls"])
-        passed_govs = set(progress["passed_govs"])
+        index = await self._read_leads_index(session)
+        if index is None:
+            self._wait_notes["leads"] = "the Archive's page list could not be read"
+            return False, None
+        waiting_govs, _ = waiting_lead_picks(self.state.data["fed"])
 
         with LEADS_QUEUE_CSV.open(newline="", encoding="utf-8") as f:
             rows = list(csv.DictReader(line for line in f if not line.startswith("#")))
@@ -3632,7 +3835,8 @@ class Drip:
                 r
                 for r in rows
                 if r["channel_url"] not in done
-                and (r.get("gov_id") or "") not in passed_govs
+                and not index.covered(r.get("gov_id"))
+                and index.gov_key(r.get("gov_id")) not in waiting_govs
                 and not self.state.is_deferred(f"leads|{r['channel_url']}")
             ),
             None,
@@ -3644,7 +3848,10 @@ class Drip:
         # WO-1990: in a thread, so Whisper and the other lanes' bookkeeping
         # are not frozen; a second YouTube fetch waits for its own gap.
         verdict = await asyncio.to_thread(
-            process_row, row, None if self.dry_run else self._gate_sleep
+            process_row,
+            row,
+            None if self.dry_run else self._gate_sleep,
+            partial(index.other_owners, row.get("gov_id")),
         )
 
         if verdict.verdict == "needs-human" and "block signature" in verdict.reason:
@@ -3659,14 +3866,22 @@ class Drip:
             return True, None
 
         override = None
+        add_result = None
         done.add(row["channel_url"])
         if verdict.verdict == "pass" and verdict.picked_video_url:
             gid = (row.get("gov_id") or "").strip()
-            if gid:
-                passed_govs.add(gid)
             # Before the progress write: a stop in the middle redoes the row.
-            override = await self._add_lead(session, verdict.picked_video_url, gid)
+            add_result, override = await self._add_lead(
+                session, verdict.picked_video_url, gid
+            )
 
+            index.date_from_title(verdict.picked_video_url, verdict.picked_title)
+
+        # The add may have dropped the list so that it is read again.
+        index = self._leads_index or index
+        passed_govs = {
+            r["gov_id"] for r in rows if r.get("gov_id") and index.covered(r["gov_id"])
+        }
         LEADS_PROGRESS_PATH.parent.mkdir(parents=True, exist_ok=True)
         LEADS_PROGRESS_PATH.write_text(
             json.dumps({"done_urls": sorted(done), "passed_govs": sorted(passed_govs)})
@@ -3684,6 +3899,7 @@ class Drip:
                         "picked_video_url": verdict.picked_video_url,
                         "picked_title": verdict.picked_title,
                         "identity_tier": verdict.identity_tier,
+                        "add_result": add_result,
                         "checked_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
                     }
                 )

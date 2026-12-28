@@ -7,7 +7,9 @@ and reusable from either place.
 
 import re
 from dataclasses import dataclass
-from typing import Optional
+from typing import Callable, Optional
+
+from app.utils.title_identity import classify_title
 
 BODY_WORDS = (
     "council",
@@ -90,6 +92,25 @@ NON_MEETING_WORDS = (
     "award",
     "recognition ceremony",
     "job fair",
+    # WO-2063: real picks up to 2026-12-28 that were about a board, not a
+    # meeting of one ("D64 Board Profile: ...", "OSD Board Meeting Recap").
+    "profile",
+    "recap",
+    "appreciation",
+    "running for",
+    "what does",
+    "how to",
+    "get on board",
+    "meet the",
+    "about us",
+    "welcome back",
+    "recruitment",
+)
+
+# "Veterans Day Assembly", "8th Grade Awards Assembly", "PEP ASSEMBLY": an
+# event. Anchorage's "Assembly Meeting" is not.
+_EVENT_ASSEMBLY_RE = re.compile(
+    r"\b(?:awards?|pep|day|honou?rs?|student|school|end|grade) assembly\b"
 )
 
 SCHOOL_EVENT_WORDS = (
@@ -256,7 +277,21 @@ def assess_candidate(
         if _word_hit(t_low, w):
             return CandidateVerdict("not-a-meeting", f"matched non-meeting word {w!r}")
 
-    has_body = any(_word_hit(t_low, w) for w in BODY_WORDS)
+    if _EVENT_ASSEMBLY_RE.search(t_low):
+        return CandidateVerdict("not-a-meeting", "an event assembly, not a body")
+    # WO-2063: the repo's own title rules (tours, podcasts, candidates,
+    # student councils). They say False only for a clear non-meeting.
+    if classify_title(t).meeting is False:
+        return CandidateVerdict(
+            "not-a-meeting", "the title rules (title_identity.py) say not a meeting"
+        )
+
+    has_body = any(
+        _word_hit(t_low, w)
+        for w in BODY_WORDS
+        # no school district is governed by an "assembly"
+        if not (w == "assembly" and gov_kind == "school_district")
+    )
     has_date = bool(DATE_RE.search(t))
 
     if has_body and has_date:
@@ -283,14 +318,22 @@ def confidence_rank(cv: CandidateVerdict):
     return (1 if cv.has_body_word else 0) + (1 if cv.has_date else 0)
 
 
-def pick_best_meeting(candidates_with_titles, gov_kind):
+def pick_best_meeting(
+    candidates_with_titles,
+    gov_kind,
+    refuse: Optional[Callable[[str], Optional[str]]] = None,
+):
     """candidates_with_titles: list of (video_id, title, duration_s, playable).
     Returns (video_id, title, CandidateVerdict) for the highest-confidence
-    real meeting, or None if none of the given candidates is one."""
+    real meeting, or None if none of the given candidates is one.
+
+    `refuse(title)` (WO-2063) gives a reason a meeting may not be this
+    government's, or None. A refused meeting is passed over, so one shared
+    channel can still give the right government's meeting."""
     scored = []
     for vid, title, dur, playable in candidates_with_titles:
         cv = assess_candidate(title, gov_kind=gov_kind, playable=playable)
-        if cv.bucket == "meeting":
+        if cv.bucket == "meeting" and not (refuse and refuse(title)):
             scored.append((confidence_rank(cv), vid, title, cv))
     if not scored:
         return None

@@ -1,0 +1,402 @@
+gov_id,government,state,archive_has,newest_meeting,leads_not_tried_yet,picked_video_url
+us:place:0672520,Soledad city,CA,no page,,0,https://www.youtube.com/watch?v=mK97ehq_aoQ
+us:place:0682744,Villa Park city,CA,no page,,0,https://www.youtube.com/watch?v=cOLWYO3hpnA
+us:place:1224825,Freeport city,FL,no page,,0,https://www.youtube.com/watch?v=rdg6Z4cjxjg
+us:place:1300408,Acworth city,GA,no page,,0,https://www.youtube.com/watch?v=heuj_GdnPSs
+us:place:1360340,Perry city,GA,older than 2 years,2017-01-18,3,https://www.youtube.com/watch?v=pDymLtDoIfw
+us:place:1373256,Statesboro city,GA,no page,,2,https://www.youtube.com/watch?v=GCCvqhWdrWk
+us:place:1709980,Burr Ridge village,IL,no page,,0,https://www.youtube.com/watch?v=DvvWqLb7ReI
+us:place:1779267,Wauconda village,IL,no page,,0,https://www.youtube.com/watch?v=LV5BoAIzLh0
+us:place:1829898,Greenwood city,IN,no page,,0,https://www.youtube.com/watch?v=_vf--PYpspw
+us:place:1879208,Vincennes city,IN,no page,,0,https://www.youtube.com/watch?v=PNWBW7NVAR8
+us:place:1868220,Schererville town,IN,no page,,0,https://www.youtube.com/watch?v=0ltAh81UmRY
+us:place:1911080,Carroll city,IA,older than 2 years,2023-11-14,0,https://www.youtube.com/watch?v=Fs4BY429xzE
+us:place:1914520,Clive city,IA,no page,,0,https://www.youtube.com/watch?v=5E3Kru4kkPY
+us:place:2639800,Hudsonville city,MI,no page,,0,https://www.youtube.com/watch?v=6XG0chMkipU
+us:place:2634160,Grandville city,MI,no page,,0,https://www.youtube.com/watch?v=ufDXTXTLWnk
+us:place:2681540,Utica city,MI,no page,,0,https://www.youtube.com/watch?v=Y7-KHwTFMBk
+us:place:2646040,Lapeer city,MI,no page,,0,https://www.youtube.com/watch?v=p1ErOBR_K2g
+us:place:2744476,Mound city,MN,no page,,0,https://www.youtube.com/watch?v=zlzCd6HrlaI
+us:place:3418490,Dunellen borough,NJ,no page,,0,https://www.youtube.com/watch?v=4X3GBhFnEmE
+us:place:3425200,Freehold borough,NJ,no page,,0,https://www.youtube.com/watch?v=JL44LY1SHUQ
+us:place:3559260,Portales city,NM,no page,,0,https://www.youtube.com/watch?v=ci8_VOWfmEg
+us:place:3475620,Ventnor City city,NJ,no page,,0,https://www.youtube.com/watch?v=M6AVaBMIUZA
+us:county:36039,Greene County,NY,no page,,0,https://www.youtube.com/watch?v=rMU8NyDLuCQ
+us:place:3749800,Oxford city,NC,no page,,0,https://www.youtube.com/watch?v=2TSsKH2_iIg
+us:county:37111,McDowell County,NC,no page,,1,https://www.youtube.com/watch?v=cx8u6s_DGCc
+us:place:3452950,Northfield city,NJ,no page,,0,https://www.youtube.com/watch?v=WiyROSvq3mI
+us:place:3918350,Conneaut city,OH,no page,,0,https://www.youtube.com/watch?v=WG9eOoEq3bA
+us:place:3949098,Mentor-on-the-Lake city,OH,no page,,0,https://www.youtube.com/watch?v=VtFdxxPQid4
+us:place:3956966,North Ridgeville city,OH,no page,,0,https://www.youtube.com/watch?v=4vyTUk50Kz4
+us:place:3973446,South Lebanon village,OH,no page,,0,https://www.youtube.com/watch?v=8gq8YPEJ3T8
+ca:csd:3549032,Parry Sound,ON,no page,,0,https://www.youtube.com/watch?v=xPwLcoKNZjk
+ca:csd:2466058,Côte-Saint-Luc,QC,no page,,0,https://www.youtube.com/watch?v=Zn5Iun3KD5E
+ca:csd:2449058,Drummondville,QC,no page,,0,https://www.youtube.com/watch?v=SAUR6McmC94
+ca:csd:2482020,Cantley,QC,no page,,0,https://www.youtube.com/watch?v=d_CGxxeiV-k
+ca:csd:2458227,Longueuil,QC,no page,,0,https://www.youtube.com/watch?v=RB9Kta9hlOk
+ca:csd:2482015,Val-des-Monts,QC,no page,,0,https://www.youtube.com/watch?v=ysP4KTmcLtw
+us:place:4722720,East Ridge city,TN,no page,,0,https://www.youtube.com/watch?v=rqCvvQZgyS8
+us:county:51135,Nottoway County,VA,no page,,0,https://www.youtube.com/watch?v=wjMh9-_TK10
+us:place:5345005,Mercer Island city,WA,no page,,1,https://www.youtube.com/watch?v=3cb-ylRi9bU
+us:place:0817760,Craig city,CO,no page,,0,https://www.youtube.com/watch?v=efiRsx1gRV0
+us:place:5188000,Wytheville town,VA,no page,,0,https://www.youtube.com/watch?v=RPAshCfqfOs
+ca:csd:2457010,Carignan,QC,no page,,0,https://www.youtube.com/watch?v=2mJ_4cr-GaM
+ca:csd:2421045,Boischatel,QC,no page,,0,https://www.youtube.com/watch?v=2xtGKF8wXws
+ca:csd:2457035,Mont-Saint-Hilaire,QC,no page,,0,https://www.youtube.com/watch?v=74J5eCUKr0I
+ca:csd:2460013,Repentigny,QC,no page,,0,https://www.youtube.com/watch?v=wK2gXZvsLuY
+ca:csd:2464015,Mascouche,QC,no page,,0,https://www.youtube.com/watch?v=e9RUlZ6a7gw
+ca:csd:2467035,Saint-Constant,QC,no page,,0,https://www.youtube.com/watch?v=9v90b5IJqAY
+ca:csd:2434025,Donnacona,QC,no page,,0,https://www.youtube.com/watch?v=f8ROwM7eea0
+ca:csd:2456083,Saint-Jean-sur-Richelieu,QC,no page,,0,https://www.youtube.com/watch?v=c6Ymy6yUNUU
+ca:csd:2422045,Sainte-Brigitte-de-Laval,QC,no page,,0,https://www.youtube.com/watch?v=ZJ587uO3_XE
+ca:csd:2427043,Saint-Joseph-de-Beauce,QC,no page,,0,https://www.youtube.com/watch?v=0wzT0ao-FC8
+ca:csd:2422005,Sainte-Catherine-de-la-Jacques-Cartier,QC,no page,,0,https://www.youtube.com/watch?v=gKOdNdCtQCs
+ca:csd:2473010,Sainte-Thérèse,QC,no page,,0,https://www.youtube.com/watch?v=SHfi4qwltbo
+us:place:4070350,Stilwell city,OK,older than 2 years,2023-09-07,0,https://www.youtube.com/watch?v=fs1kLOcuJzU
+us:sd:1723730,Will County School District 92,IL,no page,,0,https://www.youtube.com/watch?v=LYap5pE03wM
+us:cousub:3608310275,Brunswick town,NY,older than 2 years,2020-09-21,0,https://www.youtube.com/watch?v=VpX1TgFgLd4
+us:place:4145700,Manzanita city,OR,no page,,0,https://www.youtube.com/watch?v=aqIlTepEyRQ
+us:place:2974284,Twin Oaks village,MO,no page,,0,https://www.youtube.com/watch?v=mFLgkhTDK4k
+us:place:1236475,Keystone Heights city,FL,no page,,0,https://www.youtube.com/watch?v=DgeJapX5d00
+us:place:3550370,Mountainair town,NM,older than 2 years,2021-10-17,0,https://www.youtube.com/watch?v=4O_DcI2p65o
+us:cousub:1707751466,Murphysboro township,IL,no page,,0,https://www.youtube.com/watch?v=G6rJ4TKgxGk
+us:cousub:3611166674,Shawangunk town,NY,older than 2 years,2020-05-21,0,https://www.youtube.com/watch?v=1AwjFoIkS64
+us:cousub:3606332490,Hartland town,NY,older than 2 years,2024-03-14,0,https://www.youtube.com/watch?v=zJsHBAsNnmY
+us:cousub:3603938638,Jewett town,NY,no page,,0,https://www.youtube.com/watch?v=PL0tZR4I3AOK8D8Lj5T3p76KE7-54ImQDJ
+ca:csd:2470005,Saint-Urbain-Premier,QC,older than 2 years,2022-12-31,0,https://www.youtube.com/watch?v=NVsE6uxEwAI
+ca:csd:2413090,Saint-Honoré-de-Témiscouata,QC,"page, no date",,1,https://www.youtube.com/watch?v=aEZ_ParDtzM
+ca:csd:2492045,Saint-Thomas-Didyme,QC,older than 2 years,2021-05-11,0,https://www.youtube.com/watch?v=lQcu6qH8Qhg
+us:place:4153000,North Bend city,OR,older than 2 years,2021-01-11,2,https://www.youtube.com/watch?v=r98kIEXzaT0
+us:place:0843110,Lamar city,CO,older than 2 years,2024-12-09,0,https://www.youtube.com/watch?v=X0MKTPX3Ujc
+us:place:1256150,Perry city,FL,older than 2 years,2024-07-02,0,https://www.youtube.com/watch?v=pqY3Mef2bPU
+us:place:4172500,Talent city,OR,no page,,0,https://www.youtube.com/watch?v=svn0FA-R4EE
+us:county:42095,Northampton County,PA,older than 2 years,2023-03-02,0,https://www.youtube.com/watch?v=nMzqGKuDx0A
+us:county:13145,Harris County,GA,older than 2 years,2023-07-18,0,https://www.youtube.com/watch?v=VIgGYiEgRtA
+ca:csd:3558051,Schreiber,ON,older than 2 years,2024-01-16,0,https://www.youtube.com/watch?v=dll8xCXpw38
+ca:csd:3558054,Terrace Bay,ON,older than 2 years,2024-10-18,0,https://www.youtube.com/watch?v=FFD-Ah37tHQ
+ca:csd:2427050,Saint-Joseph-des-Érables,QC,older than 2 years,2022-12-31,1,https://www.youtube.com/watch?v=nbmLvbWjYlc
+ca:csd:5953012,McBride,BC,older than 2 years,2018-10-09,0,https://www.youtube.com/watch?v=9OhTeWER_6U
+ca:csd:5926005,Comox,BC,older than 2 years,2019-11-19,1,https://www.youtube.com/watch?v=OKyK9DKXugE
+ca:csd:3543072,Penetanguishene,ON,older than 2 years,2023-10-18,0,https://www.youtube.com/watch?v=rD4004pO2LM
+ca:csd:3546015,Minden Hills,ON,older than 2 years,2022-11-21,1,https://www.youtube.com/watch?v=U0BwH60ImzY
+ca:csd:5926014,Cumberland,BC,older than 2 years,2020-06-22,0,https://www.youtube.com/watch?v=qp0cTEvbI4g
+ca:csd:2494240,Saint-Honoré,QC,older than 2 years,2022-02-09,1,https://www.youtube.com/watch?v=x2l9cwWct7o
+ca:csd:4817093,High Level,AB,older than 2 years,2024-04-22,0,https://www.youtube.com/watch?v=h9GPRAkuMzw
+ca:csd:3546024,Dysart et al,ON,no page,,1,https://www.youtube.com/watch?v=dN21_5KdU4M
+ca:csd:3548034,East Ferris,ON,older than 2 years,2023-05-17,0,https://www.youtube.com/watch?v=E_dKqbejVKc
+us:county:26093,Livingston County,MI,no page,,1,https://www.youtube.com/watch?v=None
+us:county:36075,Oswego County,NY,older than 2 years,2024-05-02,2,https://www.youtube.com/watch?v=TTrgKbqPq5U
+us:county:27005,Becker County,MN,older than 2 years,2024-03-07,0,https://www.youtube.com/watch?v=U1EPNdUJ1n4
+us:county:51169,Scott County,VA,older than 2 years,2021-04-07,0,https://www.youtube.com/watch?v=Ig_YrQPpFN0
+us:place:4861196,Red Oak city,TX,older than 2 years,2023-10-10,0,https://www.youtube.com/watch?v=1GWu8G6g8wI
+us:place:2669400,Romeo village,MI,older than 2 years,2023-08-21,0,https://www.youtube.com/watch?v=WoIVt5vYMTg
+us:place:4174000,Toledo city,OR,no page,,2,https://www.youtube.com/watch?v=O9Ozkqfq0-A
+us:cousub:2500321360,Egremont,MA,older than 2 years,2021-10-23,0,https://www.youtube.com/watch?v=GnXcBvZCV8Y
+us:place:3965592,Ravenna city,OH,older than 2 years,2022-02-08,0,https://www.youtube.com/watch?v=sxoNwCbLnbo
+us:place:3530490,Grants city,NM,older than 2 years,2022-10-04,0,https://www.youtube.com/watch?v=K5D2MarbML0
+us:place:3678168,Wappingers Falls village,NY,older than 2 years,2023-06-14,0,https://www.youtube.com/watch?v=x9ehHhr9R-U
+us:place:0514260,Clinton city,AR,no page,,0,https://www.youtube.com/watch?v=PL9iC4pDiL9-rgopmecmm1WcxHhFbhqQBS
+us:place:3682524,Windsor village,NY,no page,,0,https://www.youtube.com/watch?v=PLS-cQmVcoNldSTveePAwDrIb8vIUvCdPo
+us:place:4947950,Mapleton city,UT,older than 2 years,2023-06-21,0,https://www.youtube.com/watch?v=K1z8zqysqsQ
+us:place:2218650,Crowley city,LA,older than 2 years,2021-08-30,0,https://www.youtube.com/watch?v=rD-JpXAZAYA
+us:cousub:2502705490,Berlin town,MA,older than 2 years,2021-02-17,0,https://www.youtube.com/watch?v=PLE42ALQQ6fgiyVCabxpuAbOy58duIi7_q
+us:cousub:2301955565,Orono town,ME,no page,,1,https://www.youtube.com/watch?v=3YQL7tVbJhA
+us:cousub:3910978456,Union township,OH,no page,,1,https://www.youtube.com/live/ffgRc-07yUw?si=OB29-NWm2pMAn4WJ
+us:place:2047225,Mission city,KS,no page,,0,https://www.youtube.com/watch?v=jWER8sCLpKE
+ca:csd:2429112,Saint-Éphrem-de-Beauce,QC,older than 2 years,2020-12-31,0,https://www.youtube.com/watch?v=SsbRKMtt1tE
+ca:csd:2496025,Pointe-Lebel,QC,older than 2 years,2022-12-31,0,https://www.youtube.com/watch?v=x4c47VIDPk8
+us:place:4778320,Watertown city,TN,older than 2 years,2022-05-17,0,https://www.youtube.com/watch?v=Uk62ZUEEie0
+us:place:4872080,Tehuacana town,TX,no page,,1,http://www.youtube.com/TxHist
+ca:csd:2430015,Val-Racine,QC,older than 2 years,2022-12-31,0,https://www.youtube.com/watch?v=hRsh_gwzKjg
+us:cousub:2611787880,Winfield township,MI,older than 2 years,2023-08-10,0,https://www.youtube.com/watch?v=ut_1IYMCJAc
+us:cousub:3607150045,Newburgh town,NY,no page,,0,https://youtube.com/@townofnewburghboardmeetings?si=pafSP4F81fVDEyXE
+us:sd:5302700,Evergreen School District (Clark),WA,older than 2 years,2024-04-22,0,https://www.youtube.com/watch?v=https://www.youtube.com/watch?v=O6L6KGh46ro&list=PLRpvYk4gjB0VtcvOutphj33SLikq2F7Lx&index=1
+us:sd:3303900,Hopkinton School District,NH,no page,,0,https://www.youtube.com/watch?v=byRelaMsxTQ
+us:sd:4503030,Newberry County School District,SC,no page,,0,https://www.youtube.com/watch?v=RrUrdVWUYJw
+us:sd:1738460,Sycamore Community Unit School District 427,IL,older than 2 years,2024-07-30,0,https://www.youtube.com/watch?v=evdwiVPZap0&si=Up_oAiJoKDYw3nGC
+us:sd:5100036,James City County Public Schools,VA,no page,,0,https://www.youtube.com/watch?v=zk3WRCIrnNs
+us:place:4724320,Erin city,TN,older than 2 years,2020-09-28,0,https://www.youtube.com/watch?v=yfRQ5iGwYJI
+us:place:3752660,Pittsboro town,NC,older than 2 years,2022-06-13,0,https://www.youtube.com/watch?v=GkUi8JaZ-e8
+us:place:1235850,Juno Beach town,FL,older than 2 years,2024-01-08,0,https://www.youtube.com/watch?v=wzsDpEf5hqs
+us:place:4805768,Bartonville town,TX,older than 2 years,2023-03-21,0,https://www.youtube.com/watch?v=HlaVhGcRc9A
+us:place:3918812,Cortland city,OH,"page, no date",,0,https://www.youtube.com/watch?v=xZL_wtnlfiI
+us:sd:3624750,Rochester City School District,NY,no page,,3,https://www.youtube.com/watch?v=None
+us:sd:4206960,Council Rock School District,PA,no page,,0,https://www.youtube.com/watch?v=QPJbWf5oeCc
+us:sd:3611310,Fort Edward Union Free School District,NY,older than 2 years,2023-07-10,2,https://www.youtube.com/live/DAi_X0z69jc?feature=share
+us:sd:3704410,Surry County Schools,NC,older than 2 years,2024-12-20,0,https://www.youtube.com/watch?v=KNH2XArKqok
+us:sd:4222260,Southern Columbia Area School District,PA,older than 2 years,2024-09-16,0,https://www.youtube.com/watch?v=SzKsT82txYE
+us:place:1330732,Forsyth city,GA,older than 2 years,2017-09-05,0,https://www.youtube.com/watch?v=PFzHI09udYQ
+us:sd:5400330,Gilmer County School District,WV,older than 2 years,2022-07-01,0,https://www.youtube.com/watch?v=75NfnOeWMVM
+us:sd:0639630,Travis Unified School District,CA,older than 2 years,2024-03-05,0,https://www.youtube.com/watch?v=B-A3w6s4Br0
+us:sd:3405610,Freehold Regional School District,NJ,no page,,2,https://www.youtube.com/watch?v=None
+us:sd:0616325,Hacienda La Puente Unified School District,CA,older than 2 years,2023-09-20,0,https://www.youtube.com/watch?v=U6DEAzC0_V8
+us:sd:0602450,Amador County Unified School District,CA,older than 2 years,2023-05-25,0,https://www.youtube.com/watch?v=RE-BjQGKhLc
+us:place:4058150,Perkins city,OK,older than 2 years,2022-04-19,0,https://youtu.be/L9pYsB4rpso
+us:sd:5306930,Pullman School District,WA,no page,,0,https://www.youtube.com/watch?v=PL6xdUjLxcFePItYNikBD4157_EIEdeWNF
+us:cousub:2612757300,Newfield Township,MI,older than 2 years,2022-02-13,2,https://youtu.be/FzM8Ks4lTKg
+us:sd:2700466,Rock Ridge Public Schools,MN,older than 2 years,2021-08-10,3,https://www.youtube.com/watch?v=Q1FQ9e8V50o
+us:place:4577875,Williamston town,SC,no page,,0,https://www.youtube.com/watch?v=PLzTRatufj3Wm5snRK2CVqvcMJB7TUXXwa
+ca:csd:3551011,Assiginack,ON,"page, no date",,0,https://www.youtube.com/watch?v=GMuE-HeoWtM
+us:cousub:3607156185,Palm Tree town,NY,no page,,0,https://youtu.be/Ri6kQUZfvl8
+us:sd:2105100,Rowan County School District,KY,older than 2 years,2024-03-04,0,https://www.youtube.com/watch?v=-isjHLz2rRc
+us:sd:5101320,Fauquier County Public Schools,VA,no page,,0,https://www.youtube.com/watch?v=9Z1z1uqHI6w
+us:sd:2604950,Benzie County Central School,MI,older than 2 years,2022-01-10,0,https://www.youtube.com/watch?v=4J8oJ-YDamA
+ca:csd:2402028,Chandler,QC,"page, no date",,0,https://youtu.be/8_611PoHNNU
+us:place:3615297,Chester village,NY,older than 2 years,2024-04-18,0,https://www.youtube.com/watch?v=3RuBXn6XpjM
+us:sd:3606420,Candor Central School District,NY,older than 2 years,2021-12-16,0,https://www.youtube.com/watch?v=mfXEVp7m010
+us:sd:5101380,Fluvanna County Public Schools,VA,older than 2 years,2023-06-14,0,https://www.youtube.com/watch?v=fq7-hSdfJws
+us:place:4855080,Paris city,TX,older than 2 years,2018-03-26,0,https://www.youtube.com/watch?v=8x2Z1HF1TgA
+us:cousub:2500155500,Provincetown,MA,older than 2 years,2024-09-30,0,https://www.youtube.com/watch?v=XtDKMC3XuxU
+us:sd:0406580,Blue Ridge Unified District,AZ,older than 2 years,2023-07-11,1,https://www.youtube.com/watch?v=qvem7FV1Evg
+us:place:1715664,Colona city,IL,"page, no date",,2,https://youtube.com/live/yIz_44hFsGw
+ca:csd:3554020,Temiskaming Shores,ON,older than 2 years,2021-12-21,2,https://www.youtube.com/watch?v=VNSk4pAZ4Yk
+us:place:4841872,Lawn town,TX,no page,,2,https://youtu.be/9eTOr4ajYNQ
+us:sd:3628620,Taconic Hills Central School District,NY,older than 2 years,2021-06-16,0,https://www.youtube.com/watch?v=IVVLFY00JK4
+us:sd:4217520,Northeastern York School District,PA,older than 2 years,2023-01-17,0,https://www.youtube.com/watch?v=_PgvdJrPxN4
+us:cousub:4400378440,West Warwick,RI,older than 2 years,2020-05-21,0,https://www.youtube.com/watch?v=1kq1hzD3NKI
+us:cousub:4201754192,Newtown township,PA,no page,,0,https://www.youtube.com/watch?v=None
+us:sd:2609570,Chippewa Valley Schools,MI,older than 2 years,2022-07-11,2,https://youtu.be/REGXuhYt4Pc
+us:sd:0630230,Petaluma City Elementary School District,CA,no page,,0,https://www.youtube.com/embed/https://www.youtube.com/playlist?list=PLYoZKUi9DgsYL5-KI_QA69jQa-AJeuouC
+us:county:12065,Jefferson County,FL,no page,,0,https://www.youtube.com/watch?v=EZAIdWURpEM
+us:sd:1200420,DeSoto County School District,FL,older than 2 years,2022-07-12,0,https://www.youtube.com/watch?v=NdW0rj-oI0U
+us:sd:3200120,Elko County School District,NV,no page,,0,https://www.youtube.com/watch?v=PLdwFjC05dmIE
+us:sd:0624390,Meadows Union Elementary School District,CA,older than 2 years,2021-02-10,1,https://www.youtube.com/embed/kqsmmXzyp78?si=5ZxsGOECeprcPjup
+us:place:5572925,Shawano city,WI,older than 2 years,2022-03-09,0,https://www.youtube.com/watch?v=tMK2uVncdn0
+us:sd:3409300,Magnolia Borough School District,NJ,older than 2 years,2023-10-23,0,https://www.youtube.com/watch?v=o_YLFJ_LXsE
+us:sd:3405730,Galloway Township School District,NJ,older than 2 years,2024-07-08,0,https://www.youtube.com/watch?v=PMUM9NkcxQE
+us:sd:1801200,Carmel Clay Schools,IN,older than 2 years,2024-05-22,1,https://youtu.be/eOGnGHmj5ys?si=zyXbFHB2IUokoxCs
+us:sd:4200824,Central Valley School District,PA,older than 2 years,2021-01-12,0,https://www.youtube.com/watch?v=Gf4ZaN1tbgk
+us:sd:3406570,Hammonton Town School District,NJ,no page,,0,https://www.youtube.com/watch?v=LTB4dMUqj_4
+us:sd:0407570,Scottsdale Unified District,AZ,no page,,0,https://www.youtube.com/watch?v=W9zuu1npZho
+us:sd:0900990,Cromwell School District,CT,older than 2 years,2023-07-11,0,https://www.youtube.com/watch?v=jP4vCr_C2fc
+us:sd:5511350,Palmyra-Eagle Area School District,WI,older than 2 years,2023-01-11,0,https://www.youtube.com/watch?v=WiWCEyl7doI
+ca:csd:3547090,Laurentian Hills,ON,older than 2 years,2023-03-22,2,https://youtube.com/live/bcG-yvEhEww?feature=share
+us:sd:4111970,Sweet Home School District 55,OR,older than 2 years,2022-07-12,0,https://www.youtube.com/watch?v=p3ExN2Q7G64
+us:sd:0623970,Mark Twain Union Elementary School District,CA,older than 2 years,2023-02-24,0,https://www.youtube.com/watch?v=SCbEDYCqQEw
+us:place:4631060,Huron city,SD,older than 2 years,2020-03-16,0,https://www.youtube.com/watch?v=_a9Bg1Q1uLo
+us:sd:1803090,Eastern Greene County School District,IN,older than 2 years,2024-06-05,0,https://www.youtube.com/watch?v=oqhiIbYStxY
+ca:csd:2431084,Thetford Mines,QC,older than 2 years,2021-12-31,0,https://www.youtube.com/watch?v=I_gLx--X2WY
+us:sd:1923110,Pleasant Valley Community School District,IA,older than 2 years,2022-11-28,0,https://www.youtube.com/watch?v=XAAvXwHUYIg
+us:sd:3305460,Nottingham School District,NH,older than 2 years,2023-12-06,0,https://www.youtube.com/watch?v=sUcphh9lkMs
+us:place:4830920,Greenville city,TX,no page,,0,https://www.youtube.com/embed?listType=playlist&list=PLTBZ_eAfWFprKXCVXQ54ls6Pv3OZwl5-7
+us:place:4259152,Pennsbury Village borough,PA,older than 2 years,2021-07-14,0,https://youtu.be/s0AhMUjCeEE
+us:place:3140780,Raymond village,NE,no page,,0,https://www.youtube.com/watch?v=hGkHytoAVlE
+us:cousub:4200048000,Millcreek township,,no page,,0,https://www.youtube.com/watch?v=LULgUnnzqwY
+rtr:us:md:friendship-heights-village,Friendship Heights village,,no page,,3,https://www.youtube.com/watch?v=P9NkFsUo5M4
+ca:csd:1102075,Charlottetown,PE,older than 2 years,2024-08-27,0,https://www.youtube.com/watch?v=eTc3OxmUpM8
+us:county:26001,Alcona County,MI,older than 2 years,2020-05-11,0,https://www.youtube.com/watch?v=Jf1dUnzJ1PY
+us:county:26007,Alpena County,MI,no page,,0,https://www.youtube.com/watch?v=PLenbLRXsyDfAyyF_TOqTSqpsorbQovS4X
+us:place:3771680,Weddington town,NC,older than 2 years,2022-02-28,0,https://www.youtube.com/watch?v=b4f90n584J4
+us:place:3677849,Walden village,NY,older than 2 years,2021-01-19,0,https://www.youtube.com/watch?v=45nlIGRCHs8
+us:place:2641220,Ishpeming city,MI,older than 2 years,2020-09-10,0,https://www.youtube.com/watch?v=pKazmSghhrQ
+us:county:19109,Kossuth County,IA,no page,,0,https://www.youtube.com/watch?v=zmPMVbS3bVQ
+us:place:1357456,Oconee city,GA,no page,,0,https://www.youtube.com/playlist?list=PLVzBNva7st3Jwtgow-mpESldEkQcmIQhA
+us:place:2045050,Marysville city,KS,older than 2 years,2020-11-25,1,https://www.youtube.com/watch?v=iLjDn3fW-XE
+us:place:3119910,Grant city,NE,older than 2 years,2024-10-08,0,https://www.youtube.com/watch?v=dikyTXHIPXc
+us:place:3438610,Lambertville city,NJ,older than 2 years,2022-05-03,0,https://www.youtube.com/watch?v=mYkknHWuY4U
+us:place:3656187,Palmyra village,NY,older than 2 years,2011-11-17,0,https://www.youtube.com/watch?v=2_y5A1zh5zQ
+us:county:38011,Bowman County,ND,no page,,0,https://www.youtube.com/watch?v=qNlOrVZezYk
+ca:csd:3556031,Iroquois Falls,ON,no page,,0,https://www.youtube.com/playlist?list=PLuX60ZzoTxg6trcYDlxmoAIfrDpmx98Lt
+ca:csd:3523043,Minto,ON,no page,,0,https://www.youtube.com/embed/videoseries?list=PLuebzhQ2-ZSk0Pl39gsd9jXak3q76VCjC
+us:county:51131,Northampton County,VA,no page,,1,https://www.youtube.com/watch?v=dJNaMO1aKlk
+us:sd:4502010,Dorchester School District 2,SC,no page,,0,https://www.youtube.com/playlist?list=PLV-cgpSwohPctUH2ux6RkWqnXUqWo7__R
+us:sd:3300616,Milton School District,NH,older than 2 years,2022-03-23,0,https://www.youtube.com/watch?v=uIOpUq2jrck
+us:sd:0903060,North Stonington School District,CT,no page,,1,https://www.youtube.com/playlist?list=PLfwuJ08u0Y9RyLt0_ghh51LhNMjAcHjKJ
+us:sd:5302040,Dayton School District,WA,older than 2 years,2021-02-24,1,https://www.youtube.com/watch?v=JBGSVvEJXVE
+us:sd:1741690,Indian Prairie Community Unit School District 204,IL,no page,,0,https://www.youtube.com/playlist?list=PLMtuKWqJ33MC_hDxe-7CQVCp-nouJaK0F
+us:sd:4820960,Godley Independent School District,TX,no page,,0,https://www.youtube.com/playlist?list=PLwUdwTgoWIxuF6tAMQHJ27-Rv98Wc0UPV
+us:sd:4837500,Rochelle Independent School District,TX,older than 2 years,2020-05-11,0,https://www.youtube.com/watch?v=BKcaP3eT4S8
+us:sd:2700109,Long Prairie-Grey Eagle School District,MN,no page,,0,https://www.youtube.com/playlist?list=PLq1CsZGZljhH1lxjhT5K7PF3-FUf8nUvF
+us:sd:4700660,Clay County School District,TN,no page,,1,https://www.youtube.com/watch?v=PLsZRwr0Yy_jLkhkYiP6ZK1dqzl1em42lh
+us:sd:1720610,Joliet Township High School District 204,IL,older than 2 years,2022-11-16,0,https://youtu.be/bAS7MiDzvzE
+us:sd:4202310,Allegheny-Clarion Valley School District,PA,no page,,0,https://www.youtube.com/playlist?list=PLclMxi5v6inkF2zPa4zGagy9i961HooZq
+us:sd:3703630,Person County Schools,NC,older than 2 years,2020-04-09,0,https://www.youtube.com/watch?v=Gi0kfZCsrrA
+us:sd:5511730,Phillips School District,WI,older than 2 years,2024-11-11,1,https://www.youtube.com/watch?v=IoMF7xuNrJ0
+us:sd:4202010,Abington Heights School District,PA,no page,,0,https://www.youtube.com/watch?v=None
+us:sd:3904835,Sebring Local School District,OH,older than 2 years,2024-01-31,0,https://www.youtube.com/watch?v=XhGvTT_wWus
+us:sd:5300990,Castle Rock School District,WA,older than 2 years,2021-03-30,0,https://youtu.be/M5AnHEkk2B0?si=ACOhIop6RyWpBWy3
+us:sd:5307900,Shelton School District,WA,no page,,0,https://www.youtube.com/playlist?list=PLvSHZ2XPXfghDRxX-cp96Or428GqIUXUQ
+us:sd:4812780,Canutillo Independent School District,TX,no page,,0,https://youtube.com/playlist?list=PLwxhL468YwQVo1zIBGIgmVYsS_0El2q88&si=sPsGBJZfRjdkcUem
+us:sd:4222620,Springfield Township School District,PA,no page,,0,https://www.youtube.com/playlist?list=PLP2Mkfsve8OIbMEsLOVKTqS6W4nw9BwZn
+us:sd:0621000,Las Virgenes Unified School District,CA,no page,,0,https://www.youtube.com/playlist?list=PLla4uWWfzRco2ONOeWIUHhq52OYcDyJ-P
+us:sd:5514220,Spooner Area School District,WI,no page,,0,https://www.youtube.com/playlist?list=PLy245zLFRoeV6NiHznQqMPZzuJnQ8Qrj7
+us:sd:4226370,Wilkinsburg Borough School District,PA,older than 2 years,2023-09-15,0,https://www.youtube.com/watch?v=cp4tt3ocQNE
+us:sd:0400960,Avondale Elementary District,AZ,older than 2 years,2024-05-13,0,https://www.youtube.com/embed/t2LBIMDGqB0?si=CVWr7_En6kaD551C
+us:sd:3415720,Stanhope Borough School District,NJ,no page,,0,https://youtube.com/playlist?list=PL2Yo3pjaIybP1Oo7kzBAERlN_LPBArOSb
+us:sd:2104080,Menifee County School District,KY,older than 2 years,2021-03-22,1,https://www.youtube.com/watch?v=6M1-OHQ9A60
+us:sd:1927390,Storm Lake Community School District,IA,older than 2 years,2020-11-19,0,https://www.youtube.com/watch?v=QfvtEsn6_Dk
+us:sd:0616740,Hayward Unified School District,CA,older than 2 years,2023-07-12,1,https://www.youtube.com/watch?v=4mObpbzkckI
+us:sd:2722950,Mounds View Public School District,MN,no page,,0,https://youtube.com/playlist?list=PLM-d0VvsMEOWeuRDRkvGjtxDdnP67ykTc
+us:sd:0900810,Clinton School District,CT,no page,,0,https://www.youtube.com/playlist?list=PLJlFE2OB7yzg
+us:sd:3413890,River Edge Borough School District,NJ,older than 2 years,2024-12-18,1,https://www.youtube.com/watch?v=KTRH0jBWB2s
+us:sd:3413710,Readington Township School District,NJ,older than 2 years,2023-02-22,0,https://www.youtube.com/watch?v=w-Vkd56lltA
+us:sd:2919890,Malden R-I School District,MO,older than 2 years,2023-11-10,0,https://www.youtube.com/watch?v=lShldpoxOlE
+us:sd:4502310,Greenville County School District,SC,no page,,0,https://www.youtube.com/playlist?list=PLKKOF7-8cvX0cftdwfYfw7zRu1lP9NhFP
+us:sd:2923430,Ozark R-VI School District,MO,no page,,0,https://www.youtube.com/playlist?list=PLmr69vd6v4J4lqZDatLAttxOsiNoT_9Qr
+us:sd:3405850,Gibbsboro Borough School District,NJ,older than 2 years,2021-10-12,1,https://youtu.be/u6ZbEZvnSgU
+us:sd:2703180,Anoka-Hennepin Public School District,MN,no page,,0,https://youtube.com/playlist?list=PLIbtoRCsUm7c&si=CjiVsw5g5_4_jqYG
+us:sd:3606900,Central Square Central School District,NY,older than 2 years,2021-01-05,1,https://youtube.com/watch?v=HijruvUXL1c&feature=youtu.be
+us:sd:2700107,Greenbush-Middle River School District,MN,older than 2 years,2022-05-26,0,https://www.youtube.com/watch?v=KDgfX6tgOCM
+us:sd:2700017,Chisago Lakes School District,MN,older than 2 years,2024-09-26,0,https://www.youtube.com/watch?v=R8wCJh02Ot4
+us:sd:0626370,Mount Diablo Unified School District,CA,older than 2 years,2023-12-14,0,https://youtu.be/FzvBawX4QB4?si=m4HEYeJCU-AMUePA
+us:sd:5103300,Roanoke City Public Schools,VA,no page,,0,https://www.youtube.com/watch?v=None
+us:sd:5100780,Charlottesville City Public Schools,VA,no page,,0,https://www.youtube.com/playlist?list=PLJl-_Hc2eYs3RygSrF1GdszFrHUc65XYn
+us:sd:4702280,Lake County School District,TN,older than 2 years,2024-12-09,0,https://www.youtube.com/watch?v=_mj_yh-9UCI
+us:sd:0901260,East Hartford School District,CT,no page,,0,https://www.youtube.com/playlist?list=PLk3JjOB0q0AENNgPHarTJY3MiO6UaViuK
+us:sd:4224570,Upper St. Clair School District,PA,no page,,0,https://www.youtube.com/playlist?list=PLCXBN5jNHWkgBGkXFJijP2uUZ8WIxrrBx
+us:sd:4837710,Rogers Independent School District,TX,older than 2 years,2024-05-15,0,https://www.youtube.com/live/P64kbBj12Ys?si=mKn-p8l57iRDwQ04
+us:sd:0405670,Osborn Elementary District,AZ,no page,,0,https://www.youtube.com/playlist?list=PLmyd3CqhUgLcuIP_4wURGUMdf2v8dGwun
+us:sd:5101140,Dickenson County Public Schools,VA,older than 2 years,2021-12-15,0,https://www.youtube.com/watch?v=Z6CZ3QSiwcY
+us:sd:3616380,La Fargeville Central School District,NY,older than 2 years,2020-05-04,0,https://www.youtube.com/watch?v=HA4puxQdYX4&t=29s
+us:sd:3406300,Hackettstown Town School District,NJ,older than 2 years,2012-04-03,1,https://www.youtube.com/watch?v=v3nE7Fa1YHY&feature=youtu.be
+us:sd:2904620,Belton 124 School District,MO,no page,,0,https://youtube.com/playlist?list=PLA-hoygfEFIQ7oDOI7CsjvhA9u45oiy0z&si=Yftn_lLTL0yrolj1
+us:sd:0503320,Blytheville School District,AR,older than 2 years,2020-09-28,0,https://www.youtube.com/watch?v=JeeOecsczXI
+us:sd:0905070,Wethersfield School District,CT,older than 2 years,2018-06-26,0,https://www.youtube.com/watch?v=HPg1LiQEOg4&list=PLu-0PI-y_gLW70BhK5JSI9SROYQholyw7
+us:sd:4814370,Cleveland Independent School District,TX,older than 2 years,2016-07-27,0,https://www.youtube.com/embed/USspqv4dTEM?embed_config=%7B%22enc%22:%22AXH1ezmbqcH9t_H7v7cLrOLClUK6cmTwmGPVdMY5qOH0uXE-cZQBwPYBNy_vPzomPQ83nigOnEZha3u4KqtMBiLHtlAvzYDAWfDZxPJ8ZMGp4i51WPxWdqaqXhRRoLToGfwY1J0WGCWnIoTZfJjGXIgOYKlu3JIPA2panZe0WhzTPHmV%22%7D&enablejsapi=1&errorlinks=1&origin=https://sites.google.com&vl=1
+us:sd:0804140,Sierra Grande School District R-30,CO,older than 2 years,2023-08-28,0,https://www.youtube.com/watch?v=0_vuIHi8HCw
+us:sd:3622050,Oswego City School District,NY,no page,,0,https://youtube.com/playlist?list=PLz0yeHSffI232I7i52g4qbKJBzHF3d8BM
+us:sd:3416800,Vineland City School District,NJ,no page,,0,https://www.youtube.com/playlist?list=PL4SUdmwo3lcqu8bzgf3Z9UROMopOYlWuv
+us:sd:1717520,Grayslake Consolidated Community School District 46,IL,no page,,0,https://www.youtube.com/playlist?list=PLV2-3iQNtftqF139NLd7GqshGeLm7LgUD
+us:sd:4823040,Hermleigh Independent School District,TX,older than 2 years,2024-12-16,0,https://youtu.be/mgk_-jMCI3s?si=aA4XvJzR9QbGBekj
+us:sd:0503030,Pea Ridge School District,AR,older than 2 years,2023-01-09,0,https://www.youtube.com/watch?v=9W-OoUxeEJI
+us:sd:1200540,Flagler County School District,FL,no page,,0,https://youtube.com/playlist?list=PLfx_w2JpNlBzcLsx7mTHJCM0z9nNsKrZE&si=IzpulbfLSiyR77ZC
+us:sd:4111490,Sisters School District 6,OR,no page,,0,https://www.youtube.com/playlist?list=PLyz1Fl2TD9s3PlTJXrW8nNeru6ANoU1fA
+us:sd:5511640,Pewaukee School District,WI,no page,,0,https://youtube.com/playlist?list=PLTX2W-XyW5SOH-TRwhqVWi8IVRs-v46qD&si=nY7L7Vltvr68JP5l
+us:sd:3606240,Camden Central School District,NY,older than 2 years,2023-05-10,0,https://www.youtube.com/watch?v=UwS94tZJqbI
+us:sd:3904785,Fredericktown Local School District,OH,no page,,0,https://www.youtube.com/playlist?list=PLxZvasUDomi8HKEM4XfuumezhaqxaMrmU
+us:sd:2804230,Tate County School District,MS,older than 2 years,2024-02-19,0,https://www.youtube.com/watch?v=SSs78uPSRKA
+us:sd:3624480,Rhinebeck Central School District,NY,older than 2 years,2021-05-11,0,https://youtu.be/0lq68DVFut8
+us:sd:3606500,Spackenkill Union Free School District,NY,no page,,1,https://www.youtube.com/playlist?list=PLGa4oBOukXWHvb_BpHFoCWJsptQ_O3DL7
+us:sd:3905007,Twinsburg City School District,OH,older than 2 years,2018-02-07,1,https://www.youtube.com/watch?v=3q3U-Lub1NE
+us:sd:3415330,South Orange-Maplewood School District,NJ,no page,,0,https://www.youtube.com/watch?v=None
+us:sd:0624660,Merced Union High School District,CA,no page,,0,https://www.youtube.com/playlist?list=PLUzXGiiTH54NCgYEfLwG5UI119Uho0Bou
+us:sd:2600005,Battle Creek Public Schools,MI,older than 2 years,2023-10-24,1,https://www.youtube.com/watch?v=x6bSAVO2Sig
+us:sd:0101640,Geneva City School District,AL,no page,,0,https://youtube.com/playlist?list=PLIPPQ7-m3sfk&si=a3TDYvR1pkspGCyX
+us:sd:3400004,The Chathams School District,NJ,no page,,0,https://www.youtube.com/playlist?list=PLtSqyQYTV1Iy6G-Bpc8toxsoCjmzvCsgI
+us:sd:0610440,Cypress Elementary School District,CA,no page,,0,https://www.youtube.com/playlist?list=PLIovXas9dJsIVP_xEMPq8svItXe_Zulix
+us:sd:5513140,Rosholt School District,WI,older than 2 years,2024-11-12,0,https://www.youtube.com/watch?v=q8jQ7-Rc3Vg
+us:sd:3910009,Shelby City School District,OH,older than 2 years,2021-01-11,1,https://youtu.be/B5bQeGGbN7c
+us:sd:3700390,Bladen County Schools,NC,older than 2 years,2021-10-04,0,https://www.youtube.com/watch?v=nHtEYeGO6YA
+us:sd:1729280,Oak Park and River Forest District 200,IL,older than 2 years,2018-11-30,0,https://www.youtube.com/watch?v=dT6uZqt0mVo
+us:sd:3000003,Cut Bank Elementary School District,MT,older than 2 years,2024-09-10,1,https://youtube.com/live/4SC2liDxKzc?feature=share
+us:sd:5506420,Highland School District,WI,older than 2 years,2022-11-09,0,https://www.youtube.com/watch?v=8r_Novn-MtQ
+us:sd:4111450,Silver Falls School District 4J,OR,no page,,0,https://www.youtube.com/playlist?list=PLzyDBOjtwNhR__MzNusahTy5UF9g5n8Hr
+us:sd:1931800,Wilton Community School District,IA,older than 2 years,2023-12-14,0,https://www.youtube.com/watch?v=uIGeSltbW7Q
+us:sd:2703450,Austin Public School District,MN,older than 2 years,2023-09-01,0,https://www.youtube.com/embed/bFV1pzp47Wc?si=TIl7ji2rHAcuF_Hh
+us:sd:3910023,Van Wert City School District,OH,older than 2 years,2024-01-12,1,https://www.youtube.com/embed/TJX4W7LaMyo?si=2TogVU7mfGisjz-I
+us:sd:3000655,East Helena K-12,MT,no page,,1,https://www.youtube.com/playlist?list=PLDeKSwA33iorllQsAQFZN5zmXo-BSUmhc
+us:sd:3702940,McDowell County Schools,NC,older than 2 years,2023-06-07,0,https://www.youtube.com/watch?v=fQsbJhmszRM
+us:sd:1301920,Early County School District,GA,older than 2 years,2023-06-12,0,https://www.youtube.com/watch?v=syVnKffJdaU
+us:sd:0629640,Palo Verde Unified School District,CA,older than 2 years,2020-07-28,0,https://www.youtube.com/watch?v=j0Gvm4hDhAo
+us:sd:5101410,Franklin City Public Schools,VA,no page,,0,http://www.youtube.com/playlist?list=PLZI41_3sHLsNrQr-KDNlrUkCHf2J7onIk
+us:sd:1730840,Park Ridge Consolidated Community School District 64,IL,older than 2 years,2023-10-05,1,https://www.youtube.com/embed/jiZdozq-gYQ?si=eg2fyRO9XolZxMNm
+us:sd:2608910,Cheboygan Area Schools,MI,"page, no date",,0,https://www.youtube.com/watch?v=5UGgBE_1ApU
+us:sd:3417100,Robbinsville Township School District,NJ,no page,,0,https://www.youtube.com/playlist?list=PLxgoYpxZApN7SSOfAZmxVSuQidM7EJ-et
+us:sd:3607890,Clymer Central School District,NY,older than 2 years,2020-12-09,0,https://www.youtube.com/watch?v=xMM6ZWm-R2o
+us:sd:3605640,Bronxville Union Free School District,NY,older than 2 years,2023-09-06,0,https://www.youtube.com/watch?v=143xoDt3aiw&list=PLjQTztEuGp8KpEviRB_8P_QMgRRINon7U
+us:sd:3625140,Royalton-Hartland Central School District,NY,older than 2 years,2020-06-11,0,https://www.youtube.com/embed/AdmZtm58kkk
+us:sd:0900210,Berlin School District,CT,older than 2 years,2024-07-22,0,https://www.youtube.com/watch?v=qHeCrsWNSrI
+us:sd:0615180,Gilroy Unified School District,CA,no page,,0,https://www.youtube.com/playlist?list=PLsGfFXtJ3EMwhIx7XbD6xJDPqbi9aVIIv
+us:sd:2922140,Newburg R-II School District,MO,older than 2 years,2022-10-20,0,https://www.youtube.com/watch?v=noliw5Mv7Hs
+us:sd:4101660,Athena-Weston School District 29J,OR,no page,,1,https://www.youtube.com/playlist?list=PLc1fZxpez450
+us:sd:3023900,Shelby Elementary School District,MT,no page,,0,https://www.youtube.com/playlist?list=PLNhouJzZg1iu9F-Qbx25L2KrxV_3kxLZu
+us:sd:1723200,Lisle Community Unit School District 202,IL,no page,,1,https://www.youtube.com/playlist?list=PLVkrk6k5hactbU4sDfdDDqeWmiAkABzXL
+us:sd:1807080,Monroe Central School Corporation,IN,no page,,0,https://youtube.com/playlist?list=PLf_25b4oCpgOqevfC1sqgYe06HUlz5x_3&feature=shared
+us:sd:2614250,Fenton Area Public Schools,MI,older than 2 years,2024-12-02,0,https://www.youtube.com/watch?v=Iog7z9lYPg8
+us:sd:1906840,Central Community School District,IA,older than 2 years,2024-05-23,0,https://www.youtube.com/watch?v=tsC_Zi8jVZM
+us:sd:2614520,Flint City School District,MI,older than 2 years,2022-03-16,0,https://www.youtube.com/watch?v=vOyW6hcB340
+us:sd:2720670,Milaca Public School District,MN,no page,,1,https://www.youtube.com/embed/KDgfX6tgOCM?si=toj14D_cf-t5Hplk
+us:sd:3704800,Washington County Schools,NC,older than 2 years,2024-02-27,0,https://www.youtube.com/watch?v=ne9sVWxUvGo
+us:sd:3305820,Portsmouth School District,NH,no page,,0,https://www.youtube.com/watch?v=yfGlQNOfZWQ
+us:sd:0905130,Wilton School District,CT,older than 2 years,2023-02-08,1,https://www.youtube.com/watch?v=cQBmvFwZN2Q
+us:sd:4700090,Anderson County School District,TN,no page,,0,https://www.youtube.com/watch?v=None
+us:sd:5508550,Manawa School District,WI,older than 2 years,2021-05-17,0,https://www.youtube.com/watch?v=lxJ9CkSvvBs
+us:sd:3904674,Big Walnut Local School District,OH,older than 2 years,2024-04-15,1,https://www.youtube.com/watch?v=7qPG7Nc9Igs
+us:sd:0903750,Regional High School District 08,CT,no page,,0,https://www.youtube.com/playlist?list=PLiKMPT4wwssxEpRtXBXFuZQaG0wFvSDdb
+us:sd:0505550,Earle School District,AR,older than 2 years,2024-10-03,1,https://www.youtube.com/watch?v=3gthO1oe37s
+us:sd:2733510,St. Cloud Public School District,MN,no page,,0,https://www.youtube.com/playlist?list=PLW0kOZvsE9P7DmYxHLn0ZkChhq0q8Wds6
+us:sd:2632300,South Haven Public Schools,MI,older than 2 years,2020-01-23,0,https://www.youtube.com/watch?v=q244Zy1Mn6Y
+us:sd:2503390,Central Berkshire School District,MA,older than 2 years,2019-10-17,0,https://www.youtube.com/watch?v=QNXPqUQxnHQ
+us:sd:4217610,Northern Cambria School District,PA,no page,,0,https://www.youtube.com/playlist?list=PLHU5JA8I5E4KGxEx_A2_gP_AyFYfcEmMf
+us:sd:1704710,Aurora West Unit School District 129,IL,older than 2 years,2022-01-28,0,https://youtu.be/LHK8t7V6Z58
+us:sd:3904550,Milford Exempted Village School District,OH,older than 2 years,2023-03-27,0,https://www.youtube.com/watch?v=NqG9iKs5W4o
+us:sd:4221570,Shippensburg Area School District,PA,older than 2 years,2021-10-20,0,https://www.youtube.com/watch?v=o22xxlsKvcU
+us:sd:3409750,Matawan-Aberdeen Regional School District,NJ,no page,,0,https://www.youtube.com/playlist?list=PLx0u-rOQvCkGXsWUAoPTZwaaO_FdjVrI3
+us:sd:4214880,McGuffey School District,PA,older than 2 years,2023-03-16,1,https://www.youtube.com/watch?v=NHw1fpc8eK0
+us:sd:1800660,Blue River Valley Schools,IN,older than 2 years,2023-03-13,0,https://www.youtube.com/watch?v=gLe7NWdhtOw
+us:sd:4017250,Lawton Public Schools,OK,no page,,1,https://www.youtube.com/watch?v=None
+us:sd:3702250,Hoke County Schools,NC,older than 2 years,2021-03-16,1,https://www.youtube.com/watch?v=d7VUeOW8wc8
+us:sd:2105790,Wayne County School District,KY,no page,,0,https://www.youtube.com/playlist?list=PLLOdhnhCWJ8NXVpLQxaZZA0xWLZ5gfgNE
+us:sd:3417820,Westwood Regional School District,NJ,no page,,0,https://youtube.com/playlist?list=PL72tATssrh4tqhAE530-jp4HhdI5ibrVS
+us:cousub:2502178690,Westwood,MA,older than 2 years,2024-12-20,13,https://www.youtube.com/embed/E9eWw0WWNIQ
+us:place:2614200,Cedar Springs city,MI,no page,,0,https://www.youtube.com/watch?v=PLdH-wnGWOyqg-U3ZYv0kuCuL7vYl2v2is
+us:sd:0902190,Lisbon School District,CT,older than 2 years,2021-08-16,0,https://www.youtube.com/watch?v=_9-x6Ob-MlM
+us:place:1954120,Morning Sun city,IA,older than 2 years,2023-09-13,1,https://www.youtube-nocookie.com/embed/ihbwPFUBCdU?si=TbOnll1dYR2hJXBw
+us:place:1813780,Clinton city,IN,older than 2 years,2023-05-17,0,https://www.youtube.com/watch?v=psR_viCvlNc
+us:cousub:5500963075,"Pittsfield town, WI",WI,older than 2 years,2024-07-09,0,https://youtu.be/FZ59gmLAn48
+ca:csd:2407095,Saint-Moïse,QC,older than 2 years,2021-01-11,0,https://youtu.be/NnW50xn-8us
+ca:csd:2450035,Saint-Célestin,QC,older than 2 years,2023-12-31,0,https://www.youtube.com/watch?v=HCZYNOPKkPY
+us:place:1258675,Port St. Joe city,FL,no page,,0,https://www.youtube.com/embed/videoseries?list=PLqgCFXxg5bgGu0trQAxBCH0DlgpHe31UV
+ca:csd:3558019,Conmee,ON,older than 2 years,2022-02-03,0,https://www.youtube.com/watch?v=E4USz-6HYzk
+us:county:51147,Prince Edward County,VA,older than 2 years,2023-04-18,0,https://www.youtube.com/watch?v=Vjz8zZpt068
+us:sd:3411040,Mountainside Borough School District,NJ,no page,,0,https://www.youtube.com/playlist?list=PLvwuK6P1HzhGvwODIEAwAh_aLqHYujvKm
+us:sd:3627180,Somers Central School District,NY,no page,,0,https://youtube.com/playlist?list=PLoSIx4RL5VcuW6K6LfBoqppR7N3G-tBPE&si=hUcifKJdWIu1n3Zd
+us:sd:5516350,West Salem School District,WI,older than 2 years,2022-09-12,0,https://www.youtube.com/watch?v=yihaOFmFeok
+us:sd:4841070,Splendora Independent School District,TX,older than 2 years,2024-10-17,0,http://youtube.com/watch?v=4sT0wC1506k&feature=youtu.be
+us:sd:0200600,Fairbanks North Star Borough School District,AK,"page, no date",,0,https://youtube.com/playlist?list=PL3XJ2wnDsijN7HQaLMz0iA80N_adlheKi
+us:sd:3411010,Mountain Lakes Borough School District,NJ,no page,,0,https://www.youtube.com/playlist?list=PLp9VwMkI_KYeVXpOcx1b_scESMVkVygI7
+us:sd:3415030,Somers Point City School District,NJ,older than 2 years,2020-07-24,1,https://www.youtube.com/watch?v=ZGnQmrIFH8Q
+us:cousub:3610941234,Lansing town,NY,older than 2 years,2023-01-05,0,https://www.youtube.com/watch?v=Dpe3YTP-hmE
+us:sd:0904620,Trumbull School District,CT,no page,,0,https://www.youtube.com/watch?v=I8sHpVcJUys
+us:sd:3626370,North Shore Central School District,NY,older than 2 years,2024-10-29,0,https://www.youtube.com/watch?v=1s6x1g8o-E0
+us:sd:3412660,Long Hill Township School District,NJ,no page,,0,https://www.youtube.com/playlist?list=PLPWkp9TRSXRiKJage0dWbhyNJ_fiYoQEZ
+us:sd:0903537,Regional School District 15,CT,no page,,0,https://www.youtube.com/watch?v=None
+ca:csd:4708004,Swift Current,SK,older than 2 years,2021-01-25,0,https://youtu.be/Mxm5yceISnA
+us:sd:4814700,Columbus Independent School District,TX,older than 2 years,2021-04-12,0,https://www.youtube.com/embed/XZIkGThlFto
+us:sd:3904504,Westerville City School District,OH,no page,,0,https://www.youtube.com/playlist?list=PLO7Mqfvx9dEJU5zoFIglhQvs7HyimlMfn
+us:sd:1810870,Southwest Dubois County School Corporation,IN,no page,,0,https://www.youtube.com/playlist?list=PLcW8yUq3FE4alhOJQh_LvOsqqYyzUibFh
+us:sd:1812180,Wabash County Schools Metropolitan School District,IN,no page,,0,https://www.youtube.com/playlist?list=PLUXLbd5ye6bVE8kURTJXVPka5RANo1aGI
+us:place:1213000,Clewiston city,FL,older than 2 years,2020-01-27,0,https://www.youtube.com/watch?v=Yz-zOOKAfcs
+us:place:1216725,Deerfield Beach city,FL,older than 2 years,2022-05-03,0,https://www.youtube.com/watch?v=_xHG09Bzir0
+us:place:3883700,Washburn city,ND,older than 2 years,2024-12-09,1,https://www.youtube.com/embed/Ut8nUxl0ctc?si=UmS0A3viORqMobsc
+us:county:47113,Madison County,TN,older than 2 years,2020-07-13,0,https://www.youtube.com/watch?v=GXcoLFuvWb0
+us:sd:4619410,Douglas School District 51-1,SD,no page,,0,https://www.youtube.com/live/mLfWDhoKXnA
+us:place:4513015,Central town,SC,no page,,0,https://www.youtube.com/watch?v=h-iW6yUVkBE
+us:sd:3905062,Edon Northwest Local School District,OH,older than 2 years,2020-05-11,0,https://www.youtube.com/watch?v=ZY9Od98s0oI
+us:place:3122640,Holdrege city,NE,older than 2 years,2024-07-16,0,https://www.youtube.com/watch?v=RcmLy1eTcy8
+us:place:4746240,Martin city,TN,older than 2 years,2020-05-19,0,https://www.youtube.com/watch?v=0B6wEMjIq-c
+us:sd:1732550,Prairie Hill Community Consolidated School District 133,IL,no page,,0,https://youtu.be/H8tGq5qOdCw
+us:sd:2503750,Clinton School District,MA,"page, no date",,0,https://www.youtube.com/watch?v=_xuq_9wusLg
+us:sd:2505400,Granby School District,MA,older than 2 years,2023-04-11,0,https://www.youtube.com/watch?v=3eoUvQwsTn0
+us:sd:2200870,Lafayette Parish School District,LA,older than 2 years,2024-08-06,0,https://www.youtube.com/watch?v=D3Hj4mjh5aM
+us:sd:2200300,Caddo Parish School District,LA,no page,,0,https://www.youtube.com/watch?v=None
+us:place:4013950,Chickasha city,OK,older than 2 years,2024-07-15,0,https://www.youtube.com/watch?v=N7qZ84ZQIpo
+ca:csd:2434120,Lac-Sergent,QC,"page, no date",,0,https://www.youtube.com/watch?v=i9wQXgGFMX8
+ca:csd:2419097,Saint-Charles-de-Bellechasse,QC,older than 2 years,2022-02-08,0,https://www.youtube.com/watch?v=GSYnIz2igzo
+ca:csd:2469055,Huntingdon,QC,older than 2 years,2022-01-18,0,https://www.youtube.com/watch?v=4AGrgfkH6Pc&ab_channel=VilledeHuntingdonHUNTINGDON
+ca:csd:2469010,Franklin,QC,older than 2 years,2022-12-31,0,https://www.youtube.com/watch?v=dFgD3u9Mv9k
+ca:csd:2480095,Lac-Simon,QC,older than 2 years,2024-11-01,0,https://www.youtube.com/watch?v=0WGUgyApxwA
+ca:csd:2483060,Messines,QC,older than 2 years,2023-12-31,0,https://www.youtube.com/watch?v=nxPU55Gl2p8
+ca:csd:2430080,Lac-Drolet,QC,older than 2 years,2022-12-31,0,https://www.youtube.com/watch?v=FEvmMyVSFns
+ca:csd:2479110,Mont-Saint-Michel,QC,older than 2 years,2022-12-31,0,https://www.youtube.com/watch?v=ikrMoYsJ5Vg
+ca:csd:2432043,Plessisville,,no page,,0,https://www.youtube.com/watch?v=n2Dl3yJ8TFs
+ca:csd:2423072,Saint-Augustin-de-Desmaures,QC,older than 2 years,2017-12-31,0,https://www.youtube.com/watch?v=aybt6GEkCmA&t=206s
+ca:csd:2463023,Saint-Alexis,QC,older than 2 years,2021-12-31,0,https://www.youtube.com/watch?v=iAxZK2sOIVc
+ca:csd:2457075,Saint-Antoine-sur-Richelieu,QC,older than 2 years,2022-01-21,0,https://www.youtube.com/watch?v=GcEbPZ3B8EM&t=1369s
+ca:csd:2456060,Sainte-Anne-de-Sabrevois,QC,older than 2 years,2022-12-31,0,https://www.youtube.com/watch?v=_hcIXKMgnVg
+ca:csd:2438060,Sainte-Cécile-de-Lévrard,QC,older than 2 years,2021-12-31,0,https://youtu.be/0E-2l8GTpMo
+ca:csd:2451055,Sainte-Angèle-de-Prémont,QC,older than 2 years,2022-12-31,0,https://www.youtube.com/watch?v=quGHacWI4rg
+ca:csd:2426070,Saint-Lambert-de-Lauzon,QC,older than 2 years,2022-12-31,0,https://www.youtube.com/watch?v=0RX4VzE4vZA
+ca:csd:2454125,Saint-Marcel-de-Richelieu,QC,older than 2 years,2022-02-07,0,https://www.youtube.com/watch?v=YZRd45zSACo
+ca:csd:2461005,Saint-Paul,QC,older than 2 years,2021-12-31,0,https://youtu.be/2fl-Z_DOjGM
+ca:csd:2441098,Weedon,QC,older than 2 years,2022-12-31,0,https://www.youtube.com/watch?v=izYRooqP_AU
+ca:csd:2440043,Val-des-Sources,QC,older than 2 years,2022-12-31,0,https://www.youtube.com/watch?v=CaEG7PbSHWU
+ca:csd:2487105,Val-Saint-Gilles,QC,older than 2 years,2020-12-31,0,https://www.youtube.com/watch?v=oxYcleXXiGQ
+ca:csd:2448028,Acton Vale,QC,older than 2 years,2022-02-09,0,https://www.youtube.com/watch?v=EcLSJefQQpk
+ca:csd:2476025,Gore,QC,"page, no date",,0,https://youtu.be/FaWy66wCmuI
+ca:csd:2471060,L'Île-Perrot,QC,older than 2 years,2022-01-20,0,https://youtu.be/Be4KW8-WGig
+ca:csd:2409048,Métis-sur-Mer,QC,older than 2 years,2021-12-31,0,https://www.youtube.com/watch?v=TS_hWkWXR14
+ca:csd:2471070,Pincourt,QC,older than 2 years,2022-03-18,0,https://www.youtube.com/watch?v=5TAbn-c1sKI
+ca:csd:2453005,Saint-David,QC,older than 2 years,2021-12-31,0,https://youtu.be/xna4t5MGVM0
+ca:csd:2453025,Sainte-Victoire-de-Sorel,QC,older than 2 years,2022-02-22,0,https://youtu.be/5upx1RORTT8
+us:cousub:2502327795,Halifax town,MA,older than 2 years,2021-01-25,1,https://www.youtube.com/watch?v=ejYvRIJ8tG4

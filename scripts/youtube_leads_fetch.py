@@ -14,12 +14,14 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Collection, List, Optional
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 from scripts.youtube_leads_judge import assess_identity, pick_best_meeting  # noqa: E402
+from scripts.youtube_leads_owner import pick_problem  # noqa: E402
+from app.platforms.youtube_ids import extract_video_id  # noqa: E402
 from app.utils.gov_registry.registry import government_for_id  # noqa: E402
 
 logger = logging.getLogger(__name__)
@@ -285,6 +287,9 @@ def channel_videos_url(url):
 
     parts = urlsplit(url)
     path = parts.path.rstrip("/")
+    # WO-2063: "/featured" and "/playlists" list playlists, not videos. That
+    # is where the "watch?v=None" and "watch?v=PL..." picks came from.
+    path = re.sub(r"/(featured|playlists|about|community|channels|home)$", "", path)
     if re.search(r"/(videos|streams|live)$", path):
         return urlunsplit((parts.scheme, parts.netloc, path, "", ""))
     return urlunsplit((parts.scheme, parts.netloc, path + "/videos", "", ""))
@@ -351,10 +356,45 @@ def yt_dump(url, playlist_end=12):
         return None, str(e)
 
 
+_VIDEO_ID_RE = re.compile(r"[A-Za-z0-9_-]{11}")
+
+
+def single_video_id(url):
+    """The id of the one video `url` points at, or None for a playlist, a
+    channel or no video at all ("watch?v=None", "watch?v=PL...", "/embed/
+    videoseries?list=...", "/@handle"). Host case does not matter."""
+    u = re.sub(r"^(\w+://)?[^/]+", lambda m: m.group(0).lower(), (url or "").strip())
+    return extract_video_id(u)
+
+
+def watch_url(video_id):
+    """The address of one real video, or None when `video_id` is not one."""
+    vid = str(video_id or "")
+    return single_video_id(f"https://www.youtube.com/watch?v={vid}") and (
+        f"https://www.youtube.com/watch?v={vid}"
+    )
+
+
+def listing_kind(url):
+    """'playlist' or 'channel' for a YouTube address that is not one video,
+    else None (an address on another site)."""
+    if not re.match(
+        r"^(https?://)?([\w-]+\.)*youtube(-nocookie)?\.com/", url or "", re.I
+    ):
+        return None
+    if re.search(r"[?&]list=", url):
+        return "playlist"
+    if re.search(r"\.com/(@|channel/|user/|c/)", url, re.I):
+        return "channel"
+    return None
+
+
 def entries_from_dump(data, cap=8):
+    """The listing's videos. An entry whose id is not a video's (a playlist
+    or a tab of the channel) is left out (WO-2063)."""
     out = []
     for e in (data.get("entries") or [])[:cap]:
-        if e is None:
+        if e is None or not _VIDEO_ID_RE.fullmatch(str(e.get("id") or "")):
             continue
         out.append(
             (
@@ -370,12 +410,56 @@ def entries_from_dump(data, cap=8):
     return out
 
 
-def process_row(row, before_next_fetch: Optional[Callable[[], None]] = None) -> Verdict:
+ChannelOwners = Callable[[Optional[str], Optional[str]], Collection[str]]
+
+
+def _handle(data):
+    """The channel's "@handle" from a yt-dlp dump, or None."""
+    for key in ("uploader_id", "uploader_url", "channel_url"):
+        m = re.search(r"@[^/?#\s]+", str(data.get(key) or ""))
+        if m:
+            return m.group(0)
+    return None
+
+
+def _owner_gate(data, channel_title, idv, gov, confirmed_by_person, channel_owners):
+    """(refuse, reasons): `refuse(title)` is pick_problem() for this channel;
+    each reason it gave is kept in `reasons`."""
+    handle = _handle(data)
+    channel_id = data.get("channel_id")
+    owners = set(channel_owners(channel_id, handle)) if channel_owners else set()
+    reasons: List[str] = []
+
+    def refuse(title):
+        why = pick_problem(
+            title=title,
+            channel_title=" ".join(x for x in (channel_title, handle) if x),
+            gov=gov,
+            identity_tier=idv.tier,
+            other_owners=owners,
+            confirmed_by_person=confirmed_by_person,
+        )
+        if why:
+            reasons.append(f"{why} (title: {title[:80]!r})")
+        return why
+
+    return refuse, reasons
+
+
+def process_row(
+    row,
+    before_next_fetch: Optional[Callable[[], None]] = None,
+    channel_owners: Optional[ChannelOwners] = None,
+) -> Verdict:
     """`before_next_fetch` (WO-1990): called right before a second YouTube
     fetch (a single video that is not a meeting leads to a look at its
     channel). The drip passes a function that waits for its next turn, so
     every YouTube fetch gets its own gap. The first fetch is not preceded
-    by a call: the caller already waited for it."""
+    by a call: the caller already waited for it.
+
+    `channel_owners` (WO-2063): `(channel id, "@handle") -> gov_ids` of the
+    OTHER governments the Archive already files that channel under. No
+    network call; the drip reads the Archive once and passes a lookup."""
     gid = (row.get("gov_id") or "").strip()
     gov_name = row.get("government") or gid
     gov_state = row.get("state") or ""
@@ -392,8 +476,15 @@ def process_row(row, before_next_fetch: Optional[Callable[[], None]] = None) -> 
     def base(v, reason, **kw):
         return Verdict(url, gid, gov_name, kind, v, reason, **kw)
 
-    if kind == "single_video":
-        data, err = yt_dump(url, playlist_end=1)
+    video_id = single_video_id(url)
+    listing = None
+    if kind == "single_video" and video_id is None:
+        # A playlist or channel filed as a video. Its own title ("Board of
+        # Education Meetings") used to pass as a meeting; look inside it.
+        listing = listing_kind(url)
+    if kind == "single_video" and listing is None:
+        # Without the "&list=" part, which makes yt-dlp read the playlist.
+        data, err = yt_dump(watch_url(video_id) or url, playlist_end=1)
         if err == "BLOCK":
             return base(
                 "needs-human",
@@ -418,16 +509,28 @@ def process_row(row, before_next_fetch: Optional[Callable[[], None]] = None) -> 
         )
         if idv.tier == "wrong-government":
             return base("wrong-government", idv.reason, identity_tier=idv.tier)
-        best = pick_best_meeting(
-            [(data.get("id"), title, data.get("duration"), True)], gov_kind
+        refuse, reasons = _owner_gate(
+            data, channel_title, idv, gov, confirmed_by_person, channel_owners
+        )
+        picked_url = watch_url(video_id or data.get("id"))
+        best = picked_url and pick_best_meeting(
+            [(data.get("id"), title, data.get("duration"), True)], gov_kind, refuse
         )
         if best:
             vid, t, cv = best
             return base(
                 "pass",
                 f"identity {idv.tier}: {idv.reason}; {cv.reason}",
-                picked_video_url=url,
+                picked_video_url=picked_url,
                 picked_title=t,
+                identity_tier=idv.tier,
+                n_candidates_seen=1,
+            )
+        if reasons:
+            # A real meeting, but maybe another government's.
+            return base(
+                "needs-human",
+                f"identity {idv.tier}: {reasons[0]}",
                 identity_tier=idv.tier,
                 n_candidates_seen=1,
             )
@@ -464,10 +567,12 @@ def process_row(row, before_next_fetch: Optional[Callable[[], None]] = None) -> 
             confirmed_by_person=confirmed_by_person,
             seed_title=title,
             seed_channel_title=channel_title,
+            gov=gov,
+            channel_owners=channel_owners,
         )
 
     # channel or playlist
-    real_url = channel_videos_url(url) if kind == "channel" else url
+    real_url = channel_videos_url(url) if (listing or kind) == "channel" else url
     return _walk_channel(
         real_url,
         gid,
@@ -479,6 +584,8 @@ def process_row(row, before_next_fetch: Optional[Callable[[], None]] = None) -> 
         linked_from_gov_site,
         base,
         confirmed_by_person=confirmed_by_person,
+        gov=gov,
+        channel_owners=channel_owners,
     )
 
 
@@ -495,6 +602,8 @@ def _walk_channel(
     seed_title=None,
     seed_channel_title=None,
     confirmed_by_person=False,
+    gov=None,
+    channel_owners=None,
 ):
     data, err = yt_dump(chan_url, playlist_end=MIN_CANDIDATES_BEFORE_REJECT + 5)
     if err == "BLOCK":
@@ -530,25 +639,45 @@ def _walk_channel(
     )
     if idv.tier == "wrong-government":
         return base("wrong-government", idv.reason, identity_tier=idv.tier)
-    if idv.tier == "needs-human":
-        return base("needs-human", idv.reason, identity_tier=idv.tier)
 
     entries = entries_from_dump(data)
+    refuse, reasons = _owner_gate(
+        data, channel_title, idv, gov, confirmed_by_person, channel_owners
+    )
+    # An unrecognised channel can still give a meeting whose own title names
+    # this government and its kind (a shared channel), and nothing else.
+    best = pick_best_meeting(entries, gov_kind, refuse)
+    if idv.tier == "needs-human" and not best:
+        return base("needs-human", idv.reason, identity_tier=idv.tier)
+
     if not entries:
+        if any(data.get("entries") or []):
+            return base(
+                "needs-human",
+                "the listing holds playlists or tabs, no single video",
+                identity_tier=idv.tier,
+            )
         return base(
             "no-meetings-on-channel",
             "channel has no listable videos",
             identity_tier=idv.tier,
         )
 
-    best = pick_best_meeting(entries, gov_kind)
     if best:
         vid, t, cv = best
         return base(
             "pass",
             f"identity {idv.tier}: {idv.reason}; {cv.reason}",
-            picked_video_url=f"https://www.youtube.com/watch?v={vid}",
+            picked_video_url=watch_url(vid),
             picked_title=t,
+            identity_tier=idv.tier,
+            n_candidates_seen=len(entries),
+        )
+
+    if reasons:
+        return base(
+            "needs-human",
+            f"identity {idv.tier}: {reasons[0]}",
             identity_tier=idv.tier,
             n_candidates_seen=len(entries),
         )

@@ -197,7 +197,7 @@ Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (87)
     [NEEDS-AUDIT] The length check cannot read a ChampDS player link, so…
     [NEEDS-AUDIT] A test run wrote three pages to the production Archive…
     [NEEDS-AUDIT] A YouTube lookup that returns no caption list is…
-    [NEEDS-AUDIT] The drip's leads lane queues addresses that are not…
+    [NEEDS-AUDIT] `[EASY]` The drip's `advance` reports the queue size…
     [NEEDS-AUDIT] The drip's `direct` lane counts waiting pages the wrong…
     [NEEDS-AUDIT] Two pages for one Portage MI meeting: auto-generation's…
     [NEEDS-AUDIT] Tampa deep links assume the video starts at the first…
@@ -1013,7 +1013,7 @@ of human step they need.
   - **Issue**: of the 24 real stuck YouTube pages, 9 belong to a government that already has another page with a good transcript. Meeting pages have no reversible "hide"; the only removal is `/internal/admin/delete-pages`, which cannot be undone.
   - **Impact**: no lane works these pages (each carries a permanent YouTube marker), so they cost nothing but a dashboard count and a page with no transcript for readers.
   - **Next action**: Ryan, 2026-12-15: don't delete yet. 5 of the 9 (Middletown OH, Smyrna DE, Lenox Twp MI, Pittsfield NH, Clinton Twp MI) are in the WO-2010 Whisper retry (PR #2270, merged 2026-12-15; runs once the YouTube drip restarts on it, see `BACKLOG_DONE.md`). Sebring FL and Malibu CA have leads rows: Datafeed added the 9 rows from `reports/wo2024_stuck_youtube_pages/leads_rows_to_add.csv` to the top of `~/.rtr/youtube_drip/leads_queue.csv`. Albion MI and Umatilla OR ran Whisper and came back empty. When the retry and the leads rows have run, delete only the pages that still have nothing.
-  - **Constraint**: the leads lane does not skip a video already on the Archive, so it may pick the same video again. 7 more stuck pages have no real `gov_id`; they need a government assigned before they can be checked or replaced.
+  - **Constraint**: since WO-2063 the leads lane skips a government whose newest Archive meeting is under 2 years old, with or without a transcript, so a leads row for one of these governments waits until its stuck page is gone. 7 more stuck pages have no real `gov_id`; they need a government assigned before they can be checked or replaced.
 
 - **[HUMAN] Retry the Drive meetings the direct drip wrongly logged dead or parked (WO-1993, 2026-12-11; WO-2000, 2026-12-14).**
   - **Issue**: the direct drip wrongly records Drive files it could not fetch. The 53 from WO-1993 were cleared from `fed` on 2026-12-11. Between 2026-12-11 and 12-14, WO-2000's bug recorded 7 more as `[SKIP] no video found on re-resolve` or `[SKIP] resolve raised` (`BACKLOG_DONE.md`, WO-2000). Separately, 8 Drive lines parked `[NO-OWNER]` on 2026-09-30 are in the queue again with a `gov_id`, and the lane still skips them by URL.
@@ -1355,12 +1355,11 @@ of human step they need.
   - Next action: confirm with `youtube-transcript-api` before writing the marker, or alert when several in a row come back empty.
   - Constraint: any extra YouTube request must take its own gate turn.
   - History: BACKLOG_DONE.md, WO-1991.
-- **[NEEDS-AUDIT] The drip's leads lane queues addresses that are not videos (found 2026-12-10, WO-1990).**
-  - **Issue**: 24 of the 816 lines `advance` folded from the leads buffer were channel pages, playlists or `watch?v=None`. The same `advance` run also reported the queue size to the Archive before folding those lines in (714, not the real size).
-  - **Impact**: no lane can use such a line, and the reported queue size is low until the next `advance`.
-  - **Next action**: in `scripts/youtube_leads_fetch.py`, only queue a URL with an 11-character video id; in `advance()`, count after folding.
-  - **Constraint**: the removed lines are saved on the drip Mac in `~/.rtr/youtube_drip/not_videos_2026-12-10.txt`.
-  - **History**: noticed while tidying the queue.
+- **[NEEDS-AUDIT] `[EASY]` The drip's `advance` reports the queue size before folding in the leads lines (found 2026-12-10, WO-1990).**
+  - **Issue**: `advance()` counts the queue, then adds the leads buffer's lines to it, and reports the first number (714 on 2026-12-10, not the real size).
+  - **Impact**: the reported queue size is low until the next `advance`.
+  - **Next action**: in `advance()`, count after folding.
+  - **History**: split from the entry about leads that were not videos, fixed in WO-2063 (`BACKLOG_DONE.md`).
 
 - **[NEEDS-AUDIT] The drip's `direct` lane counts waiting pages the wrong way between refreshes (found 2026-12-09, WO-1990).**
   - **Issue**: `lane_direct` subtracts 1 from its cached count of pages waiting for a transcript each time it adds a page. Adding a page should raise it.
