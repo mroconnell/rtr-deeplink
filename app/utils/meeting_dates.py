@@ -154,7 +154,7 @@ _CUE_RE = re.compile(
          \s+(?:[\w'&-]+\s+){{0,16}}?
          (?:meeting|session|hearing|workshop)
          (?:\s+(?:of|for|on|to\s+order)
-           |\s+of\s+(?:[\w'&-]+\s+){1, 12}?(?:for|on))*
+           |\s+of\s+(?:[\w'&-]+\s+){{1,12}}?(?:for|on))*
       |\b(?:welcome\s+to|call(?:ing)?\s+to\s+order|call(?:ing)?|this\s+is
          |open(?:ing)?|convene)(?:\s+(?:the|our|this))?
     )
