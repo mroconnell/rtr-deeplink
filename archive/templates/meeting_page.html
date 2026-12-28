@@ -405,9 +405,9 @@
          visitor to guess. Only rendered when the status is set, so
          ordinary pages are untouched. #}
       {% if date_status == "upcoming" %}
-      <p class="date-status-notice date-status-upcoming" role="note"><span class="date-status-pill" title="This meeting hasn't happened yet, so we can't have video or a transcript for it yet">Upcoming</span> This meeting hasn't happened yet{% if page.date %} (scheduled {{ page.date|meeting_date_html }}){% endif %}. Video and a transcript will appear here once the source publishes them{% if page.source_url %} &mdash; use &ldquo;Refresh this page&rdquo; below to check{% endif %}.</p>
+      <p class="source-note date-status-notice date-status-upcoming" role="note"><span class="date-status-pill" title="This meeting hasn't happened yet, so we can't have video or a transcript for it yet">Upcoming</span> This meeting hasn't happened yet{% if page.date %} (scheduled {{ page.date|meeting_date_html }}){% endif %}. Video and a transcript will appear here once the source publishes them{% if page.source_url %} &mdash; use &ldquo;Refresh this page&rdquo; below to check{% endif %}.</p>
       {% elif date_status == "recent" %}
-      <p class="date-status-notice date-status-recent" role="note"><span class="date-status-pill" title="Recent meetings sometimes don't have final video or captions from the source yet">Recent</span> This meeting was held recently{% if page.date %} ({{ page.date|meeting_date_html }}){% endif %}. Governments often publish video and captions days to weeks afterward{% if page.source_url %} &mdash; use &ldquo;Refresh this page&rdquo; below to check for them{% endif %}.</p>
+      <p class="source-note date-status-notice date-status-recent" role="note"><span class="date-status-pill" title="Recent meetings sometimes don't have final video or captions from the source yet">Recent</span> This meeting was held recently{% if page.date %} ({{ page.date|meeting_date_html }}){% endif %}. Governments often publish video and captions days to weeks afterward{% if page.source_url %} &mdash; use &ldquo;Refresh this page&rdquo; below to check for them{% endif %}.</p>
       {% endif %}
       {% if page.source_url %}
       <p class="source-link"><a href="{{ page.source_url }}" target="_blank" rel="noopener noreferrer">View original source &rarr;</a></p>
@@ -511,11 +511,11 @@
         {% endif %}
         <div class="video-subtoolbar">
           {% if page.agenda_items or (active_version and active_version.segments) %}
-          <button id="toggleAutoScrollBtn" class="btn btn-outline-secondary" title="Toggle auto-scroll">Auto-scroll: <span id="autoScrollState">Off</span></button>
+          <button id="toggleAutoScrollBtn" class="btn btn-outline-secondary column-btn" title="Toggle auto-scroll">Auto-scroll: <span id="autoScrollState">Off</span></button>
           {% endif %}
           {#- Desktop only (hidden under 900px by meeting_tools.css).
              Wired by shared_static/meeting_tools.js. #}
-          <button id="theaterModeBtn" type="button" class="btn btn-outline-secondary theater-mode-btn" aria-pressed="false" title="Show the video full width, with the transcript below it">Theater mode</button>
+          <button id="theaterModeBtn" type="button" class="btn btn-outline-secondary column-btn theater-mode-btn" aria-pressed="false" title="Show the video full width, with the transcript below it">Theater mode</button>
         </div>
       </div>
       {% else %}
@@ -527,19 +527,37 @@
          same generic line only on an old/partial ingest that genuinely
          has no video_warnings recorded at all. #}
       {% if page.video_warnings %}
-      <div class="warnings">{{ page.video_warnings|warnings_html }}</div>
+      {{ page.video_warnings|warnings_html }}
       {% else %}
-      <div class="warnings">No video available for this meeting.</div>
+      <p class="source-note">No video available for this meeting.</p>
       {% endif %}
       {% endif %}
 
       {% if active_account or CLERK_PUBLISHABLE_KEY %}
       <p class="save-meeting-toggle">
-        <button type="button" id="saveMeetingBtn" class="cassette-btn save-meeting-control" data-slug="{{ page.slug }}" data-signed-in="{{ 'true' if active_account else 'false' }}" data-saved="{{ 'true' if meeting_saved else 'false' }}">
+        <button type="button" id="saveMeetingBtn" class="btn btn-outline-secondary column-btn save-meeting-control" data-slug="{{ page.slug }}" data-signed-in="{{ 'true' if active_account else 'false' }}" data-saved="{{ 'true' if meeting_saved else 'false' }}">
           <svg class="bookmark-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>
-          <span class="cassette-label">{{ "Saved ✓ (click to unsave)" if meeting_saved else "Save this meeting" }}</span>
+          <span class="save-meeting-label">{{ "Saved ✓ (click to unsave)" if meeting_saved else "Save this meeting" }}</span>
         </button>
       </p>
+      {% endif %}
+
+      {% if show_transcribe_cta %}
+      <p class="transcribe-toggle"><button type="button" id="transcribeToggle" class="btn btn-outline-secondary column-btn">Request transcript from audio</button></p>
+      <form id="transcribeForm" class="transcribe-form" data-url="{{ page.source_url }}" hidden>
+        <p id="transcribeCheckStatus" class="transcribe-status" role="status"></p>
+        <div id="transcribeEmailStep" hidden>
+          <label>
+            Email address
+            <input type="email" id="transcribeEmail" required placeholder="you@example.com">
+          </label>
+          <div class="report-problem-actions">
+            <button type="submit" class="cassette-btn"><span class="cassette-label">Request transcript</span></button>
+            <button type="button" id="transcribeCancel" class="link-button">Cancel</button>
+          </div>
+        </div>
+        <p id="transcribeStatus" class="transcribe-status" role="status"></p>
+      </form>
       {% endif %}
 
       <p class="report-problem-toggle"><button type="button" id="reportProblemToggle" class="link-button">Report a problem with this meeting</button></p>
@@ -566,26 +584,8 @@
         <p id="reportProblemStatus" class="report-problem-status" role="status"></p>
       </form>
 
-      {% if show_transcribe_cta %}
-      <p class="transcribe-toggle"><button type="button" id="transcribeToggle" class="cassette-btn"><span class="cassette-label">Request Transcript from Audio</span></button></p>
-      <form id="transcribeForm" class="transcribe-form" data-url="{{ page.source_url }}" hidden>
-        <p id="transcribeCheckStatus" class="transcribe-status" role="status"></p>
-        <div id="transcribeEmailStep" hidden>
-          <label>
-            Email address
-            <input type="email" id="transcribeEmail" required placeholder="you@example.com">
-          </label>
-          <div class="report-problem-actions">
-            <button type="submit" class="cassette-btn"><span class="cassette-label">Request transcript</span></button>
-            <button type="button" id="transcribeCancel" class="link-button">Cancel</button>
-          </div>
-        </div>
-        <p id="transcribeStatus" class="transcribe-status" role="status"></p>
-      </form>
-      {% endif %}
-
       {% if show_nyc_crosslink %}
-      <p class="subtitle nyc-crosslink">Looking for deeper coverage of this meeting? <a href="https://citymeetings.nyc" target="_blank" rel="noopener noreferrer">citymeetings.nyc</a> — an independent project by Vikram Oberoi — publishes AI-generated chapter summaries for New York City Council meetings.</p>
+      <p class="source-note nyc-crosslink">Looking for deeper coverage of this meeting? <a href="https://citymeetings.nyc" target="_blank" rel="noopener noreferrer">citymeetings.nyc</a> — an independent project by Vikram Oberoi — publishes AI-generated chapter summaries for New York City Council meetings.</p>
       {% endif %}
 
       {#- WO-1002: "this moment was clipped on social media"
@@ -665,7 +665,7 @@
          gets a plain label. #}
       {% if page.agenda_link %}
       {% if page.platform == "unknown" %}
-      <p class="source-guess">We think we found an agenda here: <a href="{{ page.agenda_link }}" target="_blank" rel="noopener noreferrer">{{ page.agenda_link }}</a></p>
+      <p class="source-note">We think we found an agenda here: <a href="{{ page.agenda_link }}" target="_blank" rel="noopener noreferrer">{{ page.agenda_link }}</a></p>
       {% else %}
       {#- Inline agenda viewer, loaded on request only (Ryan,
          2026-10-16). It used to be an <iframe src> that loaded with the
@@ -697,11 +697,11 @@
          adapters could plausibly set both to the same URL, and showing
          two identical links would just be confusing. #}
       {% if page.packet_link and page.packet_link != page.agenda_link %}
-      <p class="source-guess">Full agenda packet (agenda plus every staff report and attachment): <a href="{{ page.packet_link }}" target="_blank" rel="noopener noreferrer">{{ page.packet_link }}</a></p>
+      <p class="source-note">Full agenda packet (agenda plus every staff report and attachment): <a href="{{ page.packet_link }}" target="_blank" rel="noopener noreferrer">{{ page.packet_link }}</a></p>
       {% endif %}
       {% if page.agenda_items %}
       {% if unreliable_timestamps and page.video_url %}
-      <p class="subtitle">This source doesn't provide real per-item timestamps, so these agenda items aren't clickable.</p>
+      <p class="source-note">This source doesn't provide real per-item timestamps, so these agenda items aren't clickable.</p>
       {% endif %}
       <div class="transcript-list">
         {% for item in page.agenda_items %}
@@ -739,7 +739,7 @@
         {% endif %}
       </div>
       {% if active_version.source == "transcribed" %}
-      <div class="ai-disclaimer">
+      <div class="caution-note">
         <span class="dymo-label-small">AI TRANSCRIPT</span>
         <p>This transcript was generated automatically from audio using AI and hasn't been reviewed by a person — it can contain mistakes, including plausible-sounding sentences that were never actually said. Treat it as a starting point, not a verbatim record.</p>
       </div>
@@ -756,9 +756,10 @@
          2026-08-22 when "deduped" was added, which would otherwise have
          rendered 23 real pages with no notice at all. Removing duplicated
          caption lines doesn't make a third-party transcript reviewed, so
-         fail-safe is the correct default here. Distinct label from AI TRANSCRIPT so the
-         two stay visually distinguishable at a glance, not just by reading
-         the copy.
+         fail-safe is the correct default here. A plain source note, not a
+         box: it is routine on most pages, and a box here outshouted the
+         real quality warnings below it. The AI version keeps its box and
+         label, so the two still read as different at a glance.
 
          Follow-up 2026-08-11: the original plain "here" link (a bare
          #transcribeToggle anchor) wasn't obvious enough that the real
@@ -773,13 +774,10 @@
          that would silently fire the feasibility check's real network
          request just from reading the disclaimer, working against the
          deliberate friction wireTranscribeForm() already builds in. #}
-      <div class="ai-disclaimer source-disclaimer">
-        <span class="dymo-label-small">SOURCE TRANSCRIPT</span>
-        <p>This transcript is downloaded from the source you provided but we haven't reviewed it for accuracy. Treat it as a starting point, not a verbatim record. You can also request an AI-transcription of the audio file with the <a href="#transcribeToggle" id="sourceDisclaimerPointer" class="transcribe-inline-trigger">button to the left</a>.</p>
-      </div>
+      <p class="source-note">This transcript is downloaded from the source you provided but we haven't reviewed it for accuracy. Treat it as a starting point, not a verbatim record. You can also request an AI-transcription of the audio file with the <a href="#transcribeToggle" id="sourceDisclaimerPointer" class="transcribe-inline-trigger">button to the left</a>.</p>
       {% endif %}
       {% if active_version.transcript_warnings %}
-      <div class="warnings">{{ active_version.transcript_warnings|warnings_html }}</div>
+      {{ active_version.transcript_warnings|warnings_html }}
       {% endif %}
       <div class="transcript-list">
         {#- WO-1967: a speaker label the station's captions carried (a
@@ -805,11 +803,11 @@
       <div class="transcript-export">{{ version_picker() }}</div>
       {% endif %}
       {% if active_version and active_version.transcript_warnings %}
-      <div class="warnings">{{ active_version.transcript_warnings|warnings_html }}</div>
+      {{ active_version.transcript_warnings|warnings_html }}
       {% endif %}
       {% if page.video_url and not video_embedding_disabled %}
       <div class="no-transcript-timestamp">
-        <p class="no-transcript-hint">No transcript to click through, but you can still link to any moment. We're tracking the playhead below &mdash; it updates as the video plays.</p>
+        <p class="source-note no-transcript-hint">No transcript to click through, but you can still link to any moment. We're tracking the playhead below &mdash; it updates as the video plays.</p>
         <div id="noTranscriptTime" class="no-transcript-time">0:00</div>
         <button id="noTranscriptLinkBtn" class="cassette-btn" title="Copy link to current time">
           <span class="cassette-reel"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="#fff" stroke="#bbb" stroke-width="2"/><circle cx="9" cy="9" r="2.2" fill="#bbb"/></svg></span>
@@ -824,9 +822,9 @@
          "Copy link to this moment" button with no click handler wired
          (wireSharedControls(), the only thing that wires it, never runs
          without a real player adapter). #}
-      <p class="subtitle">No transcript available for this meeting yet &mdash; watch it on YouTube in the meantime.</p>
+      <p class="source-note">No transcript available for this meeting yet &mdash; watch it on YouTube in the meantime.</p>
       {% else %}
-      <p class="subtitle">No transcript available for this meeting.</p>
+      <p class="source-note">No transcript available for this meeting.</p>
       {% endif %}
     </div>
     {% endif %}

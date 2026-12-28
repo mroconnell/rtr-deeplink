@@ -832,7 +832,7 @@ function wireSaveMeetingButton() {
   function applyState(saved) {
     controls.forEach((el) => {
       el.dataset.saved = saved ? 'true' : 'false';
-      const label = el.querySelector('.cassette-label');
+      const label = el.querySelector('.save-meeting-label');
       if (label) label.textContent = saved ? 'Saved ✓ (click to unsave)' : 'Save this meeting';
       if (el.id === 'saveMeetingIconBtn') {
         el.title = saved ? 'Click to unsave this meeting' : 'Click to save this meeting on your account profile';
