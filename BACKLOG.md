@@ -147,9 +147,9 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
 Needs a human — dashboard, prod, or product call `[HUMAN]`  (41)
-  [HUMAN] Decide whether YouTube pages should borrow their agenda from…
-  [HUMAN] Deploy the Archive, then rename four page addresses in Santa…
-  [HUMAN] Deploy, then re-ingest 28 CivicClerk pages with wrong agenda…
+  [HUMAN] Four more CivicClerk pages look filed under the wrong…
+  [HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056,…
+  [WAIT] YouTube pages get a CivicClerk agenda only by hand (WO-2056,…
   [HUMAN] Deploy the Archive and worker, then post the WO-2042 bodies…
   [HUMAN] Run 10 group-C meetings from an office Mac: Render cannot…
   [WAIT] Count what the two extra-try rounds for resting pages brought…
@@ -962,23 +962,23 @@ Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
 
-- **[HUMAN] Decide whether YouTube pages should borrow their agenda from CivicClerk (WO-2056, 2026-12-27).**
-  - **Issue**: some governments post video on YouTube and agendas on CivicClerk, so the YouTube page has no agenda. Example: page 16068 (Chickasha OK, 2024-07-15) is CivicClerk event 950.
-  - **Impact**: small so far. Of 5,955 YouTube pages, 62 (35 governments) belong to a government with a known CivicClerk site. On 31 exactly one event that day has a matching name; 5 have several, 11 have events but no name match, 14 have no event that day, 1 has no date. More governments may have a site we have no page from.
-  - **Next action**: Ryan decides. If yes: match on date plus body name, and only when exactly one event fits. Hand-check all 31 first (16 were read; all looked right).
-  - **Constraint**: never match on date alone; 12 of the 62 have several events that day with at least one name fitting.
+- **[HUMAN] Four more CivicClerk pages look filed under the wrong government (found in WO-2058, 2026-12-27).**
+  - **Issue**: 14046 (Westmoreland County VA, Board of Supervisors, 2026-09-28) carries the county schools' id, `us:sd:5103980`; the county is `us:county:51193`. 1132 (Citrus County FL commissioners) is filed under Inverness city. 5233 (Sumter County FL) is named "Sumterville, FL" with no `gov_id`. 2969 (Tillamook County OR) is filed under Tillamook city; its cause is not confirmed.
+  - **Impact**: four pages show the wrong government or none.
+  - **Next action**: check each meeting's own source, dry-run the jurisdiction override, then ask Ryan. Find what pinned 14046 to the schools, since other pages may share that pin.
+  - **Constraint**: production write. A move changes the page address, so it needs a redirect and a rename after a deploy, as in WO-2058.
+  - **History**: `BACKLOG_DONE.md`, WO-2058. Current filings re-read 2026-12-28; nothing changed.
+- **[HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056, 2026-12-27).**
+  - **Issue**: these pages show no agenda list. In a sample of 42 customers, about three in four had one to add.
+  - **Impact**: readers miss an outline of the meeting. Nothing on the pages is wrong.
+  - **Next action**: Ryan decides whether to add them; then re-ingest agenda items only, in small batches, each checked live.
+  - **Constraint**: production write. Send each page's current `gov_id`. Off the drip Mac, install `scripts/youtube_fetch_guard.py` first: some CivicClerk events embed YouTube.
   - **History**: `BACKLOG_DONE.md`, WO-2056.
-- **[HUMAN] Deploy the Archive, then rename four page addresses in Santa Rosa County FL and Fairbanks AK (WO-2058, 2026-12-27).**
-  - **Issue**: pages 720, 1204, 2115 and 2594 are now filed under the right government, but their addresses still start with `milton-fl-` or `fairbanks-ak-`.
-  - **Impact**: four pages. They open normally until the deploy. After it, the old addresses redirect to names that do not exist until the rename runs, so all four return 404 in between.
-  - **Next action**: deploy `rtr-archive`, then straight away `POST /internal/admin/reslug-page?dry_run=false` for each of the four old addresses in `_SLUG_REDIRECTS` (`archive/main.py`, WO-2058 block).
-  - **Constraint**: production write. The dry run must preview exactly the new names in `_SLUG_REDIRECTS`.
-  - **History**: `BACKLOG_DONE.md`, WO-2058.
-- **[HUMAN] Deploy, then re-ingest 28 CivicClerk pages with wrong agenda times (WO-2056, 2026-12-27).**
-  - **Issue**: WO-2056 fixed how CivicClerk agenda times are read, but stored pages keep the old times until they are ingested again. Both `rtr-deeplink` and `rtr-archive` need the deploy.
-  - **Impact**: 28 pages have agenda links that go past the end of the video. On 11 of them every link is dead. A further 585 CivicClerk pages have no agenda items; in a sample of 42 customers, 32 (about three in four) would gain a plain list.
-  - **Next action**: deploy; then, with Ryan's OK, re-ingest the 28: 709, 716, 720, 1204, 1214, 1304, 1473, 2173, 2213, 2270, 2278, 2518, 2594, 2768, 3393, 3500, 3534, 3541, 3552, 3892, 3926, 4252, 4267, 5173, 7043, 7113, 15283, 15612. The 585 are a separate, optional pass.
-  - **Constraint**: production write. Send each page's `gov_id`. Off the drip Mac, install `scripts/youtube_fetch_guard.py` first: some CivicClerk events embed YouTube.
+- **[WAIT] YouTube pages get a CivicClerk agenda only by hand (WO-2056, 2026-12-27).**
+  - **Issue**: Ryan approved adding CivicClerk agendas to matching YouTube pages, and the matches known on 2026-12-27 are done. Nothing does it for new pages.
+  - **Impact**: small. 62 of 5,955 YouTube pages belong to a government with a known CivicClerk site, and 31 of those had exactly one matching event.
+  - **Next action**: rerun the match when enough new YouTube pages exist, or build it if Ryan wants it automatic. Match on date plus body name, only when exactly one event fits, then check the agenda against the transcript. Page 15072 (Flowery Branch GA) waits for its transcript: its title says March 16, 2023 and its stored date is April 6.
+  - **Constraint**: never match on date alone; 12 of the 62 have several events that day with at least one name fitting. Some agendas carry a raw template code (`[AGENDA_CUSTOM_TEXT_5]`, Crook County OR) that `_agenda_title()` does not strip yet.
   - **History**: `BACKLOG_DONE.md`, WO-2056.
 - **[HUMAN] Deploy the Archive and worker, then post the WO-2042 bodies for 40 pages (WO-2042, 2026-12-18).**
   - **Issue**: WO-2042's PR changes three things. A short Whisper loop is collapsed instead of flagging the whole transcript. A file that ends before its stated length finishes the job. A page marked "no sound" or "source no longer available" is tried once every 180 days, not every 30. None of it runs until `rtr-archive` and both transcription workers are deployed. The 40 existing pages also need one admin write each.

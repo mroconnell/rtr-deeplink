@@ -26,8 +26,7 @@ the county.
   venue address and 229 of those have a recording; without the pin they
   would be saved with no government. It is not `authoritative`, so it never
   overrules a name the event itself gives.
-- Two `_SLUG_REDIRECTS` entries. The rename itself waits for a deploy: see
-  `BACKLOG.md`.
+- Two `_SLUG_REDIRECTS` entries; renamed after the deploy (see below).
 - The Milton row in `rtr-business/research/jurisdiction_coverage.csv`
   listed the county's portal as Milton's own. Corrected there.
 
@@ -41,7 +40,11 @@ needs a county-shaped portal name or a county-board meeting name, and
 - Live, Ryan approved: both pages moved to `us:county:02090`, read back.
 - A `fallback` pin for `fnsb.portal.civicclerk.com`. It beats the name
   "Fairbanks, AK" because the two governments share that name (WO-1068).
-- Two more `_SLUG_REDIRECTS` entries; the rename waits for the same deploy.
+- Two more `_SLUG_REDIRECTS` entries, renamed after the same deploy.
+
+**Renamed.** PR #2362 was merged and the Archive deployed on 2026-12-28
+(UTC). Checked live that day: all four old addresses redirect to the new
+ones, and each page shows the right government.
 
 **Other county portals, read-only, not fixed.** All 799 CivicClerk pages
 were checked by name; a page whose portal name contains the city's name
@@ -50,7 +53,8 @@ and 5233 (Sumter County FL, named "Sumterville, FL", no `gov_id`) have the
 same address cause. 2969 (Tillamook County OR, filed under Tillamook city)
 has no address on the event now, so its cause is not confirmed. Page 14046
 is a different problem: a Westmoreland County VA Board of Supervisors
-meeting filed under the county's schools.
+meeting filed under the county's schools. All four are open in
+`BACKLOG.md`.
 
 ## [Done 2026-12-27] WO-2056: CivicClerk agenda items only get a time when the time is real
 
@@ -119,6 +123,30 @@ browser: Santa Rosa item 5.3 seeks to 2:28:58; event 1590 lists 8 items.
 
 **Left alone.** A few customers leave headings at 0 while other marks are
 real; on otherwise normal pages those still show as [0:00].
+
+**Live, 2026-12-27.** PR #2358 was merged and deployed to the resolver and
+the Archive. Then, with Ryan's OK, agenda items were re-ingested on the
+live site. Only agenda items and basic details were sent, so transcripts
+were not touched. Each page was checked live: the number of agenda links
+matched, and none goes past the end of its video.
+
+| What was done | Pages |
+|---|---|
+| Wrong agenda times fixed (of the 28) | 28 |
+| YouTube pages given their CivicClerk agenda list (of 31 matches) | 25 |
+| YouTube pages given only a link to the original agenda | 3 |
+| YouTube matches left alone | 3 |
+
+The YouTube matches were checked by hand first: date, body, the exact video
+id where CivicClerk names one, and the agenda against the transcript. The
+three left alone: 4759 and 6817 have no published agenda; 15072's title and
+stored date disagree.
+
+Pages 720 and 1204 were done last, after they were moved from Milton city
+to Santa Rosa County FL. They now have 19 and 12 working agenda links.
+
+A page's public address can show the old copy for a while after a
+re-ingest, because Cloudflare caches it. Add `?v=2` to see the new one.
 
 ## [Done 2026-12-23] WO-2047: the drips keep their worktree on `main` and restart on new code
 
