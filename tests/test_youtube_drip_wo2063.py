@@ -596,5 +596,6 @@ def test_an_undated_page_is_dated_from_the_picked_title(tmp_path, monkeypatch):
 
 def test_title_day():
     assert yd.title_day("Board of Selectmen Meeting 9/21/26") == "2026-09-21"
-    assert yd.title_day("Séance ordinaire du 14 février 2022") == "2022-12-31"
+    assert yd.title_day("Séance ordinaire du 14 février 2022") == "2022-02-14"
+    assert yd.title_day("Séance ordinaire de février 2022") == "2022-12-31"
     assert yd.title_day("Township Of Assiginack Council Meeting") is None
