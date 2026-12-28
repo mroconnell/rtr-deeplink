@@ -33,13 +33,23 @@ carries the id is never refused. A refused queue line is logged as a failed
 ingest in the tier-3 feed log and leaves the queue.
 
 **Measured.** On all 1,827 live school district pages it names four: these
-three and page 15790 (a Portsmouth NH Fire Commission meeting, see
-`BACKLOG.md`). The four real joint meetings pass. Comparing government names
+three and page 15790 (a Portsmouth NH Fire Commission meeting, see "Fourth
+page" below). The four real joint meetings pass. Comparing government names
 instead was too noisy: on that run's 32 live pages it flagged four, and three
 were real school boards.
 
 **Limit.** It reads only the title and the body name. A council meeting
 called "Regular Meeting" still passes.
+
+**Live, 2026-12-28.** PR #2364 was merged, the Archive deployed and the three
+pages renamed. The old addresses redirect, checked live. No test meeting was
+sent to the live check, since a failure would have made a real page.
+
+**Fourth page.** 15790 was moved to the City of Portsmouth
+(`us:place:3362900`; Ryan approved). It has no transcript, so this rests on
+its title, on the city's own YouTube channel, and on the pin that already
+ties that channel to the city. Its rename is run straight after
+the deploy that ships its redirect.
 
 ## [Done 2026-12-27] WO-2059: three more county portals filed under a city (Citrus FL, Sumter FL, Tillamook OR)
 
