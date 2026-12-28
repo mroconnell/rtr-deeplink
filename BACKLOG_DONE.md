@@ -1,6 +1,6 @@
 # Backlog — done
 
-## [Done 2026-12-27] WO-2058: two Santa Rosa County FL meetings moved out of Milton city
+## [Done 2026-12-27] WO-2058: Santa Rosa County FL and Fairbanks North Star Borough AK meetings moved out of their cities
 
 **What was wrong.** Archive pages 720 (2024-06-24) and 1204 (2024-04-11)
 are Santa Rosa County commission meetings filed under the City of Milton.
@@ -30,6 +30,27 @@ the county.
   `BACKLOG.md`.
 - The Milton row in `rtr-business/research/jurisdiction_coverage.csv`
   listed the county's portal as Milton's own. Corrected there.
+
+**Second case, same day: Fairbanks AK (found by WO-2056).** Pages 2115
+(Borough Assembly, 2024-01-11) and 2594 (Senior Citizens Advisory
+Commission, 2025-01-23) are Fairbanks North Star Borough meetings filed
+under the City of Fairbanks. Here the mix-up was still live: WO-47's rule
+needs a county-shaped portal name or a county-board meeting name, and
+`fnsb` with "Borough Assembly" has neither.
+
+- Live, Ryan approved: both pages moved to `us:county:02090`, read back.
+- A `fallback` pin for `fnsb.portal.civicclerk.com`. It beats the name
+  "Fairbanks, AK" because the two governments share that name (WO-1068).
+- Two more `_SLUG_REDIRECTS` entries; the rename waits for the same deploy.
+
+**Other county portals, read-only, not fixed.** All 799 CivicClerk pages
+were checked by name; a page whose portal name contains the city's name
+could be missed. Page 1132 (Citrus County FL, filed under Inverness city)
+and 5233 (Sumter County FL, named "Sumterville, FL", no `gov_id`) have the
+same address cause. 2969 (Tillamook County OR, filed under Tillamook city)
+has no address on the event now, so its cause is not confirmed. Page 14046
+is a different problem: a Westmoreland County VA Board of Supervisors
+meeting filed under the county's schools.
 
 ## [Done 2026-12-27] WO-2056: CivicClerk agenda items only get a time when the time is real
 

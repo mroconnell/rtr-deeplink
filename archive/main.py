@@ -3084,6 +3084,10 @@ _SLUG_REDIRECTS: dict[str, str] = {
     # POST /internal/admin/reslug-page straight after this deploy.
     "milton-fl-2024-06-24-regular-meeting": "santa-rosa-county-fl-2024-06-24-regular-meeting",
     "milton-fl-2024-04-11-regular-meeting": "santa-rosa-county-fl-2024-04-11-regular-meeting",
+    # Same mix-up, same change: two Fairbanks North Star Borough, AK meetings
+    # filed under the City of Fairbanks, where the assembly chambers are.
+    "fairbanks-ak-2024-01-11-regular-assembly-meeting": "fairbanks-north-star-borough-ak-2024-01-11-regular-assembly-meeting",
+    "fairbanks-ak-2025-01-23-reconvened-senior-citizens-advisory-commission-meeting": "fairbanks-north-star-borough-ak-2025-01-23-reconvened-senior-citizens-advisory-c",
     # 2026-10-05 (WO-1182/1183): five Santa Clara Valley Water District pages
     # had wrong stored dates frozen into their slugs and no government; the
     # Oliver, BC page's slug named Oliver County ND. Dates and gov_id fixed,

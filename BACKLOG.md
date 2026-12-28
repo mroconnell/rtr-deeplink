@@ -148,7 +148,7 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
 
 Needs a human — dashboard, prod, or product call `[HUMAN]`  (41)
   [HUMAN] Decide whether YouTube pages should borrow their agenda from…
-  [HUMAN] Deploy the Archive, then rename the two Santa Rosa County FL…
+  [HUMAN] Deploy the Archive, then rename four page addresses in Santa…
   [HUMAN] Deploy, then re-ingest 28 CivicClerk pages with wrong agenda…
   [HUMAN] Deploy the Archive and worker, then post the WO-2042 bodies…
   [HUMAN] Run 10 group-C meetings from an office Mac: Render cannot…
@@ -968,11 +968,11 @@ of human step they need.
   - **Next action**: Ryan decides. If yes: match on date plus body name, and only when exactly one event fits. Hand-check all 31 first (16 were read; all looked right).
   - **Constraint**: never match on date alone; 12 of the 62 have several events that day with at least one name fitting.
   - **History**: `BACKLOG_DONE.md`, WO-2056.
-- **[HUMAN] Deploy the Archive, then rename the two Santa Rosa County FL page addresses (WO-2058, 2026-12-27).**
-  - **Issue**: pages 720 and 1204 are now filed under Santa Rosa County, but their addresses still start with `milton-fl-`.
-  - **Impact**: two pages. They open normally until the deploy. After it, the old addresses redirect to names that do not exist until the rename runs, so both pages return 404 in between.
-  - **Next action**: deploy `rtr-archive`, then straight away `POST /internal/admin/reslug-page?dry_run=false` for `milton-fl-2024-06-24-regular-meeting` and `milton-fl-2024-04-11-regular-meeting`.
-  - **Constraint**: production write. The dry run must preview exactly the two new names in `_SLUG_REDIRECTS`.
+- **[HUMAN] Deploy the Archive, then rename four page addresses in Santa Rosa County FL and Fairbanks AK (WO-2058, 2026-12-27).**
+  - **Issue**: pages 720, 1204, 2115 and 2594 are now filed under the right government, but their addresses still start with `milton-fl-` or `fairbanks-ak-`.
+  - **Impact**: four pages. They open normally until the deploy. After it, the old addresses redirect to names that do not exist until the rename runs, so all four return 404 in between.
+  - **Next action**: deploy `rtr-archive`, then straight away `POST /internal/admin/reslug-page?dry_run=false` for each of the four old addresses in `_SLUG_REDIRECTS` (`archive/main.py`, WO-2058 block).
+  - **Constraint**: production write. The dry run must preview exactly the new names in `_SLUG_REDIRECTS`.
   - **History**: `BACKLOG_DONE.md`, WO-2058.
 - **[HUMAN] Deploy, then re-ingest 28 CivicClerk pages with wrong agenda times (WO-2056, 2026-12-27).**
   - **Issue**: WO-2056 fixed how CivicClerk agenda times are read, but stored pages keep the old times until they are ingested again. Both `rtr-deeplink` and `rtr-archive` need the deploy.
