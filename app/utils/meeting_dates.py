@@ -1,5 +1,5 @@
 """Read a meeting's own date out of words: its title, or what was said at
-the start of its transcript (WO-2066).
+the start of its transcript (WO-2068).
 
 Three readers, all strict. A wrong date is worse than a missing one, so
 each returns None when the words are unclear.
@@ -100,10 +100,11 @@ _DATE_RES = (
 # AM", Las Vegas NV's PrimeGov videos): the title was written by software in
 # UTC, so an evening meeting reads as the next day.
 _MACHINE_TIME_RE = re.compile(r"^[\sT,-]*\d{1,2}:\d{2}:\d{2}")
-# The date before the change, or one end of a range of years.
+# The date before the change, or one end of a range of years. A year that
+# closes a full date ("7/28/2026 - Jul 28, 2026") is not a range.
 _NOT_THIS_DATE_RE = re.compile(
     r"\b(?:from|minutes\s+of|postponed|cancell?ed|through|thru|until|to|since|due)"
-    r"[\s:,(-]*$|\b(?:19|20)\d{2}\s*[-\u2013\u2014]\s*$",
+    r"[\s:,(-]*$|(?<![/.-])(?<!\d,\s)(?<!\d\s)\b(?:19|20)\d{2}\s*[-\u2013\u2014]\s*$",
     re.I,
 )
 # A date the title states without a year ("Tuesday, Aug 25th").

@@ -449,6 +449,10 @@ class ChampDSAssetFinder(AssetFinder):
         jurisdiction = self._extract_jurisdiction(
             (data.get("Customer") or {}).get("CustomerName"), url
         )
+        # The event response names the board outright, apart from the title:
+        # "BOCC Regular Meeting" has BoardName "Board of County
+        # Commissioners" (WO-2069, six real tenants in tests/fixtures/champds).
+        meeting_body = ((data.get("Board") or {}).get("BoardName") or "").strip()
         video_url, video_format = self._extract_video(data)
         # WO-1052: set even when a DownloadURL exists -- see the class
         # docstring's WO-1052 note (moov-at-end MP4s).
@@ -482,6 +486,7 @@ class ChampDSAssetFinder(AssetFinder):
             title=title,
             date=date,
             jurisdiction=jurisdiction,
+            meeting_body=meeting_body or None,
             video_url=video_url,
             video_format=video_format,
             server_media_url=server_media_url,

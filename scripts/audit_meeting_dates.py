@@ -1,5 +1,5 @@
 """Count Archive pages with no meeting date, and pages whose date differs
-from the date in their own title, per platform (WO-2066).
+from the date in their own title, per platform (WO-2068).
 
 Read-only, over HTTP (GET /internal/export/pages), at most 500 pages per
 request with a pause between requests. It writes nothing to the Archive.

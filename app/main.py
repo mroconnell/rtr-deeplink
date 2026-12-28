@@ -831,7 +831,7 @@ async def resolve(
         result.title = req.title_hint
     if req.date_hint and not result.date:
         result.date = req.date_hint
-    # WO-2066: the same rule the Archive's ingest uses, so this page and the
+    # WO-2068: the same rule the Archive's ingest uses, so this page and the
     # Archive page never show two dates for one meeting.
     result.date = best_meeting_date(
         platform=result.platform,

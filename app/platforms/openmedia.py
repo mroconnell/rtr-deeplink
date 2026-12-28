@@ -8,6 +8,7 @@ import aiohttp
 from bs4 import BeautifulSoup
 
 from .base import AssetFinder
+from .granicus import GOVERNING_BODY_KEYWORDS
 from .models import ResolvedMeeting
 from .youtube import YouTubeAssetFinder
 from ..utils import jurisdiction_enrich
@@ -197,6 +198,16 @@ class OpenMediaAssetFinder(AssetFinder):
         title = (session.get("title") or "").strip()
         if title:
             resolved.title = title
+
+        # The API files each session under a named category ("City Council"),
+        # apart from the title (WO-2069). A category can also be something
+        # that is not a body, so it must name one, as in granicus.py.
+        category = session.get("category")
+        name = category.get("name") if isinstance(category, dict) else None
+        if isinstance(name, str) and any(
+            word in name.lower() for word in GOVERNING_BODY_KEYWORDS
+        ):
+            resolved.meeting_body = name.strip()
 
         jurisdiction = None
         site_title = (

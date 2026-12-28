@@ -1572,7 +1572,7 @@ class GranicusAssetFinder(AssetFinder):
                         item_date = GranicusAssetFinder._parse_date_string(
                             pubdate_match.group(1)
                         )
-                # WO-2066: the date the government typed in the item's own
+                # WO-2068: the date the government typed in the item's own
                 # title beats the feed's publish date, which can be days off
                 # (seen on Suisun City CA's feed, 2026-12-28).
                 item_title = _RSS_ITEM_TITLE_RE.search(item_xml)

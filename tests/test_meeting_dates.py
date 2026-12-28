@@ -47,6 +47,10 @@ TODAY = date(2026, 12, 28)
         ("citycommission060909", None),  # June 9 or September 9
         ("Planning Commission Meeting - RESCHEDULED FROM JUNE 3, 2025", None),
         ("Council Meetings Archive 2006 \u2013 May 18, 2021", None),
+        # A Fremont CA Granicus feed item, 2026: the same date twice.
+        ("CCMeeting7/28/2026 - Jul 28, 2026", "2026-07-28"),
+        ("Jul 28 2026 - Jul 28, 2026", "2026-07-28"),
+        ("7/28/2026 - Aug 4, 2026", None),
         ("Planning Commission - 8/12/2026 1:00:00 AM", None),
         ("First Ward Community Resource Mtg: February 2026", None),
         ("Resolution No. 011226", None),

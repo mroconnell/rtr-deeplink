@@ -1,6 +1,30 @@
 # Backlog — done
 
-## [Done 2026-12-28] WO-2066: one rule for a meeting's date, on every platform
+## [Done 2026-12-28] WO-2069: four platforms named the meeting body and we did not store it
+
+**Why.** Ryan suspected that some platforms tell us the body ("City Council",
+"Planning Commission") and we ignore it. Every adapter was read against its
+saved real responses in `tests/fixtures/`. No new live requests were made.
+
+**Four adapters received the body and dropped it.** They store it now:
+
+| Platform | Field | Real example |
+|---|---|---|
+| ChampDS | `Board.BoardName` | title "BOCC Regular Meeting", body "Board of County Commissioners" |
+| Chicago ELMS | `body` | "Committee on Budget and Government Operations" (was used as the title only) |
+| swd-live | `category.translations.<lang>.name` | title "Public Executive Committee Meeting", body "Executive Committee" |
+| open.media (rebuilt sites) | `category.name` | title "City Council Meeting: November 23, 2026", body "City Council" |
+
+swd-live and open.media use a general category, so the name must contain a
+body word (council, committee, board...). Otherwise the body stays blank.
+
+**Checked, nothing stored.** 12milesout, SuiteOne, Town Hall Streams, Hyland,
+BoardDocs, Castus and Viebit give only a title on the page we read. Ryan's
+rule (2026-12-28) keeps titles out of the body field. CATS TV, Municode
+Meetings and CivicMedia have a code or a list; see `BACKLOG.md`'s "Meeting
+body is blank" entry. Old pages were not changed.
+
+## [Done 2026-12-28] WO-2068: one rule for a meeting's date, on every platform
 
 **What was wrong.** Each adapter chose a date its own way. A read-only count
 of all 15,128 Archive pages (`scripts/audit_meeting_dates.py`):

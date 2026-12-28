@@ -1302,7 +1302,7 @@ async def _find_or_create_page(
     # name the source title is kept as it is.
     source_title = payload.get("title")
     title_is_file_name = is_file_name_title(source_title)
-    # WO-2066: the one rule for the meeting's date, for every sender. A
+    # WO-2068: the one rule for the meeting's date, for every sender. A
     # push with no date never blanks, or guesses over, a stored one.
     meeting_date = best_meeting_date(
         platform=platform,
@@ -12246,7 +12246,7 @@ async def report_chunk_result(
             page = await session.get(MeetingPage, job.meeting_page_id)
             if page is not None:
                 if not page.date:
-                    # WO-2066: our own transcript can be the first thing
+                    # WO-2068: our own transcript can be the first thing
                     # that states the date ("Today is May 6th, 2025").
                     page.date = best_meeting_date(
                         platform=page.platform,
@@ -12288,7 +12288,7 @@ async def backfill_meeting_dates(
     only_ids: Optional[Set[int]] = None,
 ) -> dict:
     """Recompute MeetingPage.date on stored pages with best_meeting_date()
-    (WO-2066), one bounded batch at a time: `id > after_id`, at most `limit`
+    (WO-2068), one bounded batch at a time: `id > after_id`, at most `limit`
     pages. Recompute-only like clear_future_meeting_dates(): it never takes
     a date from the caller, never blanks one, and never touches the slug.
 
