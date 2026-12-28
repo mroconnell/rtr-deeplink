@@ -118,6 +118,47 @@ def _segs(*lines):
             ],
             "2026-09-17",
         ),
+        (
+            ["police officers who on Sunday, April 29, 2018 was involved in an event"],
+            None,
+        ),
+        (["I received a call on Wednesday, February 18th, 2026 from Miss Afo"], None),
+        (
+            ["a resolution calling for a public hearing on June 24th 2024 regarding"],
+            None,
+        ),
+        (["The vote on the budget is on Tuesday, May 19th, 2026, in the gym"], None),
+        (
+            [
+                "Monday, April 13th, 2026, Tuesday, April 14, 2026, Wednesday, April 15th, 2026"
+            ],
+            None,
+        ),
+        (
+            [
+                "meet at the town hall in Underhill Vermont on Tuesday, November 3rd, 2026"
+            ],
+            None,
+        ),
+        (
+            [
+                "I'd like to call the January 20th, 2021 Board of Education Meeting to order."
+            ],
+            "2021-01-20",
+        ),
+        (["welcome to our december 16th, 2025, regular meeting"], "2025-12-16"),
+        (
+            ["I'm calling the meeting. Thursday, August 13, 2026, to order at 10 a.m."],
+            "2026-08-13",
+        ),
+        (
+            ["This is the planning board meeting of August 25th, 2026. I have here"],
+            "2026-08-25",
+        ),
+        (
+            ["This is a special meeting for April 9th, 2025, convening at 2.12 p.m."],
+            "2025-04-09",
+        ),
         ([], None),
     ],
 )

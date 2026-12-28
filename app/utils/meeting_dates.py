@@ -248,12 +248,12 @@ _CUE_RE = re.compile(
       |\bthe\s+(?:date|time)\s+is(?:\s+now)?
       |\bthis\s+is\s+(?:the\s+)?(?:[\w'&-]+\s+){{0,12}}?
          (?:meeting|session|hearing|workshop)(?:\s+(?:of|for|on))?
-      |\b(?:welcome\s+to|call(?:ing)?\s+to\s+order|call(?:ing)?|open(?:ing)?|convene)
+      |\b(?:welcome\s+to|call(?:ed|ing)?\s+to\s+order|(?<!\ba\s)call(?:ing)?(?!\s+for\b)|open(?:ing)?|convene)
          \s+(?:[\w'&-]+\s+){{0,16}}?
          (?:meeting|session|hearing|workshop)
          (?:\s+(?:of|for|on|to\s+order)
            |\s+of\s+(?:[\w'&-]+\s+){{1,12}}?(?:for|on))*
-      |\b(?:welcome\s+to|call(?:ing)?\s+to\s+order|call(?:ing)?|this\s+is
+      |\b(?:welcome\s+to|call(?:ed|ing)?\s+to\s+order|(?<!\ba\s)call(?:ing)?(?!\s+for\b)|this\s+is
          |open(?:ing)?|convene)(?:\s+(?:the|our|this))?
     )
     [\s,.]*(?:(?:on|for|of|the|is)\s+)*(?:{_WEEKDAY}[\s,.]*)?(?:the\s+)?$""",
@@ -317,15 +317,25 @@ def spoken_date(
         limit = _date.today()
     limit += timedelta(days=1)
     stated = set()
-    for start, _end, when in _dates_with_spans(text):
+    for start, end, when in _dates_with_spans(text):
         before = text[max(0, start - 220) : start]
         weekday = _WEEKDAY_BEFORE_RE.search(before)
         if weekday:
             if _WEEKDAYS[when.weekday()] != weekday.group(1)[:3].lower():
                 continue
         cue = _CUE_RE.search(before)
-        if not cue and not (weekday and start <= _FIRST_WORDS_CHARS):
-            continue
+        if not cue:
+            # "Thursday, September 17th, 2026, for our agenda meeting", but
+            # not "the vote on Tuesday, May 19th, 2026" or a list of dates.
+            if not weekday or start > _FIRST_WORDS_CHARS:
+                continue
+            lead = before[: weekday.start()]
+            if re.search(r"\b(?:on|from|for|and|or|by)[\s,]*$", lead, re.I):
+                continue
+            if _dates_with_spans(before[-120:]) or _dates_with_spans(
+                text[end : end + 60]
+            ):
+                continue
         if _OTHER_MEETING_RE.search(before[-90:]):
             continue
         stated.add(when)
