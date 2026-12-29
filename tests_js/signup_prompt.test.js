@@ -128,6 +128,18 @@ describe('visit_counter.js', () => {
     assert.equal(events[events.length - 1].params.visits_30d, '2');
   });
 
+  test('counts pages in the current visit and starts again on a new visit', () => {
+    const { window } = makeWindow();
+    const c = window.RTRVisitCounter;
+    const t0 = Date.now();
+    assert.equal(window.RTRVisits.pagesThisVisit, 1);
+    assert.equal(c.run(t0 + 60 * 1000).pagesThisVisit, 2);
+    assert.equal(c.run(t0 + 2 * 60 * 1000).pagesThisVisit, 3);
+    const start = window.RTRVisits.visitStart;
+    assert.equal(c.run(t0 + 60 * 60 * 1000).pagesThisVisit, 1);
+    assert.notEqual(window.RTRVisits.visitStart, start);
+  });
+
   test('visits older than 30 days drop out, and the bucket caps at 5+', () => {
     const { window } = makeWindow();
     const c = window.RTRVisitCounter;

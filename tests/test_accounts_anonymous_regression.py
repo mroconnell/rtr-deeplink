@@ -102,11 +102,14 @@ async def test_meeting_page_anonymous_has_hidden_welcome_bar(monkeypatch):
     assert response.status_code == 200
     assert 'id="welcomeBar"' in response.text
     assert 'data-jurisdiction="City of Test"' in response.text
+    assert "Get FREE updates about" in response.text
+    assert 'id="signupBox"' in response.text
     assert "/archive-static/welcome_bar.js" in response.text
 
     monkeypatch.setitem(archive.main.templates.env.globals, "CLERK_PUBLISHABLE_KEY", "")
     response = archive_client_.get(f"/m/{slug}")
     assert 'id="welcomeBar"' not in response.text
+    assert 'id="signupBox"' not in response.text
 
 
 def test_meetings_index_anonymous_sees_save_search_when_accounts_on(monkeypatch):
@@ -283,3 +286,41 @@ class _EmptyAsyncIter:
     async def iter_chunked(self, n):
         return
         yield  # pragma: no cover -- makes this an async generator
+
+
+async def test_place_page_follow_box_only_for_signed_out(monkeypatch):
+    """The place page's Follow box (archive/static/welcome_bar.js, 2026-12-29)
+    ships hidden for a signed-out visitor, carries the hub's search value,
+    and is absent when signed in or when accounts are off."""
+    monkeypatch.setenv("CLERK_SECRET_KEY", "sk_test_fake_for_this_test")
+    monkeypatch.setitem(
+        archive.main.templates.env.globals, "CLERK_PUBLISHABLE_KEY", "pk_test_fake"
+    )
+    url = "https://example.granicus.com/player/clip/anon-regress-follow-1"
+    payload = _payload("anon-regress-follow-1", url)
+    payload["jurisdiction"] = "Tarboro, NC"
+    await crud.ingest_resolution(payload, url)
+
+    response = archive_client_.get("/j/tarboro-nc")
+    assert response.status_code == 200
+    assert 'id="followBox"' in response.text
+    assert "Follow Tarboro, NC" in response.text
+    assert 'id="signupBox"' in response.text
+
+    monkeypatch.setattr(archive.main, "get_clerk_user_id", lambda request: "user_x")
+    response = archive_client_.get("/j/tarboro-nc")
+    assert 'id="followBox"' not in response.text
+    assert 'id="signupBox"' not in response.text
+
+
+async def test_meeting_page_signed_in_has_no_signup_prompts(monkeypatch):
+    monkeypatch.setenv("CLERK_SECRET_KEY", "sk_test_fake_for_this_test")
+    monkeypatch.setitem(
+        archive.main.templates.env.globals, "CLERK_PUBLISHABLE_KEY", "pk_test_fake"
+    )
+    slug = await _make_page("anon-regress-welcome-signedin")
+    monkeypatch.setattr(archive.main, "get_clerk_user_id", lambda request: "user_x")
+    response = archive_client_.get(f"/m/{slug}")
+    assert response.status_code == 200
+    assert 'id="welcomeBar"' not in response.text
+    assert 'id="signupBox"' not in response.text
