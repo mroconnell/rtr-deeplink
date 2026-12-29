@@ -8236,6 +8236,9 @@ async def get_home_highlights(topic_slug: Optional[str] = None) -> dict:
         # link to a /state/{slug} page, which is where the indexing
         # problem this whole rebuild addresses actually lives.
         "states": await get_state_coverage_index(),
+        # Google indexing test (2026-12-29): plain links to ~50 recent
+        # main-body meetings. Empty list when the test is off.
+        "recent_meetings": await get_indexing_test_links(),
     }
 
 
@@ -9918,6 +9921,43 @@ async def list_all_page_slugs(exclude_slugs: Iterable[str] = ()) -> list[dict]:
             )
         ).all()
     return [{"slug": slug, "updated_at": updated_at} for slug, updated_at in rows]
+
+
+async def get_indexing_test_links(state_abbr: Optional[str] = None) -> list[dict]:
+    """The Google indexing test's linked meetings (see
+    archive/utils/indexing_test.py), for the home page or for one state's
+    page when `state_abbr` is given.
+
+    Filtered through the same predicate as sitemap.xml
+    (list_all_page_slugs()), so a listed page that was deleted, emptied
+    or noindexed since the list was drawn simply drops out instead of
+    becoming a link to a 404 or a noindexed page. One small `IN` query
+    over at most ~50 slugs; no `segments` blob is touched.
+    """
+    from archive.utils.indexing_test import linked_meetings
+
+    rows = [
+        r
+        for r in linked_meetings()
+        if state_abbr is None or r["state"] == state_abbr.upper()
+    ]
+    if not rows:
+        return []
+    async with async_session() as session:
+        live = set(
+            (
+                await session.execute(
+                    select(MeetingPage.slug).where(
+                        MeetingPage.slug.in_([r["slug"] for r in rows]),
+                        MeetingPage.platform != "unknown",
+                        ~_is_empty_page_condition(),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+    return [dict(r) for r in rows if r["slug"] in live]
 
 
 async def list_recent_pages_for_feed(
