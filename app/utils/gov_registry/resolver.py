@@ -355,6 +355,10 @@ def _match_override(
         key=lambda r: (
             r.match is None,
             r.match is not None and pin_tenant_key(host, r.match) is not None,
+            # WO-2082: a video's own pin wins over its channel's pin.
+            # Alphabetical order put `channel=@CityofPortsmouth` before
+            # `iVKSmGimkEc`, a school board video on the city's channel.
+            r.match is not None and r.match.lower().startswith("channel="),
         )
     )
     return out

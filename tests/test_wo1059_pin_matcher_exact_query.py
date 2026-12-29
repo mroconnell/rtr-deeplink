@@ -152,3 +152,22 @@ def test_path_shaped_pins_still_match_as_text():
     assert _key_value_pin_pairs("/az/ccschools/") is None
     assert _key_value_pin_pairs("5lzqonrdmyk") is None
     assert _key_value_pin_pairs("site=8") == [("site", "8")]
+
+
+@pytest.mark.parametrize(
+    "video_id, channel, expected, channel_owner",
+    [
+        # Portsmouth, NH school board videos on the city's channel. The
+        # second id sorts after "channel=", which used to put it last.
+        ("Booh1JyLvSg", "@CityofPortsmouth", "us:sd:3305820", "us:place:3362900"),
+        ("iVKSmGimkEc", "@CityofPortsmouth", "us:sd:3305820", "us:place:3362900"),
+    ],
+)
+def test_a_videos_own_pin_wins_over_its_channels_pin(
+    video_id, channel, expected, channel_owner
+):
+    """WO-2082."""
+    rows = resolver._match_override(
+        "www.youtube.com", f"/watch?v={video_id}", {"channel": channel}
+    )
+    assert [r.gov_id for r in rows] == [expected, channel_owner]
