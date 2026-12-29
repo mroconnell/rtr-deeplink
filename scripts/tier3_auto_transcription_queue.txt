@@ -39,3 +39,4 @@ https://www.youtube.com/watch?v=PqYYVReTF_U		ca:csd:2476025		2026-12-07
 https://www.youtube.com/watch?v=-gp_erVPiv4		ca:csd:2483060		2026-11-04
 https://vimeo.com/1252507753		us:county:08091
 https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
+https://drive.google.com/file/d/1fGiL7S-bRcaIyhAwbsvQOwAdqkab2poM/view	https://www.hlww.k12.mn.us/district/board/board-agendas-minutes-and-audio-files	us:sd:2700123	School Board Meeting	2026-06-08	School Board
