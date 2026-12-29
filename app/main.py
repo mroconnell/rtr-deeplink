@@ -56,7 +56,7 @@ def _init_sentry() -> None:
 
 _init_sentry()
 
-from . import archive_client, reporting
+from . import archive_client, recording_ingest, reporting
 from .db import crud
 from .db.engine import init_models
 from .platforms import register_all_finders
@@ -2778,6 +2778,32 @@ async def admin_recheck_archive_page(
     platform = detect_platform(url)
     normalized = normalize_url(url)
     return await _recheck_archived_page(url, normalized, platform)
+
+
+class ArchiveRecordingRequest(BaseModel):
+    url: str
+    gov_id: str = Field(min_length=1)
+    title: Optional[str] = None
+    date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+@app.post("/admin/archive-recording")
+async def admin_archive_recording(
+    req: ArchiveRecordingRequest, authorization: Optional[str] = Header(None)
+):
+    """Add the one meeting page rtr-upcoming's nightly search found to the
+    Archive, or answer with a link when its video is on YouTube or Vimeo.
+    Synchronous: the caller stores the answer. See app/recording_ingest.py
+    (WO-2079)."""
+    if not _admin_token_ok(authorization):
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+    try:
+        await check_destination(req.url)
+    except BlockedURLError as e:
+        return JSONResponse({"error": "blocked_url", "message": str(e)}, 400)
+    return await recording_ingest.archive_recording(
+        req.url, req.gov_id, title=req.title, date=req.date
+    )
 
 
 @app.get("/admin/sweep-pending-pushes")

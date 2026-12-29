@@ -1,5 +1,34 @@
 # Backlog — done
 
+## [Done 2026-12-29] WO-2079: rtr-upcoming can add a found recording to the Archive
+
+**Why.** The daily search for recordings of Bay Area meetings runs on Ol
+McClaude. Ryan wants it on Render. rtr-upcoming will find the videos itself, and
+this gives it a way to add one to the Archive.
+
+**What was built.** `POST /admin/archive-recording` takes one meeting page and
+the government's `gov_id`. It opens that page once and answers:
+
+| Answer | What it means |
+|---|---|
+| `archived` | The page is in the Archive: tier 1 with captions, tier 3 without |
+| `link` | The video is on YouTube or Vimeo. No page is made (WO-2054) |
+| `no_video` | Nothing plays yet, or the page could not be read. Try again later |
+| `refused` | The Archive would not file it under this government |
+| `failed` | The Archive did not answer |
+
+**No YouTube or Vimeo request.** `app/platforms/external_video.py` is a switch
+for one request at a time. While it is on, both adapters return the video with no
+captions, and no channel is searched. A reader who pastes a YouTube link at the
+same moment is not affected. `scripts/youtube_fetch_guard.py` could not be used,
+because it changes the whole service.
+
+**Tested** with stand-ins for the site and the Archive
+(`tests/test_archive_recording.py`). It has not run against a live meeting page.
+
+**Known limit.** It does not notice when the Archive already holds the same
+meeting under a different address. The search on Ol McClaude does.
+
 ## [Done 2026-12-29] WO-2078: a school channel may use the short form of its district's name
 
 **Why.** The leads lane wanted every word of the official name in the channel's

@@ -488,6 +488,12 @@ distinguishable from a typo):
   (e.g. an adapter bug fix, or a source that's since added captions) to
   land sooner. Returns what it found (segment/agenda counts, warnings,
   whether anything was pushed) synchronously, unlike the passive recheck.
+- `POST /admin/archive-recording` — for rtr-upcoming's nightly recordings
+  search (WO-2079). The body is `{url, gov_id, title, date}`: one meeting page
+  whose video was just posted. The answer is `archived` (tier 1 or 3, with the
+  page), `link` (the video is on YouTube or Vimeo, so no page is made),
+  `no_video`, `refused` or `failed`. It makes no YouTube or Vimeo request, even
+  when the page embeds one. See `app/recording_ingest.py`.
 - `GET /admin/sweep-pending-pushes` — on-demand version of the durable
   Archive-push retry mechanism (below), for checking on or forcing it
   directly. Returns exactly which resolutions it found and retried.
