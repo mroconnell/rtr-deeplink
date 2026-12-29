@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Callable, Optional
 
 from app.utils.title_identity import classify_title
+from scripts.youtube_leads_owner import _tokens, channel_uses_short_school_name
 
 BODY_WORDS = (
     "council",
@@ -175,8 +176,11 @@ def _norm_words(s):
         "school",
         "government",
         "official",
+        "charter",
+        "parish",
     }
-    return {w for w in re.findall(r"[a-z0-9]+", (s or "").lower()) if w not in stop}
+    # Accents, "St."/"Saint" and "Mt."/"Mount" read the same (WO-2078).
+    return {w for w in _tokens(s) if w not in stop}
 
 
 @dataclass
@@ -198,6 +202,7 @@ def assess_identity(
     linked_from_gov_site: bool,
     kind: str,
     confirmed_by_person: bool = False,
+    gov=None,
 ) -> IdentityVerdict:
     """Step 2. `linked_from_gov_site` is True when the lead's own provenance
     (source_wo / note) already establishes it was found by walking the
@@ -212,6 +217,8 @@ def assess_identity(
     desc_low = (channel_description or "").lower()
     gov_words = _norm_words(gov_name)
     name_matches = bool(gov_words) and gov_words.issubset(_norm_words(ct))
+    # WO-2078: "Redondo Beach USD" is Redondo Beach Unified School District.
+    name_matches = name_matches or channel_uses_short_school_name(ct, gov)
 
     for w in NOT_A_PUBLIC_BODY_WORDS:
         if _word_hit(ct_low, w) or _word_hit(desc_low, w):
