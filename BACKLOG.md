@@ -146,7 +146,7 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (43)
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (44)
   [HUMAN] Meeting Finder keeps a find when its owner check says "cannot…
   [HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056,…
   [WAIT] YouTube pages get a CivicClerk agenda only by hand (WO-2056,…
@@ -159,7 +159,7 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (43)
   [HUMAN] Clear Drive's pacing record and strikes in the direct drip's…
   [HUMAN] Archive page 12994 carries a job label as its source address;…
   [HUMAN] Two Granicus lead-sheet feeds need Ryan's call: Gretna LA's…
-  [HUMAN] WO-1165: 15 CivicMedia page renames, one refresh and one…
+  [HUMAN] WO-1165: 15 CivicMedia pages have an unclear address; rename…
   [HUMAN] Promote the hidden transcript version on about 6 pages where…
   [HUMAN] 19 Cablecast pages still show label-only or empty station…
   [HUMAN] Run the re-transcription queue for the pre-voice-filter…
@@ -184,7 +184,8 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (43)
   [JUST-DO-IT] `[EASY]` Page 8494 (Middletown Township, Delaware County…
   High Plains Water District (Granicus) transcribed to zero usable…
   [HUMAN] Five `youtu.be` pages for the Wasatch Front Waste & Recycling…
-  `[EASY]` `[WAIT]` Stored meeting dates: run the WO-2068 backfill…
+  `[NEEDS-AUDIT]` A spoken date without a year does not correct a…
+  `[NEEDS-AUDIT]` Bronson, MI page 8539 has an impossible title date,…
   `[NEEDS-AUDIT]` Granicus links without a `view_id` have no feed to…
   [NEEDS-AUDIT] `[EASY]` Existing Vimeo meetings may be secretly tier…
   `[JUST-DO-IT]` Render *pipeline minutes* — build volume cut twice,…
@@ -1044,12 +1045,12 @@ of human step they need.
   - **Constraint**: never pin from the sheets' own match.
   - **History**: `BACKLOG_DONE.md`, "Granicus feeds from Ryan's two lead sheets: owners checked by hand".
 
-- **[HUMAN] WO-1165: 15 CivicMedia page renames, one refresh and one title decision after the resolver and Archive deploy.**
-  - **Issue**: WO-1165 (#1610) gives CivicMedia pages the government's own title, and the follow-up (#1611) added 15 `_SLUG_REDIRECTS` entries in `archive/main.py`. The renames themselves have not been run. Rosetown, East Baton Rouge and Fort Madison were already re-ingested; Chanute stays as it is.
-  - **Impact**: 11 pages read wrong in their address (e.g. `/m/davie-fl`). Once a redirect is live, its old address 301s to a page that 404s until the rename runs.
-  - **Next action**: (1) confirm both services are deployed with #1610/#1611; (2) run `POST /internal/admin/reslug-page` with `dry_run=false` for each of the 15 pages in #1611's order, checking each against its preview; (3) refresh Isanti County with `POST /api/refresh-archived-page`; (4) Ryan decides whether to re-ingest Graham County as "SWFRS Public Scoping Mtg Recording 05-13-23" and rename it.
-  - **Constraint**: run each rename straight after the deploy. The preview does not check for a clash with another page's address (WO-942). Keep TikiLive requests few.
-  - **History**: `BACKLOG_DONE.md` WO-1165.
+- **[HUMAN] WO-1165: 15 CivicMedia pages have an unclear address; rename them only together with their redirects.**
+  - **Issue**: 11 pages read wrong in their address (e.g. `/m/davie-fl`). The 15 redirects shipped on 2026-09-29 without the renames, so all 15 pages answered "not found" until WO-2075 removed the redirects.
+  - **Impact**: cosmetic. The pages open at their old addresses.
+  - **Next action**: only if Ryan wants it: preview each new address with `POST /internal/admin/reslug-page` (dry run), write the redirect from that preview, deploy, then rename straight away and open all 15. Isanti County also needs `POST /api/refresh-archived-page` first. Ryan decides on Graham County's title ("SWFRS Public Scoping Mtg Recording 05-13-23").
+  - **Constraint**: an address is built from the date too, and 14 of these gained a date on 2026-12-28/29, so the addresses in #1611 are out of date. The preview does not check for a clash (WO-942). Keep TikiLive requests few.
+  - **History**: `BACKLOG_DONE.md` WO-1165, WO-2075.
 
 - **[HUMAN] Promote the hidden transcript version on about 6 pages where it is clearly better (WO-928).**
   - **Issue**: on about 6 pages the shown transcript has a loop or unlinkable caption blocks while a hidden version is clean: 1018, 1022, 1225, 1353 (loops) and 1967, 1990 (huge all-caps caption blocks). Page 725 is low priority; 1658 stays as is.
@@ -1231,13 +1232,21 @@ of human step they need.
 - **Next action**: add a `youtu.be`/`www.youtube.com` `channel=@WasatchFrontWaste` pin row, then on the Archive run `POST /internal/jurisdiction/override?ids=6584,6973,6974,6975,6976&gov_id=rtr:us:ut:wasatch-front-waste-recycling-district`, dry run first.
 - **History**: found spot-checking the 2026-09-09 backfill; decision D2 (own `gov_id`).
 
-### `[EASY]` `[WAIT]` Stored meeting dates: run the WO-2068 backfill after its deploy
+### `[NEEDS-AUDIT]` A spoken date without a year does not correct a YouTube upload date
 
-- **Issue**: a dry run on 2026-12-28 would change 2,052 of 15,154 pages: 751 blank dates filled, 1,301 dates corrected (799 by one day). No page is changed yet.
-- **Impact**: readers see a wrong date or none on those pages.
-- **Next action**: with Ryan's go-ahead, write the 36 hand-checked pages first (`only_ids`, `dry_run=false`). Then deploy WO-2072, repeat the dry run, and write the rest except the held-back pages.
-- **Constraint**: hold back 1722, 1848, 2050, 2893, 3385, 5246, 8055, 8335, 10909, 11456, 14120, 15337 (the transcript gives another date, or the video is not that meeting). 8148, 8539 and 9920 had future dates, which WO-2072 refuses. Save the old dates first: there is no undo. The rule cannot catch a title that states a wrong past date. Send requests to the onrender.com address, paced.
-- **History**: `BACKLOG_DONE.md` WO-2068, WO-2072, WO-288, WO-285.
+- **Issue**: 3 of 132 new pages on 2026-12-29 store the upload day, while the speaker says the day and month and the title gives the month and year: 16347 Farmville NC ("today, March 2nd"), 16337 Kingston NY ("October 5th"), 16397 Warren County TN ("November 18").
+- **Impact**: those dates are one to eleven days late.
+- **Next action**: when the title states a month and year, look for a spoken day in that month near the opening. Measure on real transcripts first.
+- **Constraint**: `spoken_date()` refuses a date without a year on purpose. Do not loosen it in general.
+- **History**: `BACKLOG_DONE.md` WO-2068, WO-2074. Page 16337 may also belong to the Town, not the City, of Kingston.
+
+### `[NEEDS-AUDIT]` Bronson, MI page 8539 has an impossible title date, and four Archive pages are not meetings
+
+- **Issue**: page 8539's title says August 27, 2027 and nobody states the date; it stores 2026-09-10. Not meetings: 1722 interview, 8055 mayor's message, 8335 invitation, 9920 advert.
+- **Impact**: one doubtful date; four pages that do not belong with meetings.
+- **Next action**: Ryan decides whether the four stay in the Archive.
+- **Constraint**: do not run `backfill-dates` over the whole Archive with `dry_run=false`. It would write a wrong date on 1722, 8055 and 8335, and change page 11456 (Corsicana TX) back to September 15; the speaker says September 14.
+- **History**: `BACKLOG_DONE.md` WO-2074, WO-2075.
 
 ### `[NEEDS-AUDIT]` Granicus links without a `view_id` have no feed to take a date from
 

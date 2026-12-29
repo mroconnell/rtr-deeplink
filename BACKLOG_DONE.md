@@ -28,6 +28,54 @@ The 203 whose address contains the government's name are first.
 Every word of the official name must still be in the channel name, so a
 channel called "Redondo Beach USD" is still sent to a person unless the
 meeting's title names the district.
+## [Done 2026-12-29] WO-2075: 15 CivicMedia pages open again, and 15 checked dates stored
+
+**Pages that did not open.** On 2026-09-29, 15 redirects to clearer addresses
+shipped (#1611). The renames that should have followed were never run. So each
+old address sent visitors to a page that does not exist. All 15 answered 404 on
+2026-12-29. They were found by opening Corsicana TX after its date was set.
+The 15 redirects are removed, so the pages open at their old addresses once the
+Archive is deployed. No stored page changed. Of the 90 redirects, only these 15
+pointed to a missing page.
+
+**Dates.** Ryan approved 15 dates, stored with `POST /internal/pages/set-dates`:
+1848, 2050, 2893, 3385, 5246, 8148, 10909, 11456, 14120, 15337 (held back from
+the backfill), and 16282, 16385, 16347, 16337, 16397 (new pages that kept an
+upload date). None was refused and all 15 hold the new date.
+
+## [Done 2026-12-28] WO-2074: a way to store a meeting date a person has checked
+
+Six of the 15 held-back pages have a wrong title or file name, so the date
+rule cannot fix them. `POST /internal/pages/set-dates` takes a list of page
+id, date stored now and new date (token-gated, dry run by default, at most 100).
+It refuses a page whose stored date has changed, a date that is not real, and
+a date after the page was made. It never blanks a date. No page was written by
+this change.
+
+**One more title shape.** On the first night (132 new pages), "Emergency Board
+Meeting 1 11 2021" (page 16385) was missed. A one-digit month or day with
+spaces is now read when the year has four digits.
+
+## [Done 2026-12-28] Stored meeting dates: 2,034 old Archive pages corrected
+
+Ryan approved both writes. `POST /internal/pages/backfill-dates` recomputed the
+dates on the server, by explicit page id, in batches of up to 100. A dry run
+came before each write, and the old dates were saved first.
+
+| Result | Pages |
+|---|---|
+| Hand-checked first batch, written | 36 |
+| Second batch, written | 1,998 |
+| Dropped: no change proposed on the WO-2072 code (9113, 13644, 14065) | 3 |
+| Held back on purpose (see `BACKLOG.md`) | 15 |
+
+A dry run afterwards proposed 0 changes on the 1,998. 14 live pages were opened
+and all showed the new date. The 1,998 were not each checked by hand. Page
+addresses keep the old date. About 1,100 pages still have no date (1,838 in the
+audit, less about 750 filled; not recounted).
+
+Old dates: `rtr-business/research/meeting_date_backfill_test_2026-12-28/`
+(`first_batch_36_before.csv`, `second_batch_before.csv`), not committed.
 
 ## [Done 2026-12-28] WO-2073: the length check no longer calls some Castus videos dead
 
