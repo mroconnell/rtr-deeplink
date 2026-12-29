@@ -2328,16 +2328,33 @@ h1.context-headline {
 .signup-prompt-dismiss { margin-left: auto; }
 .signup-prompt-fine { margin: 1rem 0 0; font-size: 0.85rem; color: var(--muted); }
 
-/* Welcome bar for shared-moment arrivals (archive/static/welcome_bar.js).
-   Site fonts and colours only: body serif, the cassette button, navy.
-   Fixed to the bottom of the window, not the top of the page: a t= link
-   scrolls the page down to the shared transcript line on load, so a bar
-   at the top would already be off screen. */
+/* Sign-up prompts for signed-out visitors (archive/static/welcome_bar.js):
+   the bar on meeting pages, the follow box on place pages and the large
+   box on the 3rd page of a visit. Site fonts; a cream "paper" sheet with
+   a drop shadow and a solid navy button so the offer stands out (Ryan,
+   2026-12-29). The bar is fixed to the bottom of the window, not the top
+   of the page: a t= link scrolls the page down to the shared line on
+   load, so a bar at the top would already be off screen. */
+:root {
+  --paper-bg: #fff8e6;
+  --paper-border: #e3d5b0;
+  --paper-shadow: 0 10px 28px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+.welcome-bar,
+.follow-box,
+.signup-box {
+  background: var(--paper-bg);
+  border: 1px solid var(--paper-border);
+  border-radius: 6px;
+  box-shadow: var(--paper-shadow);
+  font-family: var(--font-body);
+  color: var(--fg);
+}
 .welcome-bar {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 16px;
+  right: 16px;
+  bottom: 14px;
   z-index: 1040;
   display: flex;
   flex-wrap: wrap;
@@ -2345,14 +2362,20 @@ h1.context-headline {
   gap: 0.75rem 2rem;
   max-height: 70vh;
   overflow-y: auto;
-  padding: 1rem max(16px, calc((100% - 1100px) / 2));
-  background: var(--bg);
-  border-top: 4px solid var(--primary);
-  font-family: var(--font-body);
+  padding: 1rem max(1.5rem, calc((100% - 1100px) / 2));
+  box-sizing: border-box;
 }
-.welcome-bar[hidden] { display: none; }
-.welcome-bar-text { flex: 1 1 22rem; min-width: 0; }
-.welcome-bar-lead { margin: 0 0 0.25rem; font-weight: bold; color: var(--primary); }
+.follow-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 2rem;
+  margin: 1rem 0 1.5rem;
+  padding: 1.1rem 1.5rem;
+}
+.welcome-bar[hidden], .follow-box[hidden] { display: none; }
+.welcome-bar-text { flex: 1 1 18rem; min-width: 0; }
+.welcome-bar-lead { margin: 0 0 0.25rem; font-weight: bold; font-size: 1.25rem; color: var(--primary); }
 .welcome-bar-offer { margin: 0; }
 .welcome-bar-form {
   display: flex;
@@ -2373,13 +2396,45 @@ h1.context-headline {
   font-size: 1rem;
   width: 15rem;
   max-width: 100%;
+  background: #fff;
 }
-.welcome-bar-form .link-button { font-family: var(--font-body); }
+.signup-actions { display: inline-flex; align-items: center; gap: 0.75rem; }
+.welcome-bar-form .link-button { font-family: var(--font-body); color: var(--primary); }
+.cassette-btn.signup-cta,
+.cassette-btn.signup-cta:hover,
+.cassette-btn.signup-cta:focus {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.cassette-btn.signup-cta:hover, .cassette-btn.signup-cta:focus { background: #1a252f; border-color: #1a252f; }
 .welcome-bar-fine { flex-basis: 100%; margin: 0; font-size: 0.85rem; color: var(--muted); }
 .welcome-bar-status { flex-basis: 100%; margin: 0; }
 .welcome-bar-status:empty { display: none; }
 .welcome-bar-status.error { color: var(--secondary); }
 #clerk-captcha:empty { display: none; }
+
+/* The large box: a modal <dialog> over a dimmed page. "Not now" sits
+   right under the button. */
+.signup-box {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 1.75rem 2.25rem;
+  border-radius: 8px;
+}
+.signup-box::backdrop { background: rgba(20, 30, 40, 0.55); }
+.signup-box-title { margin: 0 0 0.75rem; font-size: 1.6rem; line-height: 1.2; color: var(--primary); }
+.signup-box-lead { margin: 0 0 0.75rem; line-height: 1.5; }
+.signup-box-perks { margin: 0 0 1rem; padding-left: 1.4rem; font-weight: bold; color: var(--primary); line-height: 1.6; }
+.signup-stacked { align-items: flex-start; }
+.signup-stacked .signup-actions { flex-direction: column; gap: 0.15rem; }
+@media (max-width: 600px) {
+  .welcome-bar { left: 8px; right: 8px; bottom: 8px; padding: 0.9rem 1rem; }
+  .signup-box { padding: 1.25rem; }
+  .signup-box-title { font-size: 1.3rem; }
+}
 
 /* A meeting recorded as several video files (MeetingPage.video_parts).
    meeting_page.js moves .active to the part that is playing. */

@@ -1872,18 +1872,38 @@ account created in the last 30 minutes, once per browser, from
 `shared_static/clerk_nav.js`) and `visit_start` with a 30-day visit count
 (`shared_static/visit_counter.js`).
 
-**Welcome bar for shared-moment arrivals (2026-11-24).** A signed-out
-visitor who arrives from another site on a meeting link with `t=` sees a
-bar fixed to the bottom of the window (`archive/static/welcome_bar.js`):
-"Get an email when <jurisdiction> posts a new meeting." They type an
-email, Clerk emails a 6-digit code, and the code creates a free account
-(or signs in an existing one) in place, with no password. The bar then
-saves a search for that jurisdiction, so the existing saved-search alert
-email does the rest. It relies on Clerk Production having "Sign-up with
-password" off (Ryan switched it off 2026-11-24). Anything Clerk can't
-finish in place (a second factor, a device check) falls back to
-`/sign-in` or `/sign-up`. Shown once per browser: a dismiss or a finished
-sign-up hides it for good. GA event `welcome_bar` with `step`.
+**Sign-up prompts for signed-out visitors (2026-11-24, widened
+2026-12-29).** `archive/static/welcome_bar.js` runs three prompts, none
+of them ever shown to a signed-in visitor:
+
+- **The bar** on every meeting page with a jurisdiction, fixed to the
+  bottom of the window: "Get FREE updates about <place> <body>". It shows
+  at once to a visitor arriving from another site (variant `arrival`),
+  and after 20 seconds or a first scroll to one already on the site
+  (variant `reading`).
+- **The follow box** on place pages (`/j/<slug>`), above the meetings:
+  "Follow <place>" (variant `follow`).
+- **The large box** (a modal `<dialog>` in `archive/templates/base.html`)
+  on the 3rd page of one visit, on any Archive page: "Unlock FREE
+  transcripts for more meetings by creating an account" (variant
+  `signup_box`). Once a visit; never within 7 days of a "Not now". When it
+  shows, the bar does not. The page count comes from
+  `shared_static/visit_counter.js` (`RTRVisits.pagesThisVisit`).
+
+Each prompt uses the same flow: an email, then a 6-digit code from Clerk
+that creates a free account (or signs in an existing one) in place, with
+no password. Where the page has a jurisdiction, it then saves a search
+for it, so the existing saved-search alert email does the rest. It relies
+on Clerk Production having "Sign-up with password" off (Ryan switched it
+off 2026-11-24). Anything Clerk can't finish in place (a second factor, a
+device check) falls back to `/sign-in` or `/sign-up`. The bar and the
+follow box hide for good in this browser after "Not now" or a sign-up.
+GA event `welcome_bar` with `step` (shown, email_submitted, code_sent,
+verified, saved, dismissed, error), `variant` and `page_type` (meeting,
+place, other); GA's own page address says which page. Look and copy:
+Ryan, 2026-12-29 (cream sheet with a drop shadow, solid navy button).
+The large box's copy promises more weekly transcripts and following up
+to 3 cities; neither limit exists yet.
 
 ### What needs an account, at a glance
 
