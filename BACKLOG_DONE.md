@@ -1,5 +1,17 @@
 # Backlog — done
 
+## [Done 2026-12-29] WO-2082: a video's own filing rule wins over its channel's rule
+
+**Why.** Some YouTube videos have a filing rule and sit on a channel that has
+one too. The rules were tried in alphabetical order, so a video id starting with
+a letter after "c" could lose to its channel ("channel=...").
+
+**What changed.** Channel rules are now tried after video rules. The rule for a
+Baltimore Board of Estimates video now uses `us:place:2404000`, the id every
+other Baltimore page and rule uses.
+
+**Limits.** Only new or refreshed pages use the rules. No page was refiled.
+
 ## [Done 2026-12-29] WO-2080: transit agencies carry their Census number; SFMTA gets an ID
 
 **Why.** rtr-upcoming covers 13 transit agencies, and their recordings are not
