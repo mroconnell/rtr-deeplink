@@ -203,6 +203,7 @@ import aiohttp
 from bs4 import BeautifulSoup
 
 from .base import AssetFinder, CalendarCandidate, CalendarPageError
+from .external_video import external_video_requests_off
 from .headless_browser import HeadlessBrowserUnavailable, fetch_via_browser
 from .models import ResolvedMeeting, TranscriptSegment
 from ..utils import jurisdiction_enrich
@@ -783,7 +784,11 @@ class VimeoAssetFinder(AssetFinder):
         self, url: str, *, domain_hint: Optional[str] = None
     ) -> ResolvedMeeting:
         if is_vimeo_listing(url):
-            candidates = await self._listing_candidates(url)
+            candidates = (
+                []
+                if external_video_requests_off()
+                else await self._listing_candidates(url)
+            )
             if candidates:
                 raise CalendarPageError(
                     "This is a Vimeo channel/showcase listing many meetings, "
@@ -837,6 +842,15 @@ class VimeoAssetFinder(AssetFinder):
         pass unconditionally: confirmed live it's a no-op both on an
         unrestricted video and when it names the wrong domain for a
         blocked one -- never worse than omitting it."""
+        if external_video_requests_off():
+            return ResolvedMeeting(
+                platform=cls.platform_name,
+                source_url=source_url or canonical_video_url(video_id, privacy_hash),
+                external_id=f"vimeo:{video_id}",
+                video_url=embed_url(video_id, privacy_hash),
+                video_format="vimeo",
+            )
+
         oembed = await cls._fetch_oembed(video_id, privacy_hash, domain_hint)
 
         # `domain_status_code` is present (and non-200) on a real oEmbed

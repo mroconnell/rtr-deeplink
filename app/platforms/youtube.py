@@ -8,6 +8,7 @@ from typing import List, Optional, Tuple
 import yt_dlp
 
 from .base import AssetFinder, ResolveError
+from .external_video import external_video_requests_off
 from .models import ResolvedMeeting, TranscriptSegment
 from .youtube_ids import extract_video_id
 from ..utils import jurisdiction_enrich
@@ -433,6 +434,15 @@ class YouTubeAssetFinder(AssetFinder):
         """Shared entry point for both a direct YouTube URL and a
         delegating platform that already extracted the video id."""
         video_url = f"https://www.youtube.com/embed/{video_id}"
+
+        if external_video_requests_off():
+            return ResolvedMeeting(
+                platform=cls.platform_name,
+                source_url=source_url,
+                external_id=f"youtube:{video_id}",
+                video_url=video_url,
+                video_format="youtube",
+            )
 
         try:
             info = await asyncio.to_thread(cls._extract_info, video_id)
