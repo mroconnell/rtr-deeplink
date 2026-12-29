@@ -1,5 +1,59 @@
 # Backlog — done
 
+## [Done 2026-12-29] WO-2080: transit agencies carry their Census number; SFMTA gets an ID
+
+**Why.** rtr-upcoming covers 13 transit agencies, and their recordings are not
+searched because its roster has no `gov_id` for them. Ryan asked for an ID tied
+to a list the US government recognizes.
+
+**What was compared.** Each federal list against the 13 agencies:
+
+| Federal list | Agencies found, of 13 |
+|---|---|
+| Census of Governments 2022 (`cog_units.csv`) | 12, all but SFMTA |
+| National Transit Database 2024 (Federal Transit Administration) | 10, not CCTA, Alameda CTC or SMCTA; SFMTA is listed as City and County of San Francisco |
+
+**Decision (Ryan).** Keep our `rtr:` IDs and store the Census number in
+`cog_id`. Do not put the number inside the ID: no Census promise was found that
+the number stays the same (the reason behind decision D3).
+
+**What changed.**
+
+- VTA, CCTA, MTC, SMART and AC Transit now have a `cog_id`. The other seven
+  agencies already had one.
+- SFMTA has its own ID with a blank `cog_id`, marked `part_of` San Francisco.
+  LADWP is handled the same way.
+- AC Transit had three IDs. The Archive's three meetings and the host pin use
+  `rtr:us:ca:alameda-county-transit`, so that one stays. The other two redirect
+  to it. Its name is now Alameda-Contra Costa Transit District.
+
+**Then every other transit agency (Ryan, same day).** The list came from the
+2026-12-29 coverage registry export (governments with an Archive page) plus the
+rows of our own registry.
+
+- Added to agencies we already had: LA Metro, CapMetro, DART, VIA, Utah Transit
+  Authority, Jefferson Transit, Chicago RTA. Also three planning bodies that
+  handle transport (SANDAG, SCAG, Humboldt County) and Five County, UT.
+- New rows: Metra, Metrolink (Southern California Regional Rail Authority),
+  LOSSAN Rail Corridor Agency and Cache Valley Transit District.
+- Pins: `octa.granicus.com` was pinned to Octa village, Ohio. It is now Orange
+  County Transportation Authority, California. Metra, Metrolink, Utah Transit
+  Authority and LOSSAN hosts had no pin and now have one.
+- Seven more duplicate ids redirect to the id in use. None had an Archive page.
+- Not in the Census list, so left blank: Marin Transit, Memphis, Eagle Valley,
+  San Juan County and Grand County (UT), El Metro (Laredo), state transport
+  departments and two Florida planning organizations.
+
+**Pages to move.** The 2026-12-29 page export confirms 10 pages with no
+government or the wrong one: Metra 2, Metrolink 2, Utah Transit 3, OCTA 2,
+LOSSAN 1. Ryan approved preparing them. They are rows in
+`reports/wrong_page_worklist.csv`. The recheck found two more (Memphis transit
+2485, Caltrain 6532), which Ryan approved the same day. After the Archive deploys, run
+`scripts/repair_wrong_pages.py` from its Render shell with `--only-ids`.
+
+**Limits.** No page is moved by this change. SFMTA meetings already filed under
+San Francisco stay there.
+
 ## [Done 2026-12-29] WO-2081: rtr-upcoming can add a found recording to the Archive
 
 **Why.** The daily search for recordings of Bay Area meetings runs on Ol
