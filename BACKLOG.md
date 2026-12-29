@@ -319,7 +319,8 @@ Trust, safety & data quality  (14)
   `[NEEDS-AUDIT]` One row in `jurisdiction_coverage.csv` has…
   `[NEEDS-AUDIT]` `rtr-business/research/jurisdiction_coverage.csv` has…
 
-Roadmap & strategy `[IMPROVEMENT-ROUND]`  (22)
+Roadmap & strategy `[IMPROVEMENT-ROUND]`  (23)
+  The large sign-up box promises limits that do not exist yet (found…
   Adapters drop signals that show a person captioned the meeting (found…
   Meetings recorded as several video files: what the multi-part player…
   `[IMPROVEMENT-ROUND]` Pierce County TV: per-government YouTube leads…
@@ -2548,6 +2549,14 @@ actionability sections above.
   it live mid-run.
 
 ## Roadmap & strategy `[IMPROVEMENT-ROUND]`
+
+### The large sign-up box promises limits that do not exist yet (found 2026-12-29, WO-2079) `[IMPROVEMENT-ROUND]`
+
+- **Issue**: the large box on the 3rd page of a visit (`archive/templates/base.html`, `#signupBox`) uses Ryan's copy: "more meetings per week for free" and "Follow up to 3 cities". The site has no weekly transcript limit for signed-out visitors and no cap on saved searches per account.
+- **Impact**: the box describes a trade (an account for more meetings) that a reader cannot see yet. Today an account adds saved items and alert emails only.
+- **Next action**: Ryan decides whether to build a weekly limit for signed-out readers and a 3-city cap, or to change the copy. GA's `welcome_bar` event (`variant` = `signup_box`) shows how the box converts in the meantime.
+- **Constraint**: a reading limit changes what anonymous visitors and search crawlers can see; check `Standing decisions` and the "nothing existing gets gated behind login" goal in `ACCOUNTS_PLAN.md` before building one.
+- **History**: built in WO-2079 (2026-12-29) from the mockup https://claude.ai/artifact/1nrnTNpB8u98HfWxdstT3H.
 
 ### Adapters drop signals that show a person captioned the meeting (found 2026-10-09, WO-1960) `[IMPROVEMENT-ROUND]`
 
