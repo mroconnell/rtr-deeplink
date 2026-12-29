@@ -82,6 +82,18 @@ _YY_MD_RE = re.compile(
 # Digits alone: "20180517 SRC Meeting", "PC-Recording-09092026", "cm011226",
 # "171205". Not part of a longer number.
 _COMPACT_RE = re.compile(r"(?<!\d)(\d{8}|\d{6})(?!\d)")
+# "Town Council Meeting 02 23 21": month, day, year with spaces. Titles only,
+# never speech, and always two digits each, so a list of numbers ("Items 7 8
+# 9") is not read as a date.
+_SPACED_RE = re.compile(
+    r"(?<![\d./:#-])(?<!\d\s)(?P<month>\d{2}) (?P<day>\d{2}) (?P<year>20\d{2}|\d{2})"
+    r"(?![\d./:-]|\s\d)"
+)
+_LIST_WORD_RE = re.compile(
+    r"\b(?:items|cases|files|permits|bills|ordinances|resolutions|lots?|wards?"
+    r"|districts?|precincts?|zones?|parts?|chapters?|sections?|articles?)\s*$",
+    re.I,
+)
 # Digits after these words are a file or case number, not a date.
 _NUMBER_WORD_RE = re.compile(
     r"(?:\b(?:no|nos|num|number|case|file|permit|item|bill|ord|ordinance|res"
@@ -195,6 +207,23 @@ def title_date(
                 when
                 and when <= limit
                 and not _NUMBER_WORD_RE.search(text[: match.start()])
+            ):
+                dates.add(when)
+    if not dates:
+        for match in _SPACED_RE.finditer(text):
+            before = text[: match.start()]
+            if _NOT_THIS_DATE_RE.search(before):
+                return None
+            numbers = [int(match[part][-2:]) for part in ("month", "day", "year")]
+            in_a_row = numbers == list(range(numbers[0], numbers[0] + 3))
+            when = _make(match)
+            if (
+                when
+                and 2005 <= when.year
+                and when <= limit
+                and not in_a_row
+                and not _NUMBER_WORD_RE.search(before)
+                and not _LIST_WORD_RE.search(before)
             ):
                 dates.add(when)
     if len(dates) == 1:
@@ -394,9 +423,23 @@ def best_meeting_date(
     `found` is the date the platform's adapter gave. Order: the title (when
     `TITLE_DATE_WINS`), `found`, the title, the file name, then the opening
     of the transcript. None when nothing states a date.
+
+    `latest` (YYYY-MM-DD, default today) is the last day the meeting can have
+    happened. A title or file name with a later date is a typing mistake
+    ("July 13 2027" on a recording of July 13, 2026) and is not used.
     """
     found = found or None
-    from_title = title_date(title, near=found)
+    try:
+        last_day = _date.fromisoformat((latest or "")[:10])
+    except ValueError:
+        last_day = _date.today()
+    # One day of room: the server's clock is UTC.
+    last = (last_day + timedelta(days=1)).isoformat()
+
+    def not_future(when: Optional[str]) -> Optional[str]:
+        return when if when and when <= last else None
+
+    from_title = not_future(title_date(title, near=found))
     if found:
         if not from_title or platform not in TITLE_DATE_WINS:
             return found
@@ -411,7 +454,9 @@ def best_meeting_date(
     if from_title:
         return from_title
     if platform in _FILE_NAME_PLATFORMS:
-        from_name = file_name_date(video_url) or file_name_date(source_url)
+        from_name = not_future(file_name_date(video_url)) or not_future(
+            file_name_date(source_url)
+        )
         if from_name:
             return from_name
     return spoken_date(segments, latest=latest)

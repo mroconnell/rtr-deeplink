@@ -1,5 +1,26 @@
 # Backlog — done
 
+## [Done 2026-12-28] WO-2072: the date rule refuses future dates and reads "02 23 21"
+
+**Why.** A dry run of the WO-2068 rule on all 15,154 Archive pages showed two
+gaps. No page was written.
+
+**Future dates.** Three pages would have got a date in the future. One title
+says "July 13 2027" and the speaker says July 13, 2026. `best_meeting_date()`
+applied its last possible day to the transcript only. It now applies it to the
+title and the file name too, with one day of room for the UTC clock. A refused
+title falls through to the next source.
+
+**Dates with spaces.** "Town Council Meeting 02 23 21" was stored as March 1,
+2021. `title_date()` now reads two-digit month, day and year with spaces. It
+refuses numbers in a row ("10 11 12"), numbers after a list word ("Items 02 23
+21") and longer runs of numbers. Speech is not read this way.
+
+**Dry run check.** 60 random pages (seed 2066, at most 6 per platform per
+group): 38 changes proposed, 36 right, 1 wrong, 1 unsure. The wrong one (page
+1848) has a title one day off from what the speaker says, which this rule
+cannot see.
+
 ## [Done 2026-12-28] WO-2071: AV Capture All meetings from Snohomish, WA file under the city
 
 **Why.** Ryan asked for a check of every government on AV Capture All's

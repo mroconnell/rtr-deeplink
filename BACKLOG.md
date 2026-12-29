@@ -1233,11 +1233,11 @@ of human step they need.
 
 ### `[EASY]` `[WAIT]` Stored meeting dates: run the WO-2068 backfill after its deploy
 
-- **Issue**: on 2026-12-28, 1,838 of 15,128 pages had no date and 1,279 stored a date other than the one in their title. WO-2068 fixes new pages only.
-- **Impact**: readers see a wrong date or none. YouTube (699) and archive.org (349) have most of the wrong ones; direct files (838) most of the blanks.
-- **Next action**: deploy the Archive, then walk `POST /internal/pages/backfill-dates` (`dry_run=true`, `after_id`, `limit`). Hand check a sample per platform, then repeat with `dry_run=false`.
-- **Constraint**: Ryan wants the new rule seen working on new pages first (2026-12-28). Send requests to the onrender.com address, paced. This replaces the unapplied `scripts/wo288_youtube_date_backfill.py`.
-- **History**: `BACKLOG_DONE.md` WO-2068, WO-288, WO-285.
+- **Issue**: a dry run on 2026-12-28 would change 2,052 of 15,154 pages: 751 blank dates filled, 1,301 dates corrected (799 by one day). No page is changed yet.
+- **Impact**: readers see a wrong date or none on those pages.
+- **Next action**: with Ryan's go-ahead, write the 36 hand-checked pages first (`only_ids`, `dry_run=false`). Then deploy WO-2072, repeat the dry run, and write the rest except the held-back pages.
+- **Constraint**: hold back 1722, 1848, 2050, 2893, 3385, 5246, 8055, 8335, 10909, 11456, 14120, 15337 (the transcript gives another date, or the video is not that meeting). 8148, 8539 and 9920 had future dates, which WO-2072 refuses. Save the old dates first: there is no undo. The rule cannot catch a title that states a wrong past date. Send requests to the onrender.com address, paced.
+- **History**: `BACKLOG_DONE.md` WO-2068, WO-2072, WO-288, WO-285.
 
 ### `[NEEDS-AUDIT]` Granicus links without a `view_id` have no feed to take a date from
 
