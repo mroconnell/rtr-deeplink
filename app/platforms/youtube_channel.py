@@ -95,6 +95,8 @@ from typing import Dict, List, Optional, Tuple
 import aiohttp
 import yt_dlp
 
+from .external_video import external_video_requests_off
+
 logger = logging.getLogger("rtr_deeplink.youtube_channel")
 
 
@@ -650,7 +652,7 @@ async def find_channel_match(
     video found" outcome, so every uncertain path here declines into it.
     """
     fallback = _CHANNEL_FALLBACKS.get((netloc or "").lower().lstrip("."))
-    if not fallback or not meeting_date:
+    if not fallback or not meeting_date or external_video_requests_off():
         return None
     # A fixed override replaces the caller's title outright -- see
     # ChannelFallback.fixed_meeting_title's own comment (Tucson's own page
