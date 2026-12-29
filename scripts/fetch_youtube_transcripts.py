@@ -480,9 +480,35 @@ def pick_and_fetch(transcript_list, expected_languages=frozenset()):
 # transcript. Read it at most once per GOV_ID_CACHE_SECONDS, plus once more
 # for a slug it did not have (a page the feed lane just created), at most
 # every GOV_ID_MISS_REFRESH_SECONDS. No YouTube request.
+#
+# WO-2075 (2026-12-29): a slug missing from the read is NOT a page with no
+# gov_id. The drip's feed lane makes a page and its captions lane checks it
+# about 4 minutes later; with a 15-minute miss refresh the new slug was not
+# in the cache yet, so a Quebec page's French track was judged against no
+# government and sent to Whisper (41 pages by 2026-12-28, e.g.
+# carignan-qc-2026-08-05-...). Now a miss re-reads at most once a minute,
+# then uses the page's `fed_gov_id` (the drip's own record of the Archive's
+# gov_id when it fed the page), then defers the page (GovIdPending). Only a
+# slug the read lists with a null gov_id, or one still missing after
+# GOV_ID_WAIT_MAX_SECONDS, counts as truly unknown.
 GOV_ID_CACHE_SECONDS = 6 * 3600
-GOV_ID_MISS_REFRESH_SECONDS = 15 * 60
+GOV_ID_MISS_REFRESH_SECONDS = 60
+GOV_ID_WAIT_MAX_SECONDS = 6 * 3600
+GOV_ID_PENDING_DETAIL = "gov_id not in the transcription backlog yet"
 _gov_id_cache: dict = {"at": 0.0, "by_slug": {}}
+# slug -> when its first miss was seen, for a caller that does not keep its
+# own record in page["gov_id_wait_since"] (the standalone run).
+_gov_id_waiting: dict = {}
+
+
+class GovIdPending(Exception):
+    """The page's slug is not in the transcription-backlog read yet (WO-2075).
+    `since` is when the first miss was seen."""
+
+    def __init__(self, slug: str, since: float):
+        super().__init__(f"{slug}: {GOV_ID_PENDING_DETAIL}")
+        self.slug = slug
+        self.since = since
 
 
 async def _fetch_gov_ids(session: aiohttp.ClientSession) -> dict:
@@ -507,7 +533,12 @@ async def page_gov_id(session: aiohttp.ClientSession, page: dict) -> Optional[st
     """The page's gov_id: from the page itself when it carries the key,
     else from the cached transcription-backlog read above. A read failure
     raises, so the caller retries later rather than judging a French
-    Quebec track without knowing the page is in Quebec."""
+    Quebec track without knowing the page is in Quebec.
+
+    WO-2075: a slug the read does not list falls back to page["fed_gov_id"]
+    if set, else raises GovIdPending until GOV_ID_WAIT_MAX_SECONDS after its
+    first miss (page["gov_id_wait_since"], else this module's own record),
+    and only then returns None."""
     if "gov_id" in page:
         return page.get("gov_id")
     slug = page.get("slug")
@@ -518,7 +549,17 @@ async def page_gov_id(session: aiohttp.ClientSession, page: dict) -> Optional[st
     if stale or missing:
         _gov_id_cache["by_slug"] = await _fetch_gov_ids(session)
         _gov_id_cache["at"] = now
-    return _gov_id_cache["by_slug"].get(slug)
+    if slug in _gov_id_cache["by_slug"]:
+        _gov_id_waiting.pop(slug, None)
+        return _gov_id_cache["by_slug"][slug]
+    if page.get("fed_gov_id"):
+        _gov_id_waiting.pop(slug, None)
+        return page["fed_gov_id"]
+    since = page.get("gov_id_wait_since") or _gov_id_waiting.setdefault(slug, now)
+    if now - since >= GOV_ID_WAIT_MAX_SECONDS:
+        _gov_id_waiting.pop(slug, None)
+        return None
+    raise GovIdPending(slug, since)
 
 
 def _classify_transcript_api_failure(exc: BaseException) -> Optional[str]:
@@ -738,7 +779,21 @@ async def process_one(
 
     # WO-2029: read before any YouTube request (the precheck below is one),
     # so a failure here costs none.
-    gov_id = await page_gov_id(session, page)
+    try:
+        gov_id = await page_gov_id(session, page)
+    except GovIdPending as e:
+        # WO-2075: no YouTube request, no Archive write. The caller tries
+        # this page again later; the drip keeps it on the captions list.
+        waited = max(0, int((time.time() - e.since) / 60))
+        return {
+            "slug": slug,
+            "status": "deferred",
+            "detail": (
+                f"{GOV_ID_PENDING_DETAIL} (waited {waited} min of "
+                f"{GOV_ID_WAIT_MAX_SECONDS // 3600} h); will try again"
+            ),
+            "wait_since": e.since,
+        }
 
     # WO-135, 2026-09-09: one metadata-only yt-dlp call -- zero
     # rate-limit/request cost against youtube-transcript-api's own budget,
@@ -1039,11 +1094,13 @@ async def main() -> None:
             ingested = [r for r in results if r["status"] == "ingested"]
             skipped = [r for r in results if r["status"] == "skipped"]
             failed = [r for r in results if r["status"] == "failed"]
+            deferred = [r for r in results if r["status"] == "deferred"]
             avg = (
                 f", {total_elapsed / len(results):.1f}s/page average" if results else ""
             )
             print(
-                f"\n{len(ingested)} ingested, {len(skipped)} skipped, {len(failed)} failed (of {len(pages)} queued) "
+                f"\n{len(ingested)} ingested, {len(skipped)} skipped, {len(failed)} failed, "
+                f"{len(deferred)} deferred (of {len(pages)} queued) "
                 f"in {total_elapsed:.1f}s{avg}."
             )
 

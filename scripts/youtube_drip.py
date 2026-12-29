@@ -594,6 +594,22 @@ def slug_from_page_url(page_url: Optional[str]) -> Optional[str]:
     return tail or None
 
 
+# WO-2075: how many fed_gov_ids to keep. A page the captions lane never
+# picks (its captions came in at feed time) is never popped, so the oldest go.
+FED_GOV_IDS_KEEP = 500
+
+
+def remember_fed_gov_id(data: dict, slug: str, gov_id: str) -> None:
+    """WO-2075: keep the gov_id the Archive gave a page the feed lane just
+    made, for the captions lane to use if the transcription-backlog read
+    does not list the page yet."""
+    hints = data.setdefault("fed_gov_ids", {})
+    hints.pop(slug, None)
+    hints[slug] = gov_id
+    for old in list(hints)[: max(0, len(hints) - FED_GOV_IDS_KEEP)]:
+        del hints[old]
+
+
 def pick_caption_page(
     pages: List[dict], done: Dict[str, str], prefer: List[str]
 ) -> Optional[dict]:
@@ -1589,6 +1605,11 @@ def _empty_state() -> dict:
         # WO-1175: per-item failure bookkeeping, keyed "lane|item".
         "strikes": {},
         "deferred_until": {},
+        # WO-2075: {slug: gov_id} the Archive gave a page when the feed lane
+        # made it (the same value fed_pages.csv records), and {slug: time}
+        # of a captions page's first "not in the backlog yet" deferral.
+        "fed_gov_ids": {},
+        "captions_gov_wait": {},
         # WO-2032: {host: pacing record}, see direct_pacing_after().
         "direct_host_pacing": {},
         "day": "",
@@ -2074,28 +2095,56 @@ class Drip:
     ) -> Tuple[bool, Optional[float]]:
         from scripts import fetch_youtube_transcripts as fetch
 
+        wanted = await fetch._get_wanted(session)
         pages = [
-            p
-            for p in await fetch._get_wanted(session)
-            if not self.state.is_deferred(f"captions|{p.get('slug')}")
+            p for p in wanted if not self.state.is_deferred(f"captions|{p.get('slug')}")
         ]
-        page = pick_caption_page(
-            pages, self.state.data["captions_done"], self.state.data["prefer"]
-        )
-        if page is None:
-            return False, None
-        slug = page["slug"]
-        self.current_item = f"captions|{slug}"
-        try:
-            result = await fetch.process_one(session, page, dry_run=self.dry_run)
-        except Exception as e:  # a block is raised, not returned, by process_one
-            if fetch._is_rate_limit_signal(e) or is_block_text(str(e)):
-                return True, self._block("blocked_until", "block_level", f"{slug}: {e}")
-            result = {
-                "slug": slug,
-                "status": "failed",
-                "detail": f"{type(e).__name__}: {e}",
-            }
+        # WO-2075: a page whose gov_id the Archive's backlog read does not
+        # list yet is held for a later turn (no strike, no captions_done, no
+        # "skipped"); the lane moves on to the next page this turn.
+        hints = self.state.data.setdefault("fed_gov_ids", {})
+        waits = self.state.data.setdefault("captions_gov_wait", {})
+        wanted_slugs = {p.get("slug") for p in wanted}
+        for gone in [s for s in waits if s not in wanted_slugs]:
+            del waits[gone]
+        held: set = set()
+        while True:
+            page = pick_caption_page(
+                [p for p in pages if p.get("slug") not in held],
+                self.state.data["captions_done"],
+                self.state.data["prefer"],
+            )
+            if page is None:
+                return False, None
+            slug = page["slug"]
+            page = dict(page)
+            if hints.get(slug):
+                page["fed_gov_id"] = hints[slug]
+            if waits.get(slug):
+                page["gov_id_wait_since"] = waits[slug]
+            self.current_item = f"captions|{slug}"
+            try:
+                result = await fetch.process_one(session, page, dry_run=self.dry_run)
+            except Exception as e:  # a block is raised, not returned, by process_one
+                if fetch._is_rate_limit_signal(e) or is_block_text(str(e)):
+                    return True, self._block(
+                        "blocked_until", "block_level", f"{slug}: {e}"
+                    )
+                result = {
+                    "slug": slug,
+                    "status": "failed",
+                    "detail": f"{type(e).__name__}: {e}",
+                }
+            if result["status"] != "deferred":
+                break
+            held.add(slug)
+            if slug not in waits:
+                logger.info(
+                    "captions DEFERRED %s -- %s", slug, str(result.get("detail"))[:140]
+                )
+            waits[slug] = result.get("wait_since") or waits.get(slug) or time.time()
+        waits.pop(slug, None)
+        hints.pop(slug, None)
         status, detail = (
             result["status"],
             " ".join(str(result.get("detail") or "").split()),
@@ -3031,6 +3080,8 @@ class Drip:
                     # Added, but its page could not be read back: read the
                     # whole list again before the next lead (WO-2063).
                     self._leads_index = None
+            if export_row.get("gov_id"):
+                remember_fed_gov_id(self.state.data, slug, export_row["gov_id"])
             if self.fed_pages_csv is None:
                 return
             row = fed_page_row(
