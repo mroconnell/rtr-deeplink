@@ -1,6 +1,6 @@
 # Backlog — done
 
-## [Done 2026-12-29] WO-2079: Bay Area transit agencies carry their Census number; SFMTA gets an ID
+## [Done 2026-12-29] WO-2080: transit agencies carry their Census number; SFMTA gets an ID
 
 **Why.** rtr-upcoming covers 13 transit agencies, and their recordings are not
 searched because its roster has no `gov_id` for them. Ryan asked for an ID tied
@@ -27,8 +27,28 @@ the number stays the same (the reason behind decision D3).
   `rtr:us:ca:alameda-county-transit`, so that one stays. The other two redirect
   to it. Its name is now Alameda-Contra Costa Transit District.
 
-**Limits.** SFMTA meetings already filed under San Francisco stay there. No page
-was re-keyed.
+**Then every other transit agency (Ryan, same day).** The list came from the
+2026-12-29 coverage registry export (governments with an Archive page) plus the
+rows of our own registry.
+
+- Added to agencies we already had: LA Metro, CapMetro, DART, VIA, Utah Transit
+  Authority, Jefferson Transit, Chicago RTA. Also three planning bodies that
+  handle transport (SANDAG, SCAG, Humboldt County) and Five County, UT.
+- New rows: Metra, Metrolink (Southern California Regional Rail Authority),
+  LOSSAN Rail Corridor Agency and Cache Valley Transit District.
+- Pins: `octa.granicus.com` was pinned to Octa village, Ohio. It is now Orange
+  County Transportation Authority, California. Metra, Metrolink, Utah Transit
+  Authority and LOSSAN hosts had no pin and now have one.
+- Seven more duplicate ids redirect to the id in use. None had an Archive page.
+- Not in the Census list, so left blank: Marin Transit, Memphis, Eagle Valley,
+  San Juan County and Grand County (UT), El Metro (Laredo), state transport
+  departments and two Florida planning organizations.
+
+**Limits.** No page was re-keyed. SFMTA meetings already filed under San
+Francisco stay there. In the 2026-09-30 page inventory, 10 pages of the five
+newly pinned hosts had no government or the wrong one (OCTA under Octa, OH):
+354, 357, 400, 2463, 2568, 5812, 5858, 5909, 9890, 10469. They need a re-key
+after the Archive deploys.
 
 ## [Done 2026-12-29] WO-2078: a school channel may use the short form of its district's name
 

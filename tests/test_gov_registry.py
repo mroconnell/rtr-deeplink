@@ -134,7 +134,12 @@ def test_agency_never_resolves_to_its_host_place(raw, host, wrong_id, gov_type):
     # same name with no host. Both are correct; what must never happen is
     # `wrong_id`.
     assert match.tier in (resolver.TIER_UNVERIFIED, resolver.TIER_PINNED)
-    assert resolve(raw).tier == resolver.TIER_UNVERIFIED
+    # A body with a hand-written row (SANDAG since WO-2080) is `registry`.
+    assert resolve(raw).tier == (
+        resolver.TIER_REGISTRY
+        if registry.governments()[match.gov_id].source.startswith("curated")
+        else resolver.TIER_UNVERIFIED
+    )
 
 
 @pytest.mark.parametrize(
@@ -2806,7 +2811,7 @@ def test_plessisville_is_one_town_since_its_2024_merger():
 
 
 def test_bay_area_transit_agencies_carry_their_census_number():
-    """WO-2079: a transit agency keeps its `rtr:` id and carries its Census
+    """WO-2080: a transit agency keeps its `rtr:` id and carries its Census
     of Governments number in `cog_id`. The numbers are real rows of
     `cog_units.csv`. SFMTA has none: it is part of San Francisco."""
     for name, slug, cog_id in (
@@ -2850,6 +2855,37 @@ def test_bay_area_transit_agencies_carry_their_census_number():
         "part_of",
         "us:place:0667000",
     ) in {(f, r, t) for f, r, t, _e in registry.relations()}
+
+
+@pytest.mark.parametrize(
+    "host, gov_id, cog_id",
+    [
+        # Was pinned to Octa village, OH, on the strength of the name.
+        (
+            "octa.granicus.com",
+            "rtr:us:ca:orange-county-transportation-authority",
+            "205980",
+        ),
+        ("metrarr.granicus.com", "rtr:us:il:metra", "137937"),
+        (
+            "metrolink.granicus.com",
+            "rtr:us:ca:southern-california-regional-rail-authority",
+            "142288",
+        ),
+        ("rideuta.granicus.com", "rtr:us:ut:utah-transit-authority", "205550"),
+        ("lossan.granicus.com", "rtr:us:ca:lossan-rail-corridor-agency", "211912"),
+        ("dart.new.swagit.com", "rtr:us:tx:dallas-area-rapid-transit-dart", "157318"),
+        (
+            "metro.granicus.com",
+            "rtr:us:ca:los-angeles-county-metropolitan-transportation-authority",
+            "142274",
+        ),
+    ],
+)
+def test_transit_hosts_key_to_an_agency_with_a_census_number(host, gov_id, cog_id):
+    match = resolve(None, host)
+    assert match.gov_id == gov_id, match
+    assert registry.governments()[gov_id].cog_id == cog_id
 
 
 def test_the_two_duplicate_ac_transit_ids_redirect_to_one():
