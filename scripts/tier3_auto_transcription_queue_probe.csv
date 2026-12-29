@@ -15601,3 +15601,12 @@ https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,
 https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.16,2026-12-28T07:25:31+00:00,,0
 https://drive.google.com/file/d/1dHIHjMENUePKxMLJI0woirgG0sidbTg3/preview,direct_file,head+ffprobe,9582.60,2026-07-14,7388845763,1,accept,,1.76,2026-12-28T07:25:35+00:00,,0
 https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.13,2026-12-28T23:00:10+00:00,,0
+https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.10,2026-12-29T07:41:23+00:00,,0
+https://cloud.castus.tv/vod/cityofdecatur/video/6aa09ed1395ba26e743581e9?page=HOME,castus,hls-master+variant,5004.60,,,1,accept,,0.05,2026-12-29T07:41:26+00:00,,0
+https://cloud.castus.tv/vod/cityofdecatur/video/6aa09ed1395ba26e743581e9?page=HOME,castus,hls-master+variant,5004.60,,,1,accept,,0.08,2026-12-29T07:41:27+00:00,feed_tier3_auto_transcription,0
+https://cloud.castus.tv/vod/pepperell/video/699c23bea2776ea195c699ac?page=HOME,castus,hls-master+variant,1158.92,,,1,accept,,0.07,2026-12-29T07:41:29+00:00,,0
+https://cloud.castus.tv/vod/pepperell/video/699c23bea2776ea195c699ac?page=HOME,castus,hls-master+variant,1158.92,,,1,accept,,0.07,2026-12-29T07:41:29+00:00,feed_tier3_auto_transcription,0
+https://cloud.castus.tv/vod/seabrooktx/video/6aa9e23831b303ed9cef0d55?page=HOME,castus,hls-master+variant,5472.33,,,1,accept,,0.07,2026-12-29T07:41:32+00:00,,0
+https://cloud.castus.tv/vod/seabrooktx/video/6aa9e23831b303ed9cef0d55?page=HOME,castus,hls-master+variant,5472.33,,,1,accept,,0.05,2026-12-29T07:41:32+00:00,feed_tier3_auto_transcription,0
+https://cloud.castus.tv/vod/seabrooktx/video/6a9776c47fb45dee299ff0fd?page=HOME,castus,hls-master+variant,7933.69,,,1,accept,,0.08,2026-12-29T07:41:34+00:00,,0
+https://cloud.castus.tv/vod/seabrooktx/video/6a9776c47fb45dee299ff0fd?page=HOME,castus,hls-master+variant,7933.69,,,1,accept,,0.08,2026-12-29T07:41:34+00:00,feed_tier3_auto_transcription,0
