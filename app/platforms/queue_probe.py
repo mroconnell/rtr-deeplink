@@ -816,8 +816,10 @@ async def _probe_viebit(
 
 async def _get_text(
     session: aiohttp.ClientSession, url: str
-) -> tuple[Optional[str], int]:
-    """(text, status) -- status 0 means the request never got an HTTP
+) -> tuple[Optional[str], int, str]:
+    """(text, status, final_url) -- `final_url` is the address after any
+    redirect, which is what a playlist's relative links are relative to.
+    status 0 means the request never got an HTTP
     response at all (timeout/connection error), distinct from a real
     4xx/5xx, so callers can report which one happened."""
     try:
@@ -825,12 +827,13 @@ async def _get_text(
             url, allow_redirects=True, timeout=aiohttp.ClientTimeout(total=20)
         ) as response:
             if response.status >= 400:
-                return None, response.status
-            return await response.text(errors="replace"), response.status
+                return None, response.status, url
+            text = await response.text(errors="replace")
+            return text, response.status, str(response.url or url)
     except asyncio.TimeoutError:
-        return None, 0
+        return None, 0, url
     except aiohttp.ClientError:
-        return None, 0
+        return None, 0, url
 
 
 def _http_dead_reason(what: str, status: int) -> str:
@@ -883,7 +886,7 @@ async def _probe_hls(
     headers = _aiohttp_headers(source_page_url)
     try:
         async with aiohttp.ClientSession(headers=headers) as session:
-            master_text, master_status = await _get_text(session, video_url)
+            master_text, master_status, master_url = await _get_text(session, video_url)
             if master_text is None:
                 return _dead(
                     url,
@@ -892,9 +895,11 @@ async def _probe_hls(
                     start,
                     _http_dead_reason("HLS master playlist", master_status),
                 )
-            variant_url = _first_variant_url(master_text, video_url)
+            # WO-2077: ChampDS redirects `<token>/master.m3u8` to
+            # `<token>/none/master.m3u8`, and the variant is only there.
+            variant_url = _first_variant_url(master_text, master_url)
             if variant_url:
-                variant_text, variant_status = await _get_text(session, variant_url)
+                variant_text, variant_status, _ = await _get_text(session, variant_url)
                 if variant_text is None:
                     return _dead(
                         url,

@@ -1,5 +1,27 @@
 # Backlog — done
 
+## [Done 2026-12-29] WO-2077: the length check can read ChampDS streams
+
+**Problem.** The length check called every ChampDS stream dead ("HLS variant
+playlist returned HTTP 404"), so uncaptioned ChampDS meetings were refused.
+
+**Cause 1.** ChampDS redirects `<token>/master.m3u8` to
+`<token>/none/master.m3u8`, and the playlist it names is only beside the second
+address. `_probe_hls()` looked beside the first. It now uses the address after
+the redirect.
+
+**Cause 2.** For a stream-only ChampDS meeting `video_url` is the event page,
+which has no length. `bulk_ingest._ingest()` now checks `server_media_url` for a
+ChampDS payload.
+
+**Checked live 2026-12-29, read-only.** Nine events, covering all 7 governments
+of the WO-2030 pages, are accepted with a length of 28 to 187 minutes: Campbell
+County WY, Cobb County GA, Des Plaines IL, Estero FL (2), Gwinnett County GA,
+Guilderland NY, Maury County TN and Maury County Schools TN.
+
+**Not done.** ChampDS lines the feed dropped as `reject-dead` before this fix
+are not re-queued.
+
 ## [Done 2026-12-29] WO-2075: 15 CivicMedia pages open again, and 15 checked dates stored
 
 **Pages that did not open.** On 2026-09-29, 15 redirects to clearer addresses

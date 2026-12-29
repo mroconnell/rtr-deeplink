@@ -190,6 +190,33 @@ async def test_ingest_accepts_ordinary_payload(monkeypatch):
     assert response == {"slug": "x", "url": "/m/x", "created": True}
 
 
+async def test_ingest_checks_the_stream_of_a_stream_only_champds_meeting(monkeypatch):
+    # WO-2077: `video_url` is the event page there, which has no length.
+    stream = "https://securestream10.champds.com/VOD/event/Example/1/2/t/master.m3u8"
+    page = "https://play.champds.com/example/event/1"
+    asked = []
+
+    async def _probe(url, **kwargs):
+        asked.append(kwargs["video_url"])
+        return await _probe_stub("accept")(url, **kwargs)
+
+    monkeypatch.setattr(bulk_ingest, "probe_queue_entry", _probe)
+    monkeypatch.setattr(bulk_ingest, "append_probe_row", _noop_append_probe_row)
+    payload = {
+        "video_url": page,
+        "video_format": "champds",
+        "server_media_url": stream,
+        "source_url": page,
+        "platform": "champds",
+        "segments": [],
+    }
+    with mock_session({}, post_routes={_INGEST_URL: FakeResponse(text=_ACCEPT_JSON)}):
+        async with aiohttp.ClientSession() as session:
+            response = await _ingest(session, payload, page)
+    assert response == {"slug": "x", "url": "/m/x", "created": True}
+    assert asked == [stream]
+
+
 # --- real fixture: a dead HLS link and a too-short HLS clip --------------
 # Synthetic payloads (per CLAUDE.md's convention): the master/variant
 # *shape* is the one WO-143/WO-144 confirmed real, only the urls/numbers
