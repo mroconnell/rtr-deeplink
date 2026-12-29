@@ -28,6 +28,8 @@ Five real recipes, one per platform shape (WO-143's own measurements):
 * **HLS** (`.m3u8` -- Granicus, Swagit, Cablecast) -- one GET on the
   master playlist, one GET on the variant it names, `#EXTINF` summed.
   Confirmed live (WO-143): the master alone always reports zero segments.
+  A playlist that lists segments itself (some Castus videos) is summed
+  directly, with no second GET.
 * **Direct file** (`.mp4`/`.mov` -- CivicClerk) -- one HEAD for
   `Content-Length`/`Last-Modified`, plus the existing
   `media_probe.probe_duration()` (ffprobe).
@@ -839,9 +841,11 @@ def _http_dead_reason(what: str, status: int) -> str:
 
 def _first_variant_url(master_text: str, master_url: str) -> Optional[str]:
     """The first rendition an `#EXT-X-STREAM-INF` master playlist names --
-    confirmed live (WO-143) that the master alone carries zero `#EXTINF`
-    entries on every HLS platform this queue serves; the real segment
-    list lives one level down, in the variant playlist this points at."""
+    confirmed live (WO-143) that a master carries zero `#EXTINF` entries;
+    the real segment list lives one level down, in the variant playlist
+    this points at. None when the playlist names no rendition, which
+    includes a playlist that lists its segments itself (some Castus
+    videos, WO-2072)."""
     lines = [line.strip() for line in master_text.splitlines()]
     for i, line in enumerate(lines):
         if line.startswith("#EXT-X-STREAM-INF"):
@@ -889,22 +893,28 @@ async def _probe_hls(
                     _http_dead_reason("HLS master playlist", master_status),
                 )
             variant_url = _first_variant_url(master_text, video_url)
-            if not variant_url:
+            if variant_url:
+                variant_text, variant_status = await _get_text(session, variant_url)
+                if variant_text is None:
+                    return _dead(
+                        url,
+                        platform,
+                        method,
+                        start,
+                        _http_dead_reason("HLS variant playlist", variant_status),
+                    )
+            elif _EXTINF_PREFIX in master_text:
+                # Some Castus videos have no master: `out.m3u8` lists the
+                # segments itself (WO-2072). `method` stays the same because
+                # feed_tier3_auto_transcription.py matches on it.
+                variant_text = master_text
+            else:
                 return _dead(
                     url,
                     platform,
                     method,
                     start,
                     "HLS master playlist named no variant rendition",
-                )
-            variant_text, variant_status = await _get_text(session, variant_url)
-            if variant_text is None:
-                return _dead(
-                    url,
-                    platform,
-                    method,
-                    start,
-                    _http_dead_reason("HLS variant playlist", variant_status),
                 )
     except aiohttp.ClientError as e:
         return _dead(url, platform, method, start, f"HLS fetch failed: {e}")
