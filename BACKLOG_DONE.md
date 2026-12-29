@@ -1,6 +1,6 @@
 # Backlog — done
 
-## [Done 2026-12-28] WO-2072: the length check no longer calls some Castus videos dead
+## [Done 2026-12-28] WO-2073: the length check no longer calls some Castus videos dead
 
 **Why.** The length check rejected Tukwila, WA's December 8, 2025 council
 meeting (`cloud.castus.tv/vod/tukwila/video/6a607963ea4f41fef80a6ac1`) as a
@@ -20,7 +20,10 @@ reported "HLS master playlist named no variant rendition".
 
 **Rejected earlier for this reason.** Four videos in
 `scripts/tier3_auto_transcription_queue_probe.csv`, all Castus. All four now
-pass. None was re-queued here, and their titles were not checked.
+pass. All four are council or select board meetings that the Archive did not
+have, so Ryan approved queueing them, and this change queues them. (The
+`cityofdecatur` row in `tenant_overrides.csv` says the September 8 video was
+broken at the source. It was not.)
 
 | Channel | Video id | Rejected on | Length now (minutes) |
 |---|---|---|---|

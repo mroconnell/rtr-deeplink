@@ -845,7 +845,7 @@ def _first_variant_url(master_text: str, master_url: str) -> Optional[str]:
     the real segment list lives one level down, in the variant playlist
     this points at. None when the playlist names no rendition, which
     includes a playlist that lists its segments itself (some Castus
-    videos, WO-2072)."""
+    videos, WO-2073)."""
     lines = [line.strip() for line in master_text.splitlines()]
     for i, line in enumerate(lines):
         if line.startswith("#EXT-X-STREAM-INF"):
@@ -905,7 +905,7 @@ async def _probe_hls(
                     )
             elif _EXTINF_PREFIX in master_text:
                 # Some Castus videos have no master: `out.m3u8` lists the
-                # segments itself (WO-2072). `method` stays the same because
+                # segments itself (WO-2073). `method` stays the same because
                 # feed_tier3_auto_transcription.py matches on it.
                 variant_text = master_text
             else:

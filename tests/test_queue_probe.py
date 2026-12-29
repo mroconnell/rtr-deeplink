@@ -196,7 +196,7 @@ async def test_probe_hls_master_404_is_reject_dead():
 async def test_probe_hls_accepts_a_playlist_that_lists_its_own_segments():
     # Synthetic numbers; the shape (segments directly in Castus's out.m3u8,
     # no master) was seen live on Tukwila, WA's 6a607963ea4f41fef80a6ac1
-    # (WO-2072). It used to be rejected as dead.
+    # (WO-2073). It used to be rejected as dead.
     playlist_url = "https://example.cloudfront.net/outputs/abc/Default/HLS/out.m3u8"
     with mock_session(
         {playlist_url: FakeResponse(status=200, text=_SYNTHETIC_VARIANT_PLAYLIST)}
