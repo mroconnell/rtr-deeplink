@@ -366,6 +366,7 @@ async def test_resolve_rebuilt_platform_reads_json_api(monkeypatch):
 
     assert result.video_url == "https://www.youtube.com/embed/JWLQPsWD6Pk"
     assert result.title == "City Council Meeting: November 23, 2026"
+    assert result.meeting_body == "City Council"
     assert result.jurisdiction == "Eugene, OR"
     assert result.external_id == "open_media:eugene.open.media:2285"
     assert result.agenda_link == (

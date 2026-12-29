@@ -127,6 +127,25 @@ def _title(event: dict, lang: str) -> Optional[str]:
     return None
 
 
+# A category that names a council body, in either language. A category could
+# also be something else (a press conference), which is not a body.
+_BODY_WORD_RE = re.compile(
+    r"\b(?:conseil|comit[eé]|commission|caucus|council|committee|board)\b", re.I
+)
+
+
+def _body(event: dict, lang: str) -> Optional[str]:
+    """The body from the event's own `category`, kept apart from the title:
+    title "Public Executive Committee Meeting", category "Executive
+    Committee" (WO-2069, real Gatineau events)."""
+    tr = (event.get("category") or {}).get("translations") or {}
+    for code in (lang, "fr", "en"):
+        name = ((tr.get(code) or {}).get("name") or "").strip()
+        if name:
+            return name if _BODY_WORD_RE.search(name) else None
+    return None
+
+
 def _date(event: dict) -> Optional[str]:
     match = _DATE_RE.match(event.get("start_time") or "")
     return match.group(1) if match else None
@@ -179,6 +198,7 @@ class SwdLiveAssetFinder(AssetFinder):
             external_id=external_id,
             title=_title(event, lang),
             date=_date(event),
+            meeting_body=_body(event, lang),
             video_channel=f"swd_live:{tenant}",
             video_url=video_url,
             video_format="mp4" if video_url else None,

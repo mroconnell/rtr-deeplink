@@ -237,6 +237,8 @@ async def test_good_og_title_is_used():
         resolved = await CivicMediaAssetFinder().resolve(PAGE_URL)
 
     assert resolved.title == "Park Board 08-10-26"
+    # Its channel, "City of Hobart Public Meetings", names no body.
+    assert resolved.meeting_body is None
 
 
 async def test_file_name_player_title_loses_to_the_page_title():
@@ -259,6 +261,8 @@ async def test_part_number_comes_from_the_government_page():
     )
 
     assert resolved.title == "2025-05-19 Regular Session (Part 2)"
+    # The page's own channel name, which the title does not carry.
+    assert resolved.meeting_body == "City Council"
 
 
 async def test_cut_off_og_title_takes_the_players_full_version():

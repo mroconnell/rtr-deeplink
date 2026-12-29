@@ -146,7 +146,7 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (41)
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (43)
   [HUMAN] Meeting Finder keeps a find when its owner check says "cannot…
   [HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056,…
   [WAIT] YouTube pages get a CivicClerk agenda only by hand (WO-2056,…
@@ -164,6 +164,7 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (41)
   [HUMAN] 19 Cablecast pages still show label-only or empty station…
   [HUMAN] Run the re-transcription queue for the pre-voice-filter…
   [HUMAN] Other Cablecast pages with no `external_id` may be twins of a…
+  Stored meeting bodies that are not bodies ("Corporation",…
   Pin audit follow-up (WO-1186): 16 re-keyed Archive pages still carry…
   Existing Invintus pages need one re-resolve after WO-1065 deploys, to…
   After WO-1056 and WO-1057 deploy, re-resolve archived pages so…
@@ -183,7 +184,8 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (41)
   [JUST-DO-IT] `[EASY]` Page 8494 (Middletown Township, Delaware County…
   High Plains Water District (Granicus) transcribed to zero usable…
   [HUMAN] Five `youtu.be` pages for the Wasatch Front Waste & Recycling…
-  [EASY] `scripts/wo288_youtube_date_backfill.py` is built and dry-run…
+  `[EASY]` `[WAIT]` Stored meeting dates: run the WO-2068 backfill…
+  `[NEEDS-AUDIT]` Granicus links without a `view_id` have no feed to…
   [NEEDS-AUDIT] `[EASY]` Existing Vimeo meetings may be secretly tier…
   `[JUST-DO-IT]` Render *pipeline minutes* — build volume cut twice,…
   `[HUMAN]` YouTube-sourced transcripts and the data product: is there…
@@ -944,11 +946,11 @@ sync. History: `BACKLOG_DONE.md` `[Done 2026-08-22]`.
 ### iQM2's meeting body is only on the calendar listing page; fetch it there `[JUST-DO-IT]`
 - **Update 2026-10-16**: Partly fixed in the backlog round-2 PR (`d0173e72`): Calendar fetch built and tested on fixtures; live check on Atlanta GA and Santa Clara County CA still needed.
 
-- **Issue**: `iqm2.py` reads only the meeting detail page, whose title runs body and meeting type together. The calendar (`Citizens/calendar.aspx?View=List&From={date}&To={date}`) answers a plain GET, and each `MeetingRow`'s `RowDetails` splits cleanly on `" - "` into body and type (checked live 2026-09-20 on Atlanta GA and Santa Clara County CA).
-- **Impact**: iQM2 pages have no `meeting_body`.
-- **Next action**: after the detail fetch, GET the calendar for that one day, find the row whose `Detail_Meeting.aspx?ID=` matches, and take the text before `" - "`. Live-check on Atlanta and Santa Clara, then add a fixture test.
-- **Constraint**: match the row by meeting id, never by position.
-- **History**: `BACKLOG_DONE.md` WO-904/905/906.
+- **Issue**: the calendar read is live. Of 10 iQM2 pages added after it merged (2026-10-16), 8 have a body and 2 do not (Archive export, 2026-12-28). 303 older pages are blank.
+- **Impact**: older iQM2 pages cannot be filtered by body.
+- **Next action**: look at the 2 new blank pages, then re-read the older pages once Ryan approves changing old pages.
+- **Constraint**: match the calendar row by meeting id, never by position.
+- **History**: `BACKLOG_DONE.md` WO-904/905/906, WO-2069.
 
 ### Granicus: discover a tenant's `view_id` so a bare tenant hub lists its video meetings `[IMPROVEMENT-ROUND]`
 
@@ -1075,6 +1077,14 @@ of human step they need.
   - **Next action**: list Cablecast pages with a NULL `external_id` from `/internal/export/pages` (read-only), group by normalised show URL, and report the pairs that share a show with a keyed page; delete or key each after a hand-check.
   - **Constraint**: deleting a page needs a `_SLUG_REDIRECTS` entry first; never bulk-delete.
   - **History**: `BACKLOG_DONE.md` WO-925 and WO-941.
+
+### Stored meeting bodies that are not bodies ("Corporation", "Municipality", "District") `[LATER]`
+
+- **Issue**: a few CivicWeb and Vimeo pages store such a word as the body (Archive export, 2026-12-28). It probably comes from splitting the government's name at ingest; not traced.
+- **Impact**: small; CivicWeb has 7 pages with any body and Vimeo 3.
+- **Next action**: trace `_resolved_meeting_body()` in `archive/db/crud.py` for one of them.
+- **Constraint**: never guess a replacement body from the title.
+- **History**: found during WO-2069.
 
 ### Pin audit follow-up (WO-1186): 16 re-keyed Archive pages still carry the old place in their web address `[HUMAN]`
 
@@ -1220,22 +1230,21 @@ of human step they need.
 - **Next action**: add a `youtu.be`/`www.youtube.com` `channel=@WasatchFrontWaste` pin row, then on the Archive run `POST /internal/jurisdiction/override?ids=6584,6973,6974,6975,6976&gov_id=rtr:us:ut:wasatch-front-waste-recycling-district`, dry run first.
 - **History**: found spot-checking the 2026-09-09 backfill; decision D2 (own `gov_id`).
 
-### [EASY] `scripts/wo288_youtube_date_backfill.py` is built and dry-run verified (1,349 pages would be corrected) but not yet applied -- needs one Render Shell run
+### `[EASY]` `[WAIT]` Stored meeting dates: run the WO-2068 backfill after its deploy
 
-- **Issue**: WO-288 (2026-09-12) re-derived WO-285's 1,298-page audit
-  with the real production title-date parser, built the correction
-  script, and dry-ran it against the live Archive DB. It has not
-  written anything yet.
-- **Impact**: 1,349 archived YouTube pages still show the wrong date
-  to readers until this runs.
-- **Next action**: from the Archive service's Render Shell, run
-  `python scripts/wo288_youtube_date_backfill.py --apply --report
-  /tmp/wo288_apply_report.csv`, then spot-check a handful of the
-  written rows against their real `/m/{slug}` pages.
-- **Constraint**: none -- script is tested and merged. Never run
-  `--apply` from a laptop against the production `DATABASE_URL`.
-- **History**: `BACKLOG_DONE.md`'s WO-285 and WO-288 entries,
-  2026-09-12.
+- **Issue**: on 2026-12-28, 1,838 of 15,128 pages had no date and 1,279 stored a date other than the one in their title. WO-2068 fixes new pages only.
+- **Impact**: readers see a wrong date or none. YouTube (699) and archive.org (349) have most of the wrong ones; direct files (838) most of the blanks.
+- **Next action**: deploy the Archive, then walk `POST /internal/pages/backfill-dates` (`dry_run=true`, `after_id`, `limit`). Hand check a sample per platform, then repeat with `dry_run=false`.
+- **Constraint**: Ryan wants the new rule seen working on new pages first (2026-12-28). Send requests to the onrender.com address, paced. This replaces the unapplied `scripts/wo288_youtube_date_backfill.py`.
+- **History**: `BACKLOG_DONE.md` WO-2068, WO-288, WO-285.
+
+### `[NEEDS-AUDIT]` Granicus links without a `view_id` have no feed to take a date from
+
+- **Issue**: the adapter reads a clip's date from the site's feed only when the link names a `view_id`. 151 of 444 such Archive links have no date, against 85 of 1,958 links with one (2026-12-28).
+- **Impact**: those pages depend on the title or the transcript for a date.
+- **Next action**: match those clips to items from our RSS reader (findmeeting's `feeds read`, through rtr-rss) and store the dates it gives.
+- **Constraint**: Ryan, 2026-12-28: for Granicus feeds use our RSS reader, not an automated fetch. Granicus robots.txt disallows all paths. The reader returns only a feed's newest items, so old clips may be missing.
+- **History**: `BACKLOG_DONE.md` WO-2068; rtr-rss `README.md`.
 
 ### [NEEDS-AUDIT] `[EASY]` Existing Vimeo meetings may be secretly tier 1: re-resolve the ones without a transcript
 
@@ -2443,9 +2452,10 @@ actionability sections above.
 
 ### Meeting body is blank on ~90% of archived pages `[NEEDS-AUDIT]` `[BIG]`
 
-- **Issue**: `MeetingPage.meeting_body` ("City Council", "Planning Commission") was on 667 of 6,529 pages on 2026-09-09 and 971 of 12,934 on 2026-10-17. Since then, CivicClerk, CivicPlus and Legistar extract it (WO-904/905/906). Cablecast, Granicus, eScribe and Swagit have no source field (Standing decision). iQM2 and PrimeGov have their own entries.
+- **Issue**: `MeetingPage.meeting_body` ("City Council", "Planning Commission") was on 667 of 6,529 pages on 2026-09-09 and 971 of 12,934 on 2026-10-17. Since then, CivicClerk, CivicPlus and Legistar extract it (WO-904/905/906), and ChampDS, Chicago ELMS, swd-live, CivicMedia and rebuilt open.media sites since WO-2069 (2026-12-28), which checked every adapter's saved responses. Cablecast, Granicus, eScribe and Swagit have no source field (Standing decision). iQM2 and PrimeGov have their own entries.
 - **Impact**: most pages can't be filtered or reported by body.
 - **Next action**: **Claimed 2026-10-17** (WO-1977): run `scripts/backfill_meeting_body_civicclerk.py` from the Archive shell, dry run first. The 2026-10-17 recount found 971 of 12,934 pages (7.5%) with a body, and CivicClerk at 66 of 791: the adapter reads `categoryName` since WO-904, but only at ingest, so older pages never got it. After that, the remaining real sources are iQM2's calendar and PrimeGov's `committeeId`, each on its own entry. New tier-3 lines already carry a body from Meeting Finder (WO-1176).
+  Old pages on the WO-2069 platforms also need a re-read; no script for them exists yet. Three platforms show the body only as a code or a list we don't read: CATS TV (`B_CC` in the file name, names on `government.php`), Municode Meetings (`taxterm-name-planningcommission` in the page's body class, no readable label), and CivicWeb (`TypeId` on the meeting, names on `Portal/MeetingTypeList.aspx`; robots.txt disallowed `/` on all 37 CivicWeb hosts read 2026-12-28, so it was not tested and is not read; reading one specific meeting stays exempt from robots.txt, Ryan 2026-10-05, but that list is a separate page).
 - **Constraint**: no title-phrase table and no title guess, at ingest or at read time. The Standing decision "Cablecast, Granicus, eScribe, and Swagit have no real `meeting_body`" rules it out; the report exists to count the real gap.
 - **History**: `BACKLOG_DONE.md` WO-904/905/906/907; report from WO-124 (`scripts/export_meeting_inventory.py`).
 

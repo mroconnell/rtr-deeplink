@@ -1,5 +1,75 @@
 # Backlog — done
 
+## [Done 2026-12-28] WO-2069: five platforms named the meeting body and we did not store it
+
+**Why.** Ryan suspected that some platforms tell us the body ("City Council",
+"Planning Commission") and we ignore it. Every adapter was read against its
+saved real responses in `tests/fixtures/`. ChampDS and CivicMedia were also read
+live from Ryan's Mac.
+
+**Five adapters received the body and dropped it.** They store it now:
+
+| Platform | Field | Real example |
+|---|---|---|
+| ChampDS | `Board.BoardName` | title "BOCC Regular Meeting", body "Board of County Commissioners" |
+| Chicago ELMS | `body` | "Committee on Budget and Government Operations" (was used as the title only) |
+| swd-live | `category.translations.<lang>.name` | title "Public Executive Committee Meeting", body "Executive Committee" |
+| open.media (rebuilt sites) | `category.name` | title "City Council Meeting: November 23, 2026", body "City Council" |
+| CivicMedia | the channel, the page's `<h1>` | title "2025-05-19 Regular Session (Part 2)", body "City Council" |
+
+A CivicMedia channel must name exactly one body ("City of Hobart Public
+Meetings" names none). On ChampDS, 2 of 11 live meetings had a board that
+disagrees with the title (Morristown TN files "Beer Board" under "City
+Council"). On ChampDS, open.media and CivicMedia, such a body is left blank,
+and so is "Other" (`app/utils/meeting_body.py`).
+
+swd-live and open.media use a general category, so the name must contain a
+body word (council, committee, board...). Otherwise the body stays blank.
+
+**Checked, nothing stored.** 12milesout, SuiteOne, Town Hall Streams, Hyland,
+BoardDocs, Castus and Viebit give only a title on the page we read. Ryan's
+rule (2026-12-28) keeps titles out of the body field. CATS TV and Municode
+Meetings have only a code, and CivicWeb's robots.txt closes its list; see `BACKLOG.md`'s "Meeting
+body is blank" entry. Old pages were not changed.
+
+## [Done 2026-12-28] WO-2068: one rule for a meeting's date, on every platform
+
+**What was wrong.** Each adapter chose a date its own way. A read-only count
+of all 15,128 Archive pages (`scripts/audit_meeting_dates.py`):
+
+| Result | Count of 15,128 |
+|---|---|
+| No date | 1,838 |
+| Date differs from the title by 1 day | 783 |
+| Date differs from the title by more | 496 |
+
+In 1,217 of the 1,279 that differ, the stored date is the later one, which
+fits an upload date.
+
+**What was built.** `app/utils/meeting_dates.py`, called by the Archive's
+ingest, by the resolver page, and when our own transcription finishes:
+
+1. The title's date, on platforms whose own date can be an upload or air date
+   (`TITLE_DATE_WINS`).
+2. The platform's date.
+3. The title's date, elsewhere.
+4. The video's file name (direct files only).
+5. The date stated as the meeting opens ("Today is May 6th, 2025").
+
+On Granicus, a feed item's title date beats its publish date.
+
+**How the transcript reader did** on 1,968 pages with a known date: it gave
+435 dates and 415 matched. Of the other 20, 13 state a different date for the
+same meeting, 6 were other events (rules added, with those openings as
+tests), and 1 could not be judged. The numbers are from before those last
+rules.
+
+**Caution.** The title is not always right (King William VA: "RESCHEDULED
+FROM JUNE 3"), so calendar platforms such as CivicClerk keep their own date.
+
+**Not done.** Stored pages are unchanged. `POST /internal/pages/backfill-dates`
+recomputes them, dry run by default; see BACKLOG.md.
+
 ## [Done 2026-12-28] WO-2067: YouTube pages keep their title when the caption file is refused; seven governments added
 
 **What was wrong.** 328 YouTube pages had no title and no date, 263 of them made in December 2026. `_extract_info()` read the title and then downloaded the caption file in the same step. When only the caption file was refused, the error threw the title, date, channel and length away as well. The captions lane then added the captions minutes later, so the page had a transcript and no title. The cause was read from the code; the drip's log had no error line for these pages, because the failure was not logged.
