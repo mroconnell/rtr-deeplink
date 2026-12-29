@@ -56,7 +56,10 @@ TODAY = date(2026, 12, 28)
         ("Resolution No. 011226", None),
         ("Town Council Meeting 02 23 21", "2021-02-23"),  # real, 2026-12-28
         ("Town Council Meeting 02 23 2021", "2021-02-23"),
+        ("Emergency Board Meeting 1 11 2021", "2021-01-11"),  # real
         # Synthetic: numbers that are not a date.
+        ("Lots 1 11 2021", None),
+        ("Board Meeting 1 11 21", None),
         ("Meeting 10 11 12", None),
         ("Districts 02 05 09", None),
         ("Items 02 23 21", None),

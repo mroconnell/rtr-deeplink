@@ -82,11 +82,13 @@ _YY_MD_RE = re.compile(
 # Digits alone: "20180517 SRC Meeting", "PC-Recording-09092026", "cm011226",
 # "171205". Not part of a longer number.
 _COMPACT_RE = re.compile(r"(?<!\d)(\d{8}|\d{6})(?!\d)")
-# "Town Council Meeting 02 23 21": month, day, year with spaces. Titles only,
-# never speech, and always two digits each, so a list of numbers ("Items 7 8
-# 9") is not read as a date.
+# "Town Council Meeting 02 23 21", "Emergency Board Meeting 1 11 2021": month,
+# day, year with spaces. Titles only, never speech. A one-digit month or day
+# needs a four-digit year, so a list of numbers ("Items 7 8 9") is not read
+# as a date.
 _SPACED_RE = re.compile(
-    r"(?<![\d./:#-])(?<!\d\s)(?P<month>\d{2}) (?P<day>\d{2}) (?P<year>20\d{2}|\d{2})"
+    r"(?<![\d./:#-])(?<!\d\s)(?:(?P<month>\d{2}) (?P<day>\d{2}) (?P<year>\d{2})"
+    r"|(?P<month4>\d{1,2}) (?P<day4>\d{1,2}) (?P<year4>20\d{2}))"
     r"(?![\d./:-]|\s\d)"
 )
 _LIST_WORD_RE = re.compile(
@@ -214,9 +216,12 @@ def title_date(
             before = text[: match.start()]
             if _NOT_THIS_DATE_RE.search(before):
                 return None
-            numbers = [int(match[part][-2:]) for part in ("month", "day", "year")]
-            in_a_row = numbers == list(range(numbers[0], numbers[0] + 3))
-            when = _make(match)
+            month, day, year = (int(n) for n in match.groups() if n)
+            in_a_row = (day, year) == (month + 1, month + 2)
+            try:
+                when = _date(year + 2000 if year < 100 else year, month, day)
+            except ValueError:
+                when = None
             if (
                 when
                 and 2005 <= when.year

@@ -9,6 +9,10 @@ It refuses a page whose stored date has changed, a date that is not real, and
 a date after the page was made. It never blanks a date. No page was written by
 this change.
 
+**One more title shape.** On the first night (132 new pages), "Emergency Board
+Meeting 1 11 2021" (page 16385) was missed. A one-digit month or day with
+spaces is now read when the year has four digits.
+
 ## [Done 2026-12-28] Stored meeting dates: 2,034 old Archive pages corrected
 
 Ryan approved both writes. `POST /internal/pages/backfill-dates` recomputed the
