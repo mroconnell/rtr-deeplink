@@ -7,7 +7,7 @@ an adapter ships, produces real rows, and nothing anywhere notices that a
 second place needed updating too.
 
 The concrete history. `archive/db/crud.py`'s `get_platform_coverage()`
-buckets each archived page with an `if platform in DIRECT_PLATFORMS /
+then bucketed each archived page with an `if platform in DIRECT_PLATFORMS /
 elif platform == "youtube" / elif platform in CUSTOM_PLATFORMS` chain --
 a platform in *neither* dict matches no branch at all and is silently
 dropped from the page, with no error and no empty row to notice. That
@@ -28,8 +28,9 @@ from archive.db.crud import (
     COVERAGE_EXCLUSIONS,
     CUSTOM_PLATFORMS,
     DIRECT_PLATFORMS,
+    FRONT_PLATFORMS,
+    WRAPPER_PLATFORMS,
     _IFRAME_EMBED_VIDEO_FORMATS,
-    _YOUTUBE_DELEGATING_PLATFORMS,
 )
 
 # The snapshot/clear/restore reasoning this file originally spelled out
@@ -45,15 +46,16 @@ from conftest import registered_platforms as _registered_platforms
 
 def test_every_registered_platform_has_a_coverage_decision():
     """A platform registered by `register_all_finders()` must appear in
-    exactly one of `DIRECT_PLATFORMS`, `CUSTOM_PLATFORMS`, or
-    `COVERAGE_EXCLUSIONS`. Anything else falls through
-    `get_platform_coverage()`'s if/elif chain and disappears from
-    /coverage without a trace.
+    exactly one of the five groups below. Anything else is dropped by
+    `get_platform_coverage()` and disappears from /coverage without a
+    trace.
     """
     uncovered = (
         _registered_platforms()
         - set(DIRECT_PLATFORMS)
         - set(CUSTOM_PLATFORMS)
+        - set(FRONT_PLATFORMS)
+        - set(WRAPPER_PLATFORMS)
         - set(COVERAGE_EXCLUSIONS)
     )
 
@@ -63,7 +65,9 @@ def test_every_registered_platform_has_a_coverage_decision():
         "get_platform_coverage() will silently drop their rows. Add each "
         "to DIRECT_PLATFORMS (a shared, multi-tenant vendor product) or "
         "CUSTOM_PLATFORMS (a bespoke scraper this app wrote for one "
-        "government) in archive/db/crud.py, or to COVERAGE_EXCLUSIONS "
+        "government) in archive/db/crud.py, to FRONT_PLATFORMS (leads to "
+        "video on another service), to WRAPPER_PLATFORMS (one customer's "
+        "page around one vendor's player), or to COVERAGE_EXCLUSIONS "
         "there with the real reason it can never have a row."
     )
 
@@ -80,13 +84,20 @@ def test_coverage_keys_are_real_registered_platform_names():
 
     assert not set(DIRECT_PLATFORMS) - registered
     assert not set(CUSTOM_PLATFORMS) - registered
+    assert not set(FRONT_PLATFORMS) - registered
+    assert not set(WRAPPER_PLATFORMS) - registered
     assert not set(COVERAGE_EXCLUSIONS) - registered
 
 
 def test_no_platform_is_both_shown_and_excluded():
-    assert not set(DIRECT_PLATFORMS) & set(COVERAGE_EXCLUSIONS)
-    assert not set(CUSTOM_PLATFORMS) & set(COVERAGE_EXCLUSIONS)
-    assert not set(DIRECT_PLATFORMS) & set(CUSTOM_PLATFORMS)
+    groups = [
+        DIRECT_PLATFORMS,
+        CUSTOM_PLATFORMS,
+        FRONT_PLATFORMS,
+        WRAPPER_PLATFORMS,
+        COVERAGE_EXCLUSIONS,
+    ]
+    assert sum(len(g) for g in groups) == len(set().union(*groups))
 
 
 def test_every_coverage_exclusion_states_a_reason():
@@ -99,17 +110,18 @@ def test_every_coverage_exclusion_states_a_reason():
 
 
 def test_every_platform_has_a_non_empty_label():
-    for platform, label in {**DIRECT_PLATFORMS, **CUSTOM_PLATFORMS}.items():
+    for platform, label in {
+        **DIRECT_PLATFORMS,
+        **CUSTOM_PLATFORMS,
+        **FRONT_PLATFORMS,
+    }.items():
         assert label.strip(), f"{platform} has no display label"
 
 
-def test_youtube_delegating_platforms_all_have_a_row():
-    # _YOUTUBE_DELEGATING_PLATFORMS only does anything for a key that has
-    # a row to be attributed to -- a key here but in neither platform dict
-    # would recover an identity and then throw it away.
-    assert not _YOUTUBE_DELEGATING_PLATFORMS - (
-        set(DIRECT_PLATFORMS) | set(CUSTOM_PLATFORMS)
-    )
+def test_every_wrapper_counts_under_a_listed_video_host():
+    for key, (host, label) in WRAPPER_PLATFORMS.items():
+        assert host in DIRECT_PLATFORMS, key
+        assert label.strip()
 
 
 def test_iframe_embed_video_formats_covers_the_known_embed_platforms():

@@ -973,10 +973,6 @@ mark.search-match.current { background: #f97316; color: #fff; }
   font-weight: 700;
   margin: 0 0 0.25rem;
 }
-.platform-group-empty {
-  color: var(--muted);
-  margin: 0;
-}
 
 /* --- Footer / newsletter signup --- */
 .site-footer {

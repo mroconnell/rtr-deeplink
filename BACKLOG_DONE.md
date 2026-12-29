@@ -1,5 +1,20 @@
 # Backlog — done
 
+## [Done 2026-12-28] WO-2070: /coverage lists only platforms with a real page, and counts pages where they were posted
+
+**Why.** Ryan asked if the page's platform claims were true. Six platforms read "Supported, but no example archived yet": Zoom, SWD Live, Destiny AgendaQuick, CivicLive, Tampa and CVTV. Four of the six did have pages, stored under the video host's platform (Archive export of 2026-12-28, 15,133 pages).
+
+| Address | Pages | Stored under |
+|---|---|---|
+| destinyhosted.com | 17 | Swagit 15, YouTube 1, SuiteOne 1 |
+| civiclive.com | 1 | Vimeo |
+| apps.tampagov.net | 1 | YouTube |
+| CVTV's Invintus client | 2 | Invintus |
+| zoom.us/rec, swd-live.com | 0 | |
+
+**What changed.** A page counts under its video host and under the agenda site it was posted on, read from its own address. A platform with no page is not shown. Pages that only wrap one vendor's player (CVTV, TVW, the Arizona Legislature, Chicago ELMS) have no row; their meetings are examples of Invintus or Vimeo (Ryan, 2026-12-28). Agenda sites are in "What about Platform XYZ?", each example naming its video host. The "Detail page" column of `/coverage/detail` and the inventory export's `page_platform` use the same rule. Tampa keeps a row because its timed transcript is the city's own.
+
+**Zoom** comes back by itself if a Zoom page is ever archived. Its open problem is in `BACKLOG.md`'s Teams and Zoom entry.
 ## [Done 2026-12-28] WO-2069: five platforms named the meeting body and we did not store it
 
 **Why.** Ryan suspected that some platforms tell us the body ("City Council",

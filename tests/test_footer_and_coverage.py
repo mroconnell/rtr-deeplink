@@ -22,6 +22,9 @@ bucket, a last-verified date) that get_jurisdiction_coverage() above was
 never meant to carry.
 """
 
+import html
+
+import pytest
 from fastapi.testclient import TestClient
 
 import app.main
@@ -32,11 +35,14 @@ resolver_client = TestClient(app.main.app)
 archive_client_ = TestClient(archive.main.app)
 
 
-def test_coverage_page_renders_every_platform_label():
+async def test_coverage_page_lists_exactly_the_platforms_with_a_real_page():
+    coverage = await crud.get_platform_coverage()
     response = archive_client_.get("/coverage")
     assert response.status_code == 200
-    for label in {**crud.DIRECT_PLATFORMS, **crud.CUSTOM_PLATFORMS}.values():
-        assert label in response.text
+    page = html.unescape(response.text)
+    for row in coverage["direct"] + coverage["custom"] + coverage["fronts"]:
+        heading = f'<h3 class="platform-group-label">{row["label"]}</h3>'
+        assert (heading in page) == bool(row["examples"]), row["label"]
 
 
 def test_coverage_page_excludes_youtube_as_its_own_row():
@@ -141,6 +147,22 @@ def test_coverage_page_renders_example_with_transcript_badge(monkeypatch):
                     "page_count": 0,
                 }
             ],
+            "fronts": [
+                {
+                    "platform": "destinyhosted",
+                    "label": "Destiny AgendaQuick",
+                    "examples": [
+                        {
+                            "slug": "coverage-front-slug",
+                            "title": "Coverage Front Meeting",
+                            "jurisdiction": "Coverage Front, TX",
+                            "has_transcript": True,
+                            "video_host": "Swagit",
+                        }
+                    ],
+                    "page_count": 1,
+                }
+            ],
         }
 
     monkeypatch.setattr(crud, "get_platform_coverage", _fake_coverage)
@@ -154,7 +176,11 @@ def test_coverage_page_renders_example_with_transcript_badge(monkeypatch):
     assert "Coverage Test" in response.text
     assert "City of Coverage Test" not in response.text
     assert "/m/coverage-test-slug" in response.text
-    assert "Supported, but no example archived yet" in response.text
+    # No real page, no claim (Ryan, 2026-12-28).
+    assert "no example archived yet" not in response.text
+    assert ">Viebit</h3>" not in response.text
+    assert ">Destiny AgendaQuick</h3>" in response.text
+    assert "video on Swagit" in response.text
 
 
 async def test_get_platform_coverage_reflects_a_real_ingested_meeting():
@@ -185,12 +211,12 @@ async def test_get_platform_coverage_reflects_a_real_ingested_meeting():
     assert granicus_row["page_count"] >= 1
 
 
-async def test_lims_sourced_meeting_shows_up_under_custom_despite_youtube_platform():
+async def test_lims_sourced_meeting_shows_up_under_fronts_despite_youtube_platform():
     # Real bug fix: lims.py's resolve() returns YouTubeAssetFinder's own
     # ResolvedMeeting on success (see its docstring), so a real Minneapolis
     # LIMS page's MeetingPage.platform is "youtube", not "lims" -- this
     # reproduces that exact shape and confirms get_platform_coverage()
-    # still attributes it to the "lims" custom row via source_url, not the
+    # still attributes it to the "lims" row via source_url, not the
     # (uninformative, and intentionally-excluded) "youtube" platform.
     payload = {
         "platform": "youtube",
@@ -211,7 +237,7 @@ async def test_lims_sourced_meeting_shows_up_under_custom_despite_youtube_platfo
     )
 
     coverage = await crud.get_platform_coverage()
-    lims_row = next(row for row in coverage["custom"] if row["platform"] == "lims")
+    lims_row = next(row for row in coverage["fronts"] if row["platform"] == "lims")
     assert lims_row["example"] is not None
     assert lims_row["page_count"] >= 1
 
@@ -238,7 +264,7 @@ async def test_raw_youtube_paste_does_not_show_up_anywhere_on_coverage():
     coverage = await crud.get_platform_coverage()
     all_titles = [
         row["example"]["title"]
-        for row in coverage["direct"] + coverage["custom"]
+        for row in coverage["direct"] + coverage["custom"] + coverage["fronts"]
         if row["example"] is not None
     ]
     assert "Some Raw YouTube Meeting" not in all_titles
@@ -339,7 +365,7 @@ async def test_open_media_meeting_shows_up_despite_youtube_platform():
     )
 
     coverage = await crud.get_platform_coverage()
-    row = next(r for r in coverage["direct"] if r["platform"] == "open_media")
+    row = next(r for r in coverage["fronts"] if r["platform"] == "open_media")
     assert row["example"] is not None
     assert row["page_count"] >= 1
 
@@ -370,9 +396,91 @@ async def test_destinyhosted_agenda_only_meeting_shows_up_on_coverage():
     )
 
     coverage = await crud.get_platform_coverage()
-    row = next(r for r in coverage["direct"] if r["platform"] == "destinyhosted")
+    row = next(r for r in coverage["fronts"] if r["platform"] == "destinyhosted")
     assert row["example"] is not None
     assert row["page_count"] >= 1
+
+
+async def _ingest_for_counting(platform, source_url, key):
+    await crud.ingest_resolution(
+        {
+            "platform": platform,
+            "source_url": source_url,
+            "external_id": f"coverage-count-{key}",
+            "title": f"Coverage Count {key}",
+            "date": "2026-01-01",
+            "jurisdiction": f"Coverage Count {key}, TX",
+            "video_url": f"https://example.com/{key}.mp4",
+            "video_format": "mp4",
+            "segments": [{"start": 0, "end": 1, "text": "hello"}],
+            "agenda_items": [],
+            "transcript_language": "en",
+            "transcript_warnings": [],
+        },
+        source_url,
+    )
+
+
+async def _coverage_counts():
+    coverage = await crud.get_platform_coverage()
+    return {
+        row["platform"]: row["page_count"]
+        for group in coverage.values()
+        for row in group
+    }
+
+
+# The stored platform / own address pairs are the real ones counted in the
+# Archive on 2026-12-28; the page contents are synthetic.
+@pytest.mark.parametrize(
+    "platform, source_url, key, counted_under, detail",
+    [
+        (
+            "swagit",
+            "https://public.destinyhosted.com/agenda_publish.cfm?id=90101",
+            "destiny",
+            {"destinyhosted", "swagit"},
+            ("Destiny AgendaQuick", "Swagit"),
+        ),
+        (
+            "vimeo",
+            "https://coveragecount.hosted.civiclive.com/government/meeting90102",
+            "civiclive",
+            {"civiclive", "vimeo"},
+            ("CivicLive", "Vimeo"),
+        ),
+        (
+            "youtube",
+            "https://apps.tampagov.net/cttv_cc_webapp/Agenda.aspx?pkey=90103",
+            "tampa",
+            {"tampa"},
+            (crud.CUSTOM_PLATFORMS["tampa"], "YouTube"),
+        ),
+        (
+            "cvtv",
+            "https://www.cvtv.org/video/coverage-count-2026010101/",
+            "cvtv",
+            {"invintus"},
+            ("CVTV, Clark/Vancouver WA (cvtv.org)", "Invintus"),
+        ),
+        (
+            "chicago_elms",
+            "https://chicityclerkelms.chicago.gov/Meeting/?meetingId=90105",
+            "chicago",
+            {"vimeo"},
+            ("Chicago City Clerk (ELMS)", "Vimeo"),
+        ),
+    ],
+)
+async def test_page_counts_under_its_video_host_and_where_it_was_posted(
+    platform, source_url, key, counted_under, detail
+):
+    before = await _coverage_counts()
+    await _ingest_for_counting(platform, source_url, key)
+    after = await _coverage_counts()
+    assert {k for k in after if after[k] != before[k]} == counted_under
+    assert all(after[k] == before[k] + 1 for k in counted_under)
+    assert crud._platform_split(platform, source_url, None) == detail
 
 
 async def test_full_jurisdiction_coverage_viebit_cannot_be_audio_transcribed():
