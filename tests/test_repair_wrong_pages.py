@@ -104,6 +104,10 @@ _APPROVED_DUPLICATE_ID_REKEYS = {
     466, 493, 535, 603, 606, 870, 1198, 1258, 1404, 1973, 2002, 2279, 2350,
     2420, 3385, 5593, 5902, 10324, 11154, 11283,
 }  # fmt: skip
+# WO-2080: transit pages Ryan asked to have prepared on 2026-12-29.
+_APPROVED_TRANSIT_REKEYS = {
+    354, 357, 400, 2463, 2485, 2568, 5812, 5858, 5909, 6532, 9890, 10469,
+}  # fmt: skip
 _STILL_WAITING: set = set()
 
 
@@ -120,6 +124,7 @@ def test_the_approved_rows_are_exactly_the_ones_ryan_approved():
         | _APPROVED_MINT_REKEYS
         | _APPROVED_RYAN_NAMED_REKEYS
         | _APPROVED_DUPLICATE_ID_REKEYS
+        | _APPROVED_TRANSIT_REKEYS
         | {2504}
     )
     assert {r.page_id for r in rows if r.rejected} == _REJECTED

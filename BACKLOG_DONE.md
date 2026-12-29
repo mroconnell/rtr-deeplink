@@ -1,5 +1,59 @@
 # Backlog — done
 
+## [Done 2026-12-29] WO-2080: transit agencies carry their Census number; SFMTA gets an ID
+
+**Why.** rtr-upcoming covers 13 transit agencies, and their recordings are not
+searched because its roster has no `gov_id` for them. Ryan asked for an ID tied
+to a list the US government recognizes.
+
+**What was compared.** Each federal list against the 13 agencies:
+
+| Federal list | Agencies found, of 13 |
+|---|---|
+| Census of Governments 2022 (`cog_units.csv`) | 12, all but SFMTA |
+| National Transit Database 2024 (Federal Transit Administration) | 10, not CCTA, Alameda CTC or SMCTA; SFMTA is listed as City and County of San Francisco |
+
+**Decision (Ryan).** Keep our `rtr:` IDs and store the Census number in
+`cog_id`. Do not put the number inside the ID: no Census promise was found that
+the number stays the same (the reason behind decision D3).
+
+**What changed.**
+
+- VTA, CCTA, MTC, SMART and AC Transit now have a `cog_id`. The other seven
+  agencies already had one.
+- SFMTA has its own ID with a blank `cog_id`, marked `part_of` San Francisco.
+  LADWP is handled the same way.
+- AC Transit had three IDs. The Archive's three meetings and the host pin use
+  `rtr:us:ca:alameda-county-transit`, so that one stays. The other two redirect
+  to it. Its name is now Alameda-Contra Costa Transit District.
+
+**Then every other transit agency (Ryan, same day).** The list came from the
+2026-12-29 coverage registry export (governments with an Archive page) plus the
+rows of our own registry.
+
+- Added to agencies we already had: LA Metro, CapMetro, DART, VIA, Utah Transit
+  Authority, Jefferson Transit, Chicago RTA. Also three planning bodies that
+  handle transport (SANDAG, SCAG, Humboldt County) and Five County, UT.
+- New rows: Metra, Metrolink (Southern California Regional Rail Authority),
+  LOSSAN Rail Corridor Agency and Cache Valley Transit District.
+- Pins: `octa.granicus.com` was pinned to Octa village, Ohio. It is now Orange
+  County Transportation Authority, California. Metra, Metrolink, Utah Transit
+  Authority and LOSSAN hosts had no pin and now have one.
+- Seven more duplicate ids redirect to the id in use. None had an Archive page.
+- Not in the Census list, so left blank: Marin Transit, Memphis, Eagle Valley,
+  San Juan County and Grand County (UT), El Metro (Laredo), state transport
+  departments and two Florida planning organizations.
+
+**Pages to move.** The 2026-12-29 page export confirms 10 pages with no
+government or the wrong one: Metra 2, Metrolink 2, Utah Transit 3, OCTA 2,
+LOSSAN 1. Ryan approved preparing them. They are rows in
+`reports/wrong_page_worklist.csv`. The recheck found two more (Memphis transit
+2485, Caltrain 6532), which Ryan approved the same day. After the Archive deploys, run
+`scripts/repair_wrong_pages.py` from its Render shell with `--only-ids`.
+
+**Limits.** No page is moved by this change. SFMTA meetings already filed under
+San Francisco stay there.
+
 ## [Done 2026-12-29] WO-2081: rtr-upcoming can add a found recording to the Archive
 
 **Why.** The daily search for recordings of Bay Area meetings runs on Ol
@@ -73822,3 +73876,23 @@ All 9 recordings that have a transcript and could be read (5 in an earlier pass,
 **Not done.** Existing silent pages are not marked in bulk; each is marked when it is next tried. A visitor who asked for a silent recording still gets the ordinary "ready" email with an empty excerpt, as before.
 
 **Tests.** `tests/test_silent_recording_check.py`.
+
+## [Done 2026-12-29] WO-2075: a new page missing from the backlog read waits for its gov_id instead of being judged with none
+
+Built and tested. Script-only: the drip picks it up when it self-updates from `main`. No deploy, no migration.
+
+**Why.** `scripts/fetch_youtube_transcripts.py` looks up a YouTube page's `gov_id` in a cached `/internal/transcription-backlog` read. A slug missing from the cache caused a re-read only after 15 minutes. The drip's feed lane makes a page, and its captions lane checks it about 4 minutes later. So a new slug came back as "no gov_id", a Quebec page's French track was rejected "(gov_id=None)", and the page went to Whisper (cap 6 a day). Real case: carignan-qc-2026-08-05-s-ance-du-conseil-5-ao-t-2026, fed 15:36:19 on 2026-12-28 with `ca:csd:2457010` in `fed_pages.csv`, rejected at 15:39:49.
+
+| Result, all drip logs to 2026-12-28 | Count of 41 pages |
+|---|---|
+| Whispered needlessly | 5 |
+| Sat in the audio queue (moved back to captions by hand 2026-12-28) | 36 |
+
+**What changed.**
+- A slug missing from the cache re-reads the backlog at most once a minute (`GOV_ID_MISS_REFRESH_SECONDS = 60`, was 15 minutes).
+- Still missing: use the `gov_id` the Archive gave the page when the feed lane made it. The drip keeps it in state as `fed_gov_ids` (the same value `fed_pages.csv` records, kept in memory rather than re-reading the CSV; newest 500 only).
+- Still nothing: `page_gov_id()` raises `GovIdPending`, `process_one()` returns status `deferred` before any YouTube request, and the captions lane holds the page for a later turn. No strike, no `captions_done`, no "skipped" record. The lane moves on to the next page in the same turn.
+- The wait is capped: `GOV_ID_WAIT_MAX_SECONDS` (6 hours) after the first miss, kept in drip state as `captions_gov_wait`, the page is judged with no gov_id as before.
+- A slug the backlog lists with a null `gov_id` is truly unknown, as before. The backlog read still wins over the feed lane's value.
+
+**Tests.** `tests/test_youtube_drip_wo2075.py` and the WO-2075 tests in `tests/test_fetch_youtube_transcripts.py`. Synthetic, modelled on the Carignan case.

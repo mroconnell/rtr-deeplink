@@ -742,12 +742,129 @@ async def test_page_gov_id_reads_the_backlog_once_and_uses_the_page_first(
     # a page that carries the key is never looked up
     assert await lookup(None, {"slug": "x", "gov_id": None}) is None
     assert len(reads) == 1
-    # an unknown slug re-reads only after GOV_ID_MISS_REFRESH_SECONDS
-    assert await lookup(None, {"slug": "new"}) is None
+    # an unknown slug re-reads only after GOV_ID_MISS_REFRESH_SECONDS, and
+    # is deferred, not judged as "no gov_id" (WO-2075)
+    monkeypatch.setattr(f, "_gov_id_waiting", {})
+    with pytest.raises(f.GovIdPending):
+        await lookup(None, {"slug": "new"})
     assert len(reads) == 1
     f._gov_id_cache["at"] -= f.GOV_ID_MISS_REFRESH_SECONDS + 1
-    assert await lookup(None, {"slug": "new"}) is None
+    with pytest.raises(f.GovIdPending):
+        await lookup(None, {"slug": "new"})
     assert len(reads) == 2
+
+
+# WO-2075 (2026-12-29). Synthetic rows modelled on a real case: the drip fed
+# carignan-qc-2026-08-05-... at 15:36:19 on 2026-12-28 (fed_pages.csv gave
+# it gov_id ca:csd:2457010, Carignan QC), and its captions lane checked it at
+# 15:39:49. The backlog read was under 15 minutes old and did not list the
+# new slug, so its French track was judged with gov_id=None and the page
+# went to Whisper.
+CARIGNAN = "carignan-qc-2026-08-05-s-ance-du-conseil-5-ao-t-2026"
+CARIGNAN_GOV = "ca:csd:2457010"
+
+
+def _gov_reader(monkeypatch, answers):
+    """Stub the backlog read: each call returns the next dict in `answers`
+    (the last one repeats). Returns the list of read times."""
+    import fetch_youtube_transcripts as f
+
+    reads = []
+
+    async def fake_fetch(session):
+        reads.append(1)
+        return answers[min(len(reads), len(answers)) - 1]
+
+    monkeypatch.setattr(f, "_fetch_gov_ids", fake_fetch)
+    monkeypatch.setattr(f, "_gov_id_cache", {"at": 0.0, "by_slug": {}})
+    monkeypatch.setattr(f, "_gov_id_waiting", {})
+    return reads
+
+
+async def test_wo2075_a_new_slug_is_deferred_then_found_a_minute_later(
+    monkeypatch,
+):
+    import fetch_youtube_transcripts as f
+
+    reads = _gov_reader(monkeypatch, [{"older-page": None}, {CARIGNAN: CARIGNAN_GOV}])
+    page = {"slug": CARIGNAN}
+    with pytest.raises(f.GovIdPending):
+        await _real_page_gov_id(None, page)
+    # a second turn inside the minute makes no new read
+    with pytest.raises(f.GovIdPending):
+        await _real_page_gov_id(None, page)
+    assert len(reads) == 1
+    f._gov_id_cache["at"] -= f.GOV_ID_MISS_REFRESH_SECONDS + 1
+    assert await _real_page_gov_id(None, page) == CARIGNAN_GOV
+    assert len(reads) == 2
+    assert f.expected_caption_languages(CARIGNAN_GOV) == frozenset({"fr"})
+    assert CARIGNAN not in f._gov_id_waiting
+
+
+async def test_wo2075_a_slug_listed_with_a_null_gov_id_is_truly_unknown(
+    monkeypatch,
+):
+    _gov_reader(monkeypatch, [{CARIGNAN: None}])
+    assert await _real_page_gov_id(None, {"slug": CARIGNAN}) is None
+
+
+async def test_wo2075_the_drips_fed_gov_id_is_used_when_the_read_lacks_the_slug(
+    monkeypatch,
+):
+    _gov_reader(monkeypatch, [{}])
+    page = {"slug": CARIGNAN, "fed_gov_id": CARIGNAN_GOV}
+    assert await _real_page_gov_id(None, page) == CARIGNAN_GOV
+    # the backlog read still wins when it lists the slug, even as null
+    _gov_reader(monkeypatch, [{CARIGNAN: None}])
+    assert await _real_page_gov_id(None, page) is None
+
+
+async def test_wo2075_the_wait_is_capped(monkeypatch):
+    import fetch_youtube_transcripts as f
+
+    _gov_reader(monkeypatch, [{}])
+    since = f.time.time() - f.GOV_ID_WAIT_MAX_SECONDS + 120
+    with pytest.raises(f.GovIdPending) as e:
+        await _real_page_gov_id(None, {"slug": CARIGNAN, "gov_id_wait_since": since})
+    assert e.value.since == since
+    since -= 121
+    assert (
+        await _real_page_gov_id(None, {"slug": CARIGNAN, "gov_id_wait_since": since})
+        is None
+    )
+    # without the caller's record, this module keeps the first miss time
+    with pytest.raises(f.GovIdPending) as first:
+        await _real_page_gov_id(None, {"slug": "other"})
+    f._gov_id_waiting["other"] -= f.GOV_ID_WAIT_MAX_SECONDS
+    assert await _real_page_gov_id(None, {"slug": "other"}) is None
+    assert first.value.since > 0
+
+
+async def test_wo2075_process_one_defers_before_any_youtube_request(monkeypatch):
+    import fetch_youtube_transcripts as f
+
+    async def pending(session, page):
+        raise f.GovIdPending(page["slug"], f.time.time() - 240)
+
+    def no_youtube(*a, **k):
+        raise AssertionError("a deferred page must make no YouTube request")
+
+    monkeypatch.setattr(f, "page_gov_id", pending)
+    monkeypatch.setattr(f.YouTubeAssetFinder, "check_permanent_failure", no_youtube)
+    monkeypatch.setattr(f, "fetch_transcript", no_youtube)
+    page = {
+        "slug": CARIGNAN,
+        "platform": "youtube",
+        "video_url": "https://www.youtube.com/watch?v=2mJ_4cr-GaM",
+    }
+    async with aiohttp.ClientSession() as session:
+        with _mock_post({}) as calls:
+            result = await process_one(session, page, dry_run=False)
+    assert calls == []
+    assert result["status"] == "deferred"
+    assert f.GOV_ID_PENDING_DETAIL in result["detail"]
+    assert "waited 4 min" in result["detail"]
+    assert result["wait_since"] > 0
 
 
 # WO-2029 follow-up (2026-12-16): when every track's label is unexpected,

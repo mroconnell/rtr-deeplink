@@ -134,7 +134,12 @@ def test_agency_never_resolves_to_its_host_place(raw, host, wrong_id, gov_type):
     # same name with no host. Both are correct; what must never happen is
     # `wrong_id`.
     assert match.tier in (resolver.TIER_UNVERIFIED, resolver.TIER_PINNED)
-    assert resolve(raw).tier == resolver.TIER_UNVERIFIED
+    # A body with a hand-written row (SANDAG since WO-2080) is `registry`.
+    assert resolve(raw).tier == (
+        resolver.TIER_REGISTRY
+        if registry.governments()[match.gov_id].source.startswith("curated")
+        else resolver.TIER_UNVERIFIED
+    )
 
 
 @pytest.mark.parametrize(
@@ -2803,6 +2808,92 @@ def test_plessisville_is_one_town_since_its_2024_merger():
         assert registry.consolidated()[old] == "ca:csd:2432040"
     for name in ("Plessisville, QC", "Ville de Plessisville, QC"):
         assert resolve(name).gov_id == "ca:csd:2432040"
+
+
+def test_bay_area_transit_agencies_carry_their_census_number():
+    """WO-2080: a transit agency keeps its `rtr:` id and carries its Census
+    of Governments number in `cog_id`. The numbers are real rows of
+    `cog_units.csv`. SFMTA has none: it is part of San Francisco."""
+    for name, slug, cog_id in (
+        ("AC Transit, CA", "alameda-county-transit", "212909"),
+        (
+            "Alameda-Contra Costa Transit District, CA",
+            "alameda-county-transit",
+            "212909",
+        ),
+        (
+            "Santa Clara Valley Transportation Authority, CA",
+            "santa-clara-valley-transportation-authority",
+            "137513",
+        ),
+        (
+            "Contra Costa Transportation Authority, CA",
+            "contra-costa-transportation-authority",
+            "194573",
+        ),
+        (
+            "Metropolitan Transportation Commission, CA",
+            "metropolitan-transportation-commission",
+            "137238",
+        ),
+        (
+            "Sonoma-Marin Area Rail Transit District, CA",
+            "sonoma-marin-area-rail-transit-district",
+            "219528",
+        ),
+        (
+            "San Francisco Municipal Transportation Agency, CA",
+            "san-francisco-municipal-transportation-agency",
+            "",
+        ),
+    ):
+        gov_id = f"rtr:us:ca:{slug}"
+        assert resolve(name, None).gov_id == gov_id, name
+        assert registry.governments()[gov_id].cog_id == cog_id
+    assert (
+        "rtr:us:ca:san-francisco-municipal-transportation-agency",
+        "part_of",
+        "us:place:0667000",
+    ) in {(f, r, t) for f, r, t, _e in registry.relations()}
+
+
+@pytest.mark.parametrize(
+    "host, gov_id, cog_id",
+    [
+        # Was pinned to Octa village, OH, on the strength of the name.
+        (
+            "octa.granicus.com",
+            "rtr:us:ca:orange-county-transportation-authority",
+            "205980",
+        ),
+        ("metrarr.granicus.com", "rtr:us:il:metra", "137937"),
+        (
+            "metrolink.granicus.com",
+            "rtr:us:ca:southern-california-regional-rail-authority",
+            "142288",
+        ),
+        ("rideuta.granicus.com", "rtr:us:ut:utah-transit-authority", "205550"),
+        ("lossan.granicus.com", "rtr:us:ca:lossan-rail-corridor-agency", "211912"),
+        ("dart.new.swagit.com", "rtr:us:tx:dallas-area-rapid-transit-dart", "157318"),
+        (
+            "metro.granicus.com",
+            "rtr:us:ca:los-angeles-county-metropolitan-transportation-authority",
+            "142274",
+        ),
+    ],
+)
+def test_transit_hosts_key_to_an_agency_with_a_census_number(host, gov_id, cog_id):
+    match = resolve(None, host)
+    assert match.gov_id == gov_id, match
+    assert registry.governments()[gov_id].cog_id == cog_id
+
+
+def test_the_two_duplicate_ac_transit_ids_redirect_to_one():
+    for old in (
+        "rtr:us:ca:alameda-contra-costa-transit-district",
+        "rtr:us:xx:ac-transit",
+    ):
+        assert registry.consolidated()[old] == "rtr:us:ca:alameda-county-transit"
 
 
 def test_every_consolidated_row_points_at_a_renderable_government():
