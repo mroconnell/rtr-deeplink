@@ -7,7 +7,7 @@ retry,us:place:1876310,https://www.youtube.com/watch?v=cPaFUjYlNY0,already fed: 
 retry,us:place:2238355,https://www.youtube.com/watch?v=-pNyufIO7xM,queued now (cleared from fed first),waiting
 retry,ca:csd:4607062,https://www.youtube.com/watch?v=PqH6BABYbGg,already fed: OK,/m/brandon-mb-2026-06-01-city-of-brandon-council-meeting-june-1-2026
 retry,us:county:26029,https://www.youtube.com/watch?v=KLaCh93rKGo,queued now (cleared from fed first),waiting
-retry,us:place:2727188,https://www.youtube.com/watch?v=cD4bPov9BQQ,already queued earlier today,waiting
+retry,us:place:2727188,https://www.youtube.com/watch?v=cD4bPov9BQQ,already fed: OK,/m/harmony-city-mn-2026-01-14-january-regular-meeting
 retry,us:place:2953102,https://www.youtube.com/watch?v=MLOJS1Tyb9c,already queued earlier today,waiting
 retry,us:place:2966800,https://www.youtube.com/watch?v=Fm7sK2Jy8uo,already queued earlier today,waiting
 retry,us:county:30093,https://www.youtube.com/watch?v=5OFSWnNQ6qA,already queued earlier today,waiting
@@ -96,3 +96,8 @@ lead,us:place:2672840,https://www.youtube.com/@villageofshelby218,loaded into le
 lead,us:cousub:4204172384,https://www.youtube.com/watch?v=5Ga8ufeqADE,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
 lead,us:place:2900964,https://www.youtube.com/watch?v=KhMPgXi3mGM,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
 lead,us:county:08091,https://vimeo.com/1252507753,"queued now (Vimeo lane: tier-3 queue, PR #2391)",waiting
+lead,us:sd:4619410,https://www.youtube.com/@DSDBoxElderSD,loaded into leads_queue (source findmeeting_lead_check_2026-12-28),waiting
+lead,us:place:3958002,https://www.youtube.com/channel/UCKdDEBesjs_aPx3LtZrjKlw,loaded into leads_queue (source findmeeting_lead_check_2026-12-28),waiting
+lead,us:place:3612331,https://www.youtube.com/@cantonvillagetownyoutube9253,"skipped: not loaded; the leads lane does not enforce village-board-only on this shared village/town channel (a title naming no kind, e.g. 'Board Meeting', passes when the Archive has not yet filed the channel under the town)",
+lead,us:place:5034975,https://www.youtube.com/watch?v=IbIYC5HthPQ&list=PLT7pk1tW-pwuiS1vyXLKsuXxYlB0HM6st&index=5,"skipped: not loaded; the leads lane does not enforce village-meeting-only on this shared playlist (a title with no kind, e.g. 'Hyde Park Selectboard Meeting', passes unless the channel names a town or is already filed under the town)",
+lead,us:sd:5100036,https://www.youtube.com/playlist?list=PLBFMqxZ3V_MwpIDQ1bSQrj1BPtmcRBkS_,"skipped: not loaded; a title naming 'Williamsburg-James City County School Board' passes the owner check even though the Archive files the channel under us:sd:5104020, so it is not routed to needs-human, and the lane has no record of the 2026-09-15 video (only the Archive's 409 would stop a resend)",
