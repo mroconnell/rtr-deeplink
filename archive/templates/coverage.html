@@ -87,12 +87,12 @@
     </div>
 
     <h2 style="margin-top: 2.5rem;">By platform</h2>
-    <p>Below are real, working examples grouped by the meeting platform they came from — Granicus, CivicClerk, Swagit, Viebit, eScribe, Cablecast, CHAMP/ChampDS, IQM2, Seattle Channel, TelVue, Hyland OnBase Agenda Online, Town Hall Streams, Destiny AgendaQuick, open.media, Castus, SuiteOne Media, and Vimeo — so you can confirm your city's meeting software is already supported (including calendar/agenda tools like Legistar and PrimeGov that hand off to one of these — see "What about Platform XYZ?" below) before you paste a link of your own. For a full list of every archived jurisdiction on each platform, see the <a href="/coverage/detail">full jurisdiction detail table</a>.</p>
+    <p>Below are real meetings from our archive, grouped by the company or service that hosts the video. A platform is listed only when we have a real page from it. Don't see your city's meeting software? It may be an agenda site that leads to one of these: see "<a href="#platform-xyz">What about Platform XYZ?</a>" below. For a full list of every archived jurisdiction on each platform, see the <a href="/coverage/detail">full jurisdiction detail table</a>.</p>
 
     {% macro platform_group(row) %}
+    {% if row.examples %}
     <div class="platform-group">
       <h3 class="platform-group-label">{{ row.label }}</h3>
-      {% if row.examples %}
       <div class="meeting-list">
         {% for ex in row.examples %}
         <div class="calendar-candidate meeting-result-row">
@@ -100,6 +100,7 @@
             <a href="/m/{{ ex.slug }}">{{ ex.title or "Untitled meeting" }}</a>
             <span class="calendar-candidate-date">
               {%- if ex.jurisdiction %}{{ ex.jurisdiction|jurisdiction_display }}{% endif -%}
+              {%- if ex.video_host %}{% if ex.jurisdiction %} · {% endif %}video on {{ ex.video_host }}{% endif -%}
             </span>
           </div>
           {% if ex.has_transcript %}
@@ -110,27 +111,32 @@
         </div>
         {% endfor %}
       </div>
-      {% else %}
-      <p class="platform-group-empty">Supported, but no example archived yet</p>
-      {% endif %}
     </div>
+    {% endif %}
     {% endmacro %}
 
     <div class="platform-groups">
       {% for row in coverage.direct %}{{ platform_group(row) }}{% endfor %}
     </div>
 
-    <h2 style="margin-top: 2rem;">Custom Platforms</h2>
-    <p>Many cities, counties, and states have built internal tools or unique combinations of vendors, and we sort of have to handle them uniquely. Examples include:</p>
+    <h2 style="margin-top: 2rem;">Other sources</h2>
+    <p>Some governments run their own video or transcript systems, and some meetings are on archives that many governments share. We handle each of these separately. Examples include:</p>
     <div class="platform-groups">
       {% for row in coverage.custom %}{{ platform_group(row) }}{% endfor %}
     </div>
 
     <h2 style="margin-top: 2.5rem;" id="platform-xyz">What about Platform XYZ?</h2>
-    <p>Legistar, CivicPlus, PrimeGov, CivicWeb, and Municode Meetings aren't in the list above because none of them host video directly — they're calendar and agenda front-ends that hand the actual recording off to another platform. In practice: Legistar and CivicPlus meetings are almost always hosted on Granicus, PrimeGov and CivicWeb meetings are almost always embedded straight from YouTube, and Municode Meetings meetings are embedded from either YouTube or Vimeo depending on the city. So if your city runs Legistar, CivicPlus, PrimeGov, CivicWeb, or Municode Meetings, paste the meeting page link anyway — we follow it through to the real Granicus recording, YouTube embed, or Vimeo embed underneath and transcribe it there. Destiny AgendaQuick and open.media work the same way — they're agenda front-ends rather than video hosts — but they're listed above rather than here, because a meeting archived from one of those pages can still be traced back to it. For a full breakdown of which detail-page platform, video platform, and transcript type each government uses, see the <a href="/coverage/detail">full jurisdiction detail table</a>.</p>
+    <p>Some meeting websites don't host video. They list the agenda and link to a recording on another service. Paste the meeting page link anyway. We follow it to the recording.</p>
+    <p>Legistar and CivicPlus meetings are almost always hosted on Granicus. PrimeGov and CivicWeb meetings are almost always on YouTube. Municode Meetings uses YouTube or Vimeo, depending on the city.</p>
+    <p>CivicLive runs city websites. Many of its meeting lists load in a way we can't read, so a CivicLive link won't always work. If it doesn't, paste the link to the video itself.</p>
+    <p>These are real meetings from other sites that work this way, with the service that hosts each video:</p>
+    <div class="platform-groups">
+      {% for row in coverage.fronts %}{{ platform_group(row) }}{% endfor %}
+    </div>
+    <p>For the meeting page, video platform, and transcript type of each government, see the <a href="/coverage/detail">full jurisdiction detail table</a>.</p>
 
     <h2 style="margin-top: 2.5rem;">What about YouTube?</h2>
-    <p>A lot of government agencies host their recordings on YouTube, which actually does a good job with transcripts and deep links already. If you're in a hurry working with a YouTube-embedded hearing, we encourage you to use YouTube's own built-in transcript and deep-link features — that's why YouTube isn't listed as its own platform above. Where a government page embeds or links a YouTube video (like the "Custom" platforms above), we'll happily read it for you; for a video pasted straight from youtube.com, YouTube's own tools are usually the faster path.</p>
+    <p>A lot of government agencies host their recordings on YouTube, which actually does a good job with transcripts and deep links already. If you're in a hurry working with a YouTube-embedded hearing, we encourage you to use YouTube's own built-in transcript and deep-link features — that's why YouTube isn't listed as its own platform above. Where a government page embeds or links a YouTube video (like some of the sites above), we'll happily read it for you; for a video pasted straight from youtube.com, YouTube's own tools are usually the faster path.</p>
 
     <h2 style="margin-top: 2rem;">Other projects worth knowing about</h2>
     <p>For New York City Council meetings specifically, check out <a href="https://citymeetings.nyc" target="_blank" rel="noopener noreferrer">Vikram Oberoi's City Meetings NYC</a> — a human-verified, diarized transcript project covering the NYC Council and the NYC Charter Revision Commission better than we could hope to. Oberoi's openness in sharing what he learned building it was fundamental to building this tool in the first place, so we're glad to send New York traffic his way.</p>

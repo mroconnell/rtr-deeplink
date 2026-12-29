@@ -318,7 +318,7 @@ Trust, safety & data quality  (14)
   `[NEEDS-AUDIT]` One row in `jurisdiction_coverage.csv` has…
   `[NEEDS-AUDIT]` `rtr-business/research/jurisdiction_coverage.csv` has…
 
-Roadmap & strategy `[IMPROVEMENT-ROUND]`  (21)
+Roadmap & strategy `[IMPROVEMENT-ROUND]`  (22)
   Adapters drop signals that show a person captioned the meeting (found…
   Meetings recorded as several video files: what the multi-part player…
   `[IMPROVEMENT-ROUND]` Pierce County TV: per-government YouTube leads…
@@ -327,7 +327,8 @@ Roadmap & strategy `[IMPROVEMENT-ROUND]`  (21)
   Product direction & open strategic questions  (1)
     `[IMPROVEMENT-ROUND]` `[BIG]` Open submissions to the Full Context…
   `[IMPROVEMENT-ROUND]` `[BIG]` Accounts + token billing, phases 2-6 —…
-  Growth, audience & discoverability  (5)
+  Growth, audience & discoverability  (6)
+    `[WAIT]` Google has indexed about a fifth of the site; a 4-week link…
     `[IMPROVEMENT-ROUND]` Governments with no domain on record: find the…
     `[IMPROVEMENT-ROUND]` `[BIG]` Recurring crawler: pull each covered…
     [IMPROVEMENT-ROUND] Batch lookup — accept multiple meeting URLs at
@@ -1743,7 +1744,7 @@ of human step they need.
 - **[IMPROVEMENT-ROUND] Microsoft Teams past recordings and Zoom for Government have no adapter (Zoom `zoom.us/rec/share` shipped 2026-10-18).**
   - **Issue**: `app/platforms/zoom.py` reads `*.zoom.us` cloud recordings (see `BACKLOG_DONE.md`, "Zoom cloud recordings"). Still unread: Zoom for Government links (`zoomgov.com`, Brookline MA's on CivicClerk) and Teams. No Teams past-recording example has been found; every Teams hit so far is a live join link.
   - **Impact**: governments that publish only on Teams or Zoom for Government stay invisible.
-  - **Next action**: check one real `zoomgov.com/rec/share` link with the same four-request flow before widening `is_zoom_recording_url()`. Check the Zoom adapter from Render once (Cloudflare may treat a server differently). Queue the Rockport MA and Utah PMN Zoom recordings as tier-3 lines.
+  - **Next action**: check one real `zoomgov.com/rec/share` link with the same four-request flow before widening `is_zoom_recording_url()`. Check the Zoom adapter from Render once (Cloudflare may treat a server differently). Queue the Rockport MA and Utah PMN Zoom recordings as tier-3 lines. First find out why the feed's one try failed: on 2026-11-11 it found no video for Sidney MT's link (`us06web.zoom.us/rec/share/CgvcJgv5...`), which had resolved on the office Mac on 2026-10-17. Blocked runner or expired link is not known. No Zoom page is in the Archive.
   - **Constraint**: open only links a government published, one at a time; never list or walk Zoom (robots.txt disallows `/rec/*`; see the tier-3 standing decision).
   - **History**: found 2026-09-01/02; Utah PMN pilot 2026-09-08; A7 pilot 2026-10-17 (`reports/wo-a7_zoom_pilot.md` on the office Mac).
 - **[NEEDS-AUDIT] Topic chips are ranked by corpus hits, not real search
@@ -2643,6 +2644,13 @@ actionability sections above.
   (phase-1 build history), `ACCOUNTS_PLAN.md` (phases 2-6 plan).
 
 ### Growth, audience & discoverability
+
+- **`[WAIT]` Google has indexed about a fifth of the site; a 4-week link test is running (2026-12-29).**
+  - **Issue**: Search Console (read 2026-12-28) counts about 3,450 pages indexed and 12,242 "Discovered - currently not indexed", out of 17,180 in the sitemap. Google made about 8,170 requests in 90 days and only 405 were for a URL it had not seen. No meeting page created after 2026-09-28 appeared in search results. The indexed count fell from 4,876 (Oct 22) to 3,454 (Dec 24).
+  - **Impact**: 28 search clicks in 3 months. New pages do not reach Google, so adding Archive depth does not raise Google traffic today.
+  - **Next action**: `archive/data/indexing_test_links.csv` lists 50 test pages that get a plain link from the home page and from their state page. After 4 weeks from the deploy, read Search Console and count pages fetched and indexed, for the 50 test pages against the 50 comparison pages, and for YouTube pages against the rest. Then empty the CSV to its header row, or keep the links if they worked.
+  - **Constraint**: the 50 comparison pages must get no new links, so they are not in this repo. The full list of 100 is in rtr-business `research/search_console_2026-12-28/indexing_test_100_mixed_draft.csv`. Why Google holds back is not measured. The Nov 24 to Dec 4 run of 403s was Cloudflare's "AI training: block" bot setting, changed 2026-12-04; do not re-diagnose it.
+  - **History**: none in this repo. Raw Search Console tables are in the same rtr-business folder.
 
 - **`[IMPROVEMENT-ROUND]` Governments with no domain on record: find the official website first.**
   - **Issue**: registry rows with neither a meeting URL nor a domain give Meeting Finder nothing to start from. The last count (21,331, 2026-08-28) predates the DNS guess run (#1559, 2,260 fallback pins) and the WO-1077/WO-1142 domain repairs.

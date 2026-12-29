@@ -233,7 +233,13 @@ async def test_home_highlights_endpoint_requires_the_token():
 
 async def test_get_home_highlights_returns_a_usable_shape():
     data = await crud.get_home_highlights()
-    assert set(data) == {"topic_chips", "active_topic", "featured", "states"}
+    assert set(data) == {
+        "topic_chips",
+        "active_topic",
+        "featured",
+        "states",
+        "recent_meetings",
+    }
     assert isinstance(data["featured"], list)
     # Every featured card carries the pre-rendered display strings the
     # shared partial needs -- see this module's docstring.

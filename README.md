@@ -168,9 +168,9 @@ python scripts/adapter_canary.py   # real network calls, ~1 min
 Adding a platform adapter has a **second** registry obligation of the
 same shape (WO-35, 2026-08-21): every platform `register_all_finders()`
 registers must also appear in `archive/db/crud.py`'s `DIRECT_PLATFORMS`,
-`CUSTOM_PLATFORMS`, or `COVERAGE_EXCLUSIONS` — otherwise its rows fall
-through `get_platform_coverage()`'s `if`/`elif` chain with no matching
-branch and vanish from `/coverage` silently, with no error at all.
+`CUSTOM_PLATFORMS`, `FRONT_PLATFORMS`, `WRAPPER_PLATFORMS`, or
+`COVERAGE_EXCLUSIONS` — otherwise `get_platform_coverage()` drops its rows
+and they vanish from `/coverage` silently, with no error at all.
 `tests/test_coverage_platform_registry.py` fails the build if one has no
 decision, and (like `CANARY_EXCLUSIONS`) requires every exclusion to
 state its reason. Four adapters shipped without this between 2026-08-19
@@ -959,26 +959,25 @@ it doesn't compete with the permanent version of the same content once
 one exists.
 
 **`GET /coverage`** (proxied like `/meetings`, replacing a 2026-08-10
-placeholder) is a public, per-platform table — one row per real,
-distinct meeting platform (`archive/db/crud.py`'s
-`get_platform_coverage()` + `DIRECT_PLATFORMS`/`CUSTOM_PLATFORMS`; the
-line those two dicts draw is "one product many jurisdictions buy" vs. "a
-bespoke scraper this app wrote for one government", *not* "hosts video"
-vs. "doesn't" — Hyland, Destiny AgendaQuick and open.media are all
-agenda/CMS front-ends with their own row), each linking to a real
-`/m/{slug}` permanent page as proof when one exists, with the same
-rubber-stamp "Transcript" badge `/meetings` uses. Deliberately excludes
-calendar-tool detection routers that only ever delegate (Legistar,
-CivicPlus, PrimeGov, CivicWeb) — on a real successful resolve their own
-`ResolvedMeeting.platform` is always the *delegated* platform's, never
-their own (see the "Supported platforms" table above), so a row for one
-of them could never have a real example; a one-line note on the page
-covers them instead of a permanently-empty row. Every platform is listed
-even with zero live examples yet ("Supported, but no example archived
-yet") rather than silently omitted, per this file's "don't claim a data
-path works without a positive example" convention — the thing being
-shown here is "does a real page exist," not "is this code path
-exercised," which are different claims.
+placeholder) is a public page with real `/m/{slug}` examples per platform
+(`archive/db/crud.py`'s `get_platform_coverage()`). Every registered
+platform is in one of five places there:
+
+- `DIRECT_PLATFORMS`: a video host many governments use.
+- `CUSTOM_PLATFORMS`: a government's own system, or a shared archive.
+- `FRONT_PLATFORMS`: an agenda site or government page that leads to a
+  video on another service (Destiny AgendaQuick, open.media, CivicLive).
+  It is found by the page's own address and each example names the video
+  host. The meeting counts under that host too.
+- `WRAPPER_PLATFORMS`: a page that only wraps one vendor's player for one
+  customer (CVTV, TVW and the Arizona Legislature on Invintus, Chicago on
+  Vimeo). It has no row; its meetings are examples of the vendor.
+- `COVERAGE_EXCLUSIONS`: no row, with the reason (Legistar, CivicPlus,
+  PrimeGov and similar routers; YouTube).
+
+A platform with no archived page is not shown (since 2026-12-28; before
+that it read "Supported, but no example archived yet"). It appears by
+itself once a real page exists.
 
 `/coverage` also has a per-government-body table ("Every place we've
 covered", `crud.get_jurisdiction_coverage()`) below the per-platform one,
