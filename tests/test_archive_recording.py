@@ -1,4 +1,4 @@
-"""POST /admin/archive-recording (WO-2079): one found recording, for
+"""POST /admin/archive-recording (WO-2081): one found recording, for
 rtr-upcoming. Synthetic: the resolve and the Archive are stand-ins, and no
 test opens a site. What is checked is which answer each kind of video gets,
 and that YouTube and Vimeo are never asked."""

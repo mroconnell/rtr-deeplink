@@ -2794,7 +2794,7 @@ async def admin_archive_recording(
     """Add the one meeting page rtr-upcoming's nightly search found to the
     Archive, or answer with a link when its video is on YouTube or Vimeo.
     Synchronous: the caller stores the answer. See app/recording_ingest.py
-    (WO-2079)."""
+    (WO-2081)."""
     if not _admin_token_ok(authorization):
         return JSONResponse({"detail": "Not Found"}, status_code=404)
     try:
