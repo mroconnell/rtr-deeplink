@@ -37,9 +37,5 @@ https://vimeo.com/1226985227		us:sd:2607560
 https://www.youtube.com/watch?v=YtigLIBjbGU		ca:csd:2402028		2026-12-01
 https://www.youtube.com/watch?v=PqYYVReTF_U		ca:csd:2476025		2026-12-07
 https://www.youtube.com/watch?v=-gp_erVPiv4		ca:csd:2483060		2026-11-04
-https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
 https://vimeo.com/1252507753		us:county:08091
-https://cloud.castus.tv/vod/cityofdecatur/video/6aa09ed1395ba26e743581e9?page=HOME		us:place:0120104		2026-09-08	City Council
-https://cloud.castus.tv/vod/pepperell/video/699c23bea2776ea195c699ac?page=HOME		us:cousub:2501752805		2026-01-26	Select Board
-https://cloud.castus.tv/vod/seabrooktx/video/6aa9e23831b303ed9cef0d55?page=HOME		us:place:4866392		2026-09-15	City Council
-https://cloud.castus.tv/vod/seabrooktx/video/6a9776c47fb45dee299ff0fd?page=HOME		us:place:4866392		2026-09-01	City Council
+https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
