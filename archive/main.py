@@ -3841,6 +3841,9 @@ async def state_page(request: Request, state_slug: str, topic: str = ""):
             **data,
             "state_slug": state_slug,
             "all_topics": TOPICS,
+            # Google indexing test (2026-12-29): this state's share of the
+            # linked meetings; an empty list renders nothing.
+            "recent_main_meetings": await crud.get_indexing_test_links(abbr),
             "active_account": get_clerk_user_id(request),
         },
     )

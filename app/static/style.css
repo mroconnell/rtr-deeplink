@@ -980,3 +980,29 @@ mark.search-match.current { background: #f97316; color: #fff; }
   white-space: nowrap;
 }
 .video-part-btn.active { border-color: var(--primary); background: var(--primary); color: var(--bg); }
+
+/* Google indexing test (2026-12-29): a plain list of links to recent
+ * main-body meetings, laid out like the browse-by-state block above it. */
+.home-recent-meetings {
+  margin: 2.5rem 0 0;
+  border-top: 1px solid #e3e7eb;
+  padding-top: 1.5rem;
+}
+
+.home-recent-meetings-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  columns: 2;
+  column-gap: 1.5rem;
+  font-size: 0.9rem;
+}
+
+.home-recent-meetings-list li {
+  break-inside: avoid;
+  padding: 0.12rem 0;
+}
+
+@media (max-width: 767px) {
+  .home-recent-meetings-list { columns: 1; }
+}

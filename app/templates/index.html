@@ -102,6 +102,22 @@
 
     <p class="home-highlights-more"><a href="/meetings">Browse and search every archived meeting &rarr;</a></p>
 
+    {#- Google indexing test (2026-12-29): plain links straight to the
+       meeting page, with no ?t= in the address, so each one is an
+       ordinary internal link to the page's canonical URL. Renders
+       nothing when the Archive sends no list. See
+       archive/utils/indexing_test.py. -#}
+    {% if highlights.recent_meetings %}
+    <nav class="home-recent-meetings" aria-labelledby="homeRecentMeetingsHeading">
+      <h3 class="home-states-heading" id="homeRecentMeetingsHeading">Recent council and board meetings</h3>
+      <ul class="home-recent-meetings-list">
+        {%- for m in highlights.recent_meetings %}
+        <li><a href="/m/{{ m.slug }}">{{ m.government }}, {{ m.state }}: {{ m.body }}{% if m.date_display %}, {{ m.date_display }}{% endif %}</a></li>
+        {%- endfor %}
+      </ul>
+    </nav>
+    {% endif %}
+
     {#- Browse by state, not the 574-government list a state-page sidebar
        shows: ~50 links, each to a /state/{slug} page. That is deliberate
        -- those pages are exactly where the indexing problem lives (see

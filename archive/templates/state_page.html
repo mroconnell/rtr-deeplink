@@ -136,6 +136,18 @@
           {% include "_context_mentions.html" %}
         {% endwith %}
 
+        {#- Google indexing test (2026-12-29): plain links to this
+           state's recent main-body meetings. Empty list renders nothing.
+           See archive/utils/indexing_test.py. -#}
+        {% if recent_main_meetings %}
+        <h2 class="state-section-heading">Recent council and board meetings</h2>
+        <ul class="state-recent-meetings-list">
+          {%- for m in recent_main_meetings %}
+          <li><a href="/m/{{ m.slug }}">{{ m.government }}: {{ m.body }}{% if m.date_display %}, {{ m.date_display }}{% endif %}</a></li>
+          {%- endfor %}
+        </ul>
+        {% endif %}
+
         {#- Fallback when nothing has a stored highlight yet: a state
            whose meetings are all untranscribed, or one crawled before
            scripts/backfill_meeting_highlights.py has reached it. Without
