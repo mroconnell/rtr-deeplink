@@ -2366,6 +2366,7 @@ h1.context-headline {
   box-sizing: border-box;
 }
 .follow-box {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2428,11 +2429,40 @@ h1.context-headline {
 .signup-box-title { margin: 0 0 0.75rem; font-size: 1.6rem; line-height: 1.2; color: var(--primary); }
 .signup-box-lead { margin: 0 0 0.75rem; line-height: 1.5; }
 .signup-box-perks { margin: 0 0 1rem; padding-left: 1.4rem; font-weight: bold; color: var(--primary); line-height: 1.6; }
+.signup-close {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.5rem;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
+}
+.signup-close:hover, .signup-close:focus { color: var(--primary); }
+.welcome-bar-text, .signup-box-title { padding-right: 2rem; }
+/* After the code is sent: a small card in the corner, page usable. */
+.signup-box.signup-box-compact {
+  position: fixed;
+  inset: auto 16px 14px auto;
+  margin: 0;
+  z-index: 1040;
+  width: min(420px, calc(100vw - 32px));
+  padding: 1.1rem 3rem 1.1rem 1.5rem;
+}
+.signup-box-compact .signup-box-title,
+.signup-box-compact .signup-box-lead,
+.signup-box-compact .signup-box-perks { display: none; }
 .signup-stacked { align-items: flex-start; }
 .signup-stacked .signup-actions { flex-direction: column; gap: 0.15rem; }
 @media (max-width: 600px) {
   .welcome-bar { left: 8px; right: 8px; bottom: 8px; padding: 0.9rem 1rem; }
   .signup-box { padding: 1.25rem; }
+  .signup-box.signup-box-compact { inset: auto 8px 8px 8px; width: auto; }
   .signup-box-title { font-size: 1.3rem; }
 }
 
