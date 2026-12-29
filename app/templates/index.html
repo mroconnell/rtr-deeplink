@@ -49,6 +49,7 @@
         </button>
       </div>
     </form>
+    <p id="formPrefill" hidden>This meeting may not be in the archive yet. Press Look Up to open its video and add it.</p>
     <p id="formError" class="error" hidden></p>
     {#- A real, live-verified example URL (user's own proposal, 2026-08-10 --
        see CLAUDE_BACKLOG.md's "Growth mechanics" section). Deliberately
@@ -146,6 +147,16 @@
 {% endblock %}
 {% block scripts %}
   <script>
+    // `/?add=<meeting URL>` only fills in the box (WO-2079). rtr-upcoming's
+    // "Add to the Archive" link comes here. It must never submit by itself:
+    // the person's press is what opens the government's page, so an email
+    // scanner or link preview that opens this address starts nothing.
+    const prefill = new URLSearchParams(window.location.search).get('add') || '';
+    if (prefill.startsWith('https://')) {
+      document.getElementById('urlInput').value = prefill;
+      document.getElementById('formPrefill').hidden = false;
+    }
+
     document.getElementById('urlForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const raw = document.getElementById('urlInput').value.trim();

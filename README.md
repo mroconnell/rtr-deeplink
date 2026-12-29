@@ -494,6 +494,9 @@ distinguishable from a typo):
   page), `link` (the video is on YouTube or Vimeo, so no page is made),
   `no_video`, `refused` or `failed`. It makes no YouTube or Vimeo request, even
   when the page embeds one. See `app/recording_ingest.py`.
+  A Granicus find does not come here. rtr-upcoming links to `/?add=<meeting
+  URL>`, which fills in the home page's box and waits for a person to press
+  Look Up (Ryan, 2026-12-29).
 - `GET /admin/sweep-pending-pushes` — on-demand version of the durable
   Archive-push retry mechanism (below), for checking on or forcing it
   directly. Returns exactly which resolutions it found and retried.

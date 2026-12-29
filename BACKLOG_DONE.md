@@ -23,6 +23,10 @@ captions, and no channel is searched. A reader who pastes a YouTube link at the
 same moment is not affected. `scripts/youtube_fetch_guard.py` could not be used,
 because it changes the whole service.
 
+**A Granicus video is added by a person, not by the search** (Ryan, 2026-12-29).
+rtr-upcoming links to `/?add=<meeting URL>`. The home page fills in the box and
+does nothing more until someone presses Look Up.
+
 **Tested** with stand-ins for the site and the Archive
 (`tests/test_archive_recording.py`). It has not run against a live meeting page.
 
