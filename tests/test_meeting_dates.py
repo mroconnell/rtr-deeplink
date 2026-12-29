@@ -54,6 +54,14 @@ TODAY = date(2026, 12, 28)
         ("Planning Commission - 8/12/2026 1:00:00 AM", None),
         ("First Ward Community Resource Mtg: February 2026", None),
         ("Resolution No. 011226", None),
+        ("Town Council Meeting 02 23 21", "2021-02-23"),  # real, 2026-12-28
+        ("Town Council Meeting 02 23 2021", "2021-02-23"),
+        # Synthetic: numbers that are not a date.
+        ("Meeting 10 11 12", None),
+        ("Districts 02 05 09", None),
+        ("Items 02 23 21", None),
+        ("Council 02 23 21 07", None),
+        ("Council 21 02 23", None),
     ],
 )
 def test_title_date(title, expected):
@@ -238,6 +246,20 @@ def test_file_name_date(url, expected):
 )
 def test_best_meeting_date(platform, found, title, expected):
     assert best_meeting_date(platform=platform, found=found, title=title) == expected
+
+
+def test_best_meeting_date_refuses_a_title_date_after_the_page_was_made():
+    # Real shape, 2026-12-28 dry run: the title said 2027, the speaker 2026.
+    typo = dict(platform="youtube", title="Council July 13 2027", latest="2026-08-01")
+    assert best_meeting_date(found="2026-07-15", **typo) == "2026-07-15"
+    assert best_meeting_date(found=None, **typo) is None
+    said = _segs("Today is Monday, July 13th, 2026.")
+    assert best_meeting_date(found=None, segments=said, **typo) == "2026-07-13"
+    # A file name is held to the same day.
+    link = "https://example.gov/v/Council_7-13-27.mp4"
+    name = dict(platform="direct_file", found=None, video_url=link)
+    assert best_meeting_date(latest="2026-08-01", **name) is None
+    assert best_meeting_date(latest="2027-07-13", **name) == "2027-07-13"
 
 
 def test_best_meeting_date_uses_the_transcript_last():
