@@ -15612,3 +15612,5 @@ https://cloud.castus.tv/vod/seabrooktx/video/6a9776c47fb45dee299ff0fd?page=HOME,
 https://cloud.castus.tv/vod/seabrooktx/video/6a9776c47fb45dee299ff0fd?page=HOME,castus,hls-master+variant,7933.69,,,1,accept,,0.08,2026-12-29T07:41:34+00:00,feed_tier3_auto_transcription,0
 https://archive.org/details/rbtvil-District_208_Board_of_Education_Regular_Meeting_07-14-26,archiveorg,head+ffprobe,2132.82,2026-07-23,20781455,1,accept,,0.81,2026-12-29T17:48:17+00:00,bulk_ingest,0
 https://drive.google.com/file/d/1fGiL7S-bRcaIyhAwbsvQOwAdqkab2poM/view,direct_file,head+ffprobe,2975.80,2026-06-10,83731923,1,accept,,5.44,2026-12-29T17:48:01+00:00,,0
+https://hamden.org/boe-meeting-agendas-minutes-2020,unknown,ranged-get+ffprobe,,,,0,reject-dead,HEAD/ranged-GET on the media file returned HTTP 403,0.12,2026-12-29T20:29:33+00:00,,0
+https://drive.google.com/file/d/1fGiL7S-bRcaIyhAwbsvQOwAdqkab2poM/view,direct_file,head+ffprobe,2975.80,2026-06-10,83731923,1,accept,,2.92,2026-12-29T20:29:39+00:00,,0
