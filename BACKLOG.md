@@ -159,7 +159,7 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (44)
   [HUMAN] Clear Drive's pacing record and strikes in the direct drip's…
   [HUMAN] Archive page 12994 carries a job label as its source address;…
   [HUMAN] Two Granicus lead-sheet feeds need Ryan's call: Gretna LA's…
-  [HUMAN] WO-1165: 15 CivicMedia page renames, one refresh and one…
+  [HUMAN] WO-1165: 15 CivicMedia pages have an unclear address; rename…
   [HUMAN] Promote the hidden transcript version on about 6 pages where…
   [HUMAN] 19 Cablecast pages still show label-only or empty station…
   [HUMAN] Run the re-transcription queue for the pre-voice-filter…
@@ -185,7 +185,7 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (44)
   High Plains Water District (Granicus) transcribed to zero usable…
   [HUMAN] Five `youtu.be` pages for the Wasatch Front Waste & Recycling…
   `[NEEDS-AUDIT]` A spoken date without a year does not correct a…
-  `[EASY]` Fifteen Archive pages whose date needs a person's check
+  `[NEEDS-AUDIT]` Bronson, MI page 8539 has an impossible title date,…
   `[NEEDS-AUDIT]` Granicus links without a `view_id` have no feed to…
   [NEEDS-AUDIT] `[EASY]` Existing Vimeo meetings may be secretly tier…
   `[JUST-DO-IT]` Render *pipeline minutes* — build volume cut twice,…
@@ -1045,12 +1045,12 @@ of human step they need.
   - **Constraint**: never pin from the sheets' own match.
   - **History**: `BACKLOG_DONE.md`, "Granicus feeds from Ryan's two lead sheets: owners checked by hand".
 
-- **[HUMAN] WO-1165: 15 CivicMedia page renames, one refresh and one title decision after the resolver and Archive deploy.**
-  - **Issue**: WO-1165 (#1610) gives CivicMedia pages the government's own title, and the follow-up (#1611) added 15 `_SLUG_REDIRECTS` entries in `archive/main.py`. The renames themselves have not been run. Rosetown, East Baton Rouge and Fort Madison were already re-ingested; Chanute stays as it is.
-  - **Impact**: 11 pages read wrong in their address (e.g. `/m/davie-fl`). Once a redirect is live, its old address 301s to a page that 404s until the rename runs.
-  - **Next action**: (1) confirm both services are deployed with #1610/#1611; (2) run `POST /internal/admin/reslug-page` with `dry_run=false` for each of the 15 pages in #1611's order, checking each against its preview; (3) refresh Isanti County with `POST /api/refresh-archived-page`; (4) Ryan decides whether to re-ingest Graham County as "SWFRS Public Scoping Mtg Recording 05-13-23" and rename it.
-  - **Constraint**: run each rename straight after the deploy. The preview does not check for a clash with another page's address (WO-942). Keep TikiLive requests few.
-  - **History**: `BACKLOG_DONE.md` WO-1165.
+- **[HUMAN] WO-1165: 15 CivicMedia pages have an unclear address; rename them only together with their redirects.**
+  - **Issue**: 11 pages read wrong in their address (e.g. `/m/davie-fl`). The 15 redirects shipped on 2026-09-29 without the renames, so all 15 pages answered "not found" until WO-2075 removed the redirects.
+  - **Impact**: cosmetic. The pages open at their old addresses.
+  - **Next action**: only if Ryan wants it: preview each new address with `POST /internal/admin/reslug-page` (dry run), write the redirect from that preview, deploy, then rename straight away and open all 15. Isanti County also needs `POST /api/refresh-archived-page` first. Ryan decides on Graham County's title ("SWFRS Public Scoping Mtg Recording 05-13-23").
+  - **Constraint**: an address is built from the date too, and 14 of these gained a date on 2026-12-28/29, so the addresses in #1611 are out of date. The preview does not check for a clash (WO-942). Keep TikiLive requests few.
+  - **History**: `BACKLOG_DONE.md` WO-1165, WO-2075.
 
 - **[HUMAN] Promote the hidden transcript version on about 6 pages where it is clearly better (WO-928).**
   - **Issue**: on about 6 pages the shown transcript has a loop or unlinkable caption blocks while a hidden version is clean: 1018, 1022, 1225, 1353 (loops) and 1967, 1990 (huge all-caps caption blocks). Page 725 is low priority; 1658 stays as is.
@@ -1240,13 +1240,13 @@ of human step they need.
 - **Constraint**: `spoken_date()` refuses a date without a year on purpose. Do not loosen it in general.
 - **History**: `BACKLOG_DONE.md` WO-2068, WO-2074. Page 16337 may also belong to the Town, not the City, of Kingston.
 
-### `[EASY]` Fifteen Archive pages whose date needs a person's check
+### `[NEEDS-AUDIT]` Bronson, MI page 8539 has an impossible title date, and four Archive pages are not meetings
 
-- **Issue**: the 2026-12-28 date backfill left 15 pages out. Read the same day: 10 have a date the transcript supports, 1 is unclear, 4 are not meetings.
-- **Impact**: those pages show a doubtful date or none.
-- **Next action**: with Ryan's yes, write these with `POST /internal/pages/set-dates` (WO-2074): 1848 2023-05-23, 2050 2025-05-20, 2893 2024-03-05, 3385 2023-03-21, 5246 2022-09-19, 8148 2026-07-13, 10909 2026-09-14, 11456 2026-09-14, 14120 2026-07-27, 15337 2021-02-09. Leave 8539 (title says 2027, nobody states a date). Not meetings: 1722 interview, 8055 mayor's message, 8335 invitation, 9920 advert.
-- **Constraint**: do not run `backfill-dates` with `dry_run=false` over the whole Archive before that; it would write a wrong date on eight of these.
-- **History**: `BACKLOG_DONE.md` WO-2068, WO-2072 and "Stored meeting dates".
+- **Issue**: page 8539's title says August 27, 2027 and nobody states the date; it stores 2026-09-10. Not meetings: 1722 interview, 8055 mayor's message, 8335 invitation, 9920 advert.
+- **Impact**: one doubtful date; four pages that do not belong with meetings.
+- **Next action**: Ryan decides whether the four stay in the Archive.
+- **Constraint**: do not run `backfill-dates` over the whole Archive with `dry_run=false`. It would write a wrong date on 1722, 8055 and 8335, and change page 11456 (Corsicana TX) back to September 15; the speaker says September 14.
+- **History**: `BACKLOG_DONE.md` WO-2074, WO-2075.
 
 ### `[NEEDS-AUDIT]` Granicus links without a `view_id` have no feed to take a date from
 
