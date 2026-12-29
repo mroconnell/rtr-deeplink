@@ -1,5 +1,22 @@
 # Backlog — done
 
+## [Done 2026-12-29] WO-2079: three New York meetings filed under the wrong government
+
+**Why.** Three videos queued by WO-171 were filed under the town, village or
+city whose name the channel shares.
+
+| Page | Was filed under | Belongs to |
+|---|---|---|
+| 16356 | Eden town | Eden Central School District |
+| 16341 | New Paltz village | SUNY New Paltz (college council) |
+| 16337 | Kingston city | Kingston town |
+
+**What changed.** The video rules now name the right owner. The Eden Central and
+SUNY New Paltz channel rules moved with them. The rule tying @TheKingstonNews to
+the city is removed: it is a news channel. SUNY New Paltz is added as a
+government. Pages 16337 and 16356 are refiled. 16341 needs an Archive deploy
+first, so the new id exists.
+
 ## [Done 2026-12-29] WO-2078: a school channel may use the short form of its district's name
 
 **Why.** The leads lane wanted every word of the official name in the channel's
