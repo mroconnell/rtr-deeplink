@@ -35,7 +35,7 @@ def test_privacy_page_carries_last_updated_date():
     the page says it's the signal for whether the policy is current."""
     response = resolver_client.get("/privacy")
     assert response.status_code == 200
-    assert "Last updated: September 21, 2026" in response.text
+    assert "Last updated: December 28, 2026" in response.text
 
 
 def test_privacy_page_discloses_third_party_content_in_general_terms():
