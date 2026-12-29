@@ -30,8 +30,11 @@ https://vimeo.com/321604076		rtr:us:ca:solano-transportation-authority	STA Board
 https://vimeo.com/1253767107	https://www.espmediasn.com/columbia-township	us:cousub:3906116882
 https://vimeo.com/1243086369	https://www.espmediasn.com/city-of-reading	us:place:3965732
 https://www.youtube.com/watch?v=AumDIgXZnBc		rtr:ca:ns:municipality-of-the-county-of-pictou	Council meeting 2025-11-18
-https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
 https://vimeo.com/1220286460		us:county:19099
 https://vimeo.com/1225932215		us:sd:1201740
 https://vimeo.com/879928833		us:sd:2314809
 https://vimeo.com/1226985227		us:sd:2607560
+https://www.youtube.com/watch?v=YtigLIBjbGU		ca:csd:2402028		2026-12-01
+https://www.youtube.com/watch?v=PqYYVReTF_U		ca:csd:2476025		2026-12-07
+https://www.youtube.com/watch?v=-gp_erVPiv4		ca:csd:2483060		2026-11-04
+https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860

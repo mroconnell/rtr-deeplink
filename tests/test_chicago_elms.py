@@ -127,6 +127,7 @@ async def test_resolve_budget_committee_meeting():
     assert result.video_format == "vimeo"
     # ELMS's own metadata wins over Vimeo's video title/account name.
     assert result.title == "Committee on Budget and Government Operations"
+    assert result.meeting_body == "Committee on Budget and Government Operations"
     assert result.date == "2026-07-16"
     assert result.jurisdiction == "Chicago, IL"
     # The real Agenda-typed PDF, not the sibling Notice file whose stored

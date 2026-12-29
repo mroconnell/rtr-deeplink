@@ -1820,10 +1820,13 @@ def worth_another_try(fed_result: Optional[str]) -> bool:
     """WO-2066: a video the drip handled but the site never judged. Before
     WO-1176 a line was refused as [NO-OWNER] when the feeder did not know its
     government; a lead always names one now. "ingest failed (5xx)" means the
-    site was down."""
+    site was down. "unknown gov_id" (WO-2068) means the registry had no such
+    government yet."""
     r = fed_result or ""
     return r.startswith("[NO-OWNER]") or bool(
-        re.match(r"\[FAIL\].*\(ingest failed \(5\d\d\)", r, re.S)
+        re.match(
+            r"\[FAIL\].*\(ingest failed \((5\d\d\)|400\).*unknown gov_id)", r, re.S
+        )
     )
 
 

@@ -154,6 +154,8 @@ class ChicagoElmsAssetFinder(AssetFinder):
         title = (payload.get("body") or "").strip()
         if title:
             resolved.title = title
+            # ELMS's `body` field is the meeting body itself (WO-2069).
+            resolved.meeting_body = title
         date = (payload.get("date") or "").strip()
         if len(date) >= 10:
             resolved.date = date[:10]

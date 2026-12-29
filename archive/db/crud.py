@@ -48,6 +48,7 @@ from app.utils.gov_registry import governments as registry_governments
 from app.utils.gov_registry import hub_slug as gov_hub_slug
 from app.utils.gov_registry import state_gov_id
 from app.utils.jurisdiction_enrich import finalize_jurisdiction
+from app.utils.meeting_dates import best_meeting_date
 from app.utils.school_body_check import council_body_in_school_meeting
 from app.utils.video_titles import is_file_name_title, page_title_for_video
 from app.platforms.youtube_ids import extract_video_id as _extract_youtube_video_id
@@ -1301,10 +1302,20 @@ async def _find_or_create_page(
     # name the source title is kept as it is.
     source_title = payload.get("title")
     title_is_file_name = is_file_name_title(source_title)
+    # WO-2068: the one rule for the meeting's date, for every sender. A
+    # push with no date never blanks, or guesses over, a stored one.
+    meeting_date = best_meeting_date(
+        platform=platform,
+        found=payload.get("date") or (page.date if page is not None else None),
+        title=source_title,
+        source_url=payload.get("source_url"),
+        video_url=payload.get("video_url"),
+        segments=payload.get("segments") or [],
+    )
     page_title = page_title_for_video(
         source_title,
         _display_jurisdiction(gov, jurisdiction),
-        payload.get("date"),
+        meeting_date,
     )
     if page is None:
         # The display name, so a new page's slug matches the government
@@ -1312,7 +1323,7 @@ async def _find_or_create_page(
         # spelling the adapter happened to extract.
         base_slug = build_base_slug(
             _display_jurisdiction(gov, jurisdiction) or "",
-            payload.get("date") or "",
+            meeting_date or "",
             page_title or "",
         )
         slug = await _unique_slug(session, base_slug)
@@ -1322,7 +1333,7 @@ async def _find_or_create_page(
             external_id=external_id,
             source_url_normalized=source_url_normalized,
             title=page_title,
-            date=payload.get("date"),
+            date=meeting_date,
             jurisdiction=_display_jurisdiction(gov, jurisdiction),
             jurisdiction_raw=payload.get("jurisdiction") or None,
             video_channel=payload.get("video_channel") or None,
@@ -1391,7 +1402,7 @@ async def _find_or_create_page(
             pass
         else:
             page.title = page_title or page.title
-        page.date = payload.get("date") or page.date
+        page.date = meeting_date
         # WO-215: rung 1b (WO-210, `MULTI_GOV_HOSTS`) answers `blank` --
         # gov_id `rtr:unknown:<host>` -- for EVERY re-ingest on a shared
         # host (YouTube, Vimeo, ClerkHQ, ...) that has no matching
@@ -12177,6 +12188,20 @@ async def report_chunk_result(
             job.status = "completed"
             page = await session.get(MeetingPage, job.meeting_page_id)
             if page is not None:
+                if not page.date:
+                    # WO-2068: our own transcript can be the first thing
+                    # that states the date ("Today is May 6th, 2025").
+                    page.date = best_meeting_date(
+                        platform=page.platform,
+                        found=None,
+                        title=page.title,
+                        source_url=page.source_url_normalized,
+                        video_url=page.video_url,
+                        segments=stored_segments,
+                        latest=page.created_at.date().isoformat()
+                        if page.created_at
+                        else None,
+                    )
                 # The finished transcript must become searchable -- see
                 # _refresh_search_corpus()'s docstring for the real gap
                 # this closes.
@@ -12195,6 +12220,94 @@ async def report_chunk_result(
             "chunks_completed": job.chunks_completed,
             "total_chunks": job.total_chunks,
         }
+
+
+async def backfill_meeting_dates(
+    *,
+    dry_run: bool = True,
+    after_id: int = 0,
+    limit: int = 200,
+    platform: Optional[str] = None,
+    only_ids: Optional[Set[int]] = None,
+) -> dict:
+    """Recompute MeetingPage.date on stored pages with best_meeting_date()
+    (WO-2068), one bounded batch at a time: `id > after_id`, at most `limit`
+    pages. Recompute-only like clear_future_meeting_dates(): it never takes
+    a date from the caller, never blanks one, and never touches the slug.
+
+    A transcript is read only for a page with no date that its title and
+    file name cannot fill, so most rows cost no `segments` read.
+    """
+    conditions = [MeetingPage.id > after_id]
+    if platform:
+        conditions.append(MeetingPage.platform == platform)
+    if only_ids is not None:
+        conditions.append(MeetingPage.id.in_(sorted(only_ids)))
+    changes: list[dict] = []
+    async with async_session() as session:
+        rows = (
+            await session.execute(
+                select(
+                    MeetingPage.id,
+                    MeetingPage.slug,
+                    MeetingPage.platform,
+                    MeetingPage.date,
+                    MeetingPage.title,
+                    MeetingPage.source_url_normalized,
+                    MeetingPage.video_url,
+                    MeetingPage.created_at,
+                )
+                .where(*conditions)
+                .order_by(MeetingPage.id)
+                .limit(limit)
+            )
+        ).all()
+        for row in rows:
+            known = dict(
+                platform=row.platform,
+                found=row.date,
+                title=row.title,
+                source_url=row.source_url_normalized,
+                video_url=row.video_url,
+                latest=row.created_at.date().isoformat() if row.created_at else None,
+            )
+            new_date = best_meeting_date(**known)
+            source = "title or file name"
+            if not new_date:
+                segments = await session.scalar(
+                    select(TranscriptVersion.segments).where(
+                        TranscriptVersion.meeting_page_id == row.id,
+                        TranscriptVersion.is_default.is_(True),
+                    )
+                )
+                new_date = best_meeting_date(**known, segments=segments or [])
+                source = "transcript"
+            if not new_date or new_date == row.date:
+                continue
+            changes.append(
+                {
+                    "meeting_page_id": row.id,
+                    "slug": row.slug,
+                    "platform": row.platform,
+                    "title": row.title,
+                    "old_date": row.date,
+                    "new_date": new_date,
+                    "source": source,
+                }
+            )
+        if not dry_run and changes:
+            for change in changes:
+                page = await session.get(MeetingPage, change["meeting_page_id"])
+                if page is not None:
+                    page.date = change["new_date"]
+            await session.commit()
+    return {
+        "dry_run": dry_run,
+        "checked": len(rows),
+        "changed_count": len(changes),
+        "changes": changes,
+        "next_after_id": rows[-1].id if len(rows) == limit else None,
+    }
 
 
 async def list_stuck_transcription_jobs(

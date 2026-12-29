@@ -18,6 +18,7 @@ from app.platforms.champds import (
 from app.platforms.media_probe import transcription_media_url
 
 from aiohttp_mock import FakeResponse, mock_session
+from conftest import load_fixture
 
 # Real shape: Atlanta, GA (play.champds.com/atlantaga/event/1227) --
 # has MediaInfo.DownloadURL, the simpler, directly-playable case.
@@ -769,3 +770,37 @@ async def test_event_url_still_resolves_without_a_listing():
             "https://play.champds.com/atlantaga/event/1261"
         )
     assert result.platform == "champds"
+
+
+@pytest.mark.parametrize(
+    "fixture, customer, event_id, title, body",
+    [
+        # The real event responses, captured for the tests above. The title
+        # and the board differ, so the body is a field, not a title guess.
+        (
+            "elpasococo_event_164.json",
+            "elpasococo",
+            "164",
+            "BOCC Regular Meeting",
+            "Board of County Commissioners",
+        ),
+        (
+            "signalmountaintn_event_152.json",
+            "signalmountaintn",
+            "152",
+            "Regular Meeting",
+            "Recycling - Citizens Advisory Committee",
+        ),
+    ],
+)
+async def test_the_board_name_becomes_the_meeting_body(
+    fixture, customer, event_id, title, body
+):
+    api = f"https://playapi.champds.com/{customer}/event/{event_id}"
+    text = load_fixture("champds", fixture)
+    with mock_session({api: FakeResponse(status=200, text=text, url=api)}):
+        result = await ChampDSAssetFinder().resolve(
+            f"https://play.champds.com/{customer}/event/{event_id}"
+        )
+    assert result.title == title
+    assert result.meeting_body == body

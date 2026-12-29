@@ -19,6 +19,7 @@ from .base import AssetFinder, CalendarPageError
 from .media_scan import is_hls_url, scan_media_urls, media_type
 from .models import AlternateTranscript, ResolvedMeeting, TranscriptSegment
 from ..utils import jurisdiction_enrich
+from ..utils.meeting_dates import title_date
 from ..utils.url_guard import read_capped_text
 from ..utils.vtt_parser import (
     STRUCTURED_CAPTION_PARSERS,
@@ -1571,6 +1572,20 @@ class GranicusAssetFinder(AssetFinder):
                         item_date = GranicusAssetFinder._parse_date_string(
                             pubdate_match.group(1)
                         )
+                # WO-2068: the date the government typed in the item's own
+                # title beats the feed's publish date, which can be days off
+                # (seen on Suisun City CA's feed, 2026-12-28).
+                item_title = _RSS_ITEM_TITLE_RE.search(item_xml)
+                if item_title:
+                    item_date = (
+                        title_date(
+                            _html.unescape(
+                                item_title.group(1) or item_title.group(2) or ""
+                            ),
+                            near=item_date,
+                        )
+                        or item_date
+                    )
 
         return jurisdiction, body, item_date
 

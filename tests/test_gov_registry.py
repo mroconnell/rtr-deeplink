@@ -2796,6 +2796,15 @@ def test_the_county_form_of_a_consolidated_government_keys_to_the_same_id(raw, g
     assert match.tier == resolver.TIER_REGISTRY
 
 
+def test_plessisville_is_one_town_since_its_2024_merger():
+    """WO-2068: the 2021 census table has the town and the parish, both named
+    Plessisville; they merged on 2024-01-01 under a new code, 32043."""
+    for old in ("ca:csd:2432043", "ca:csd:2432045"):
+        assert registry.consolidated()[old] == "ca:csd:2432040"
+    for name in ("Plessisville, QC", "Ville de Plessisville, QC"):
+        assert resolve(name).gov_id == "ca:csd:2432040"
+
+
 def test_every_consolidated_row_points_at_a_renderable_government():
     for gov_id, canonical in registry.consolidated().items():
         assert registry.government_for_id(canonical) is not None, (gov_id, canonical)

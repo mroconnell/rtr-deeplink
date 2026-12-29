@@ -527,6 +527,13 @@ See `.env.example` for the two env vars (`DATABASE_URL`, `ADMIN_STATS_TOKEN`).
 
 ## Permanent pages (the Archive)
 
+**Meeting dates.** One rule, `best_meeting_date()` in
+`app/utils/meeting_dates.py`, picks the date for every sender: the title
+first where the platform's own date can be an upload date, then the platform,
+the file name, and last the date stated as the meeting opens. An unclear date
+stays blank. `POST /internal/pages/backfill-dates` recomputes stored pages
+(token-gated, dry run by default).
+
 The resolver above is deliberately disposable — it re-fetches from
 scratch every time and remembers nothing public. But some meetings
 deserve a permanent, linkable, search-engine-indexed page of their own,

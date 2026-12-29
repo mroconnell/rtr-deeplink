@@ -9,6 +9,7 @@ from app.platforms import swd_live
 from app.platforms.base import detect_platform
 from app.platforms.swd_live import (
     SwdLiveAssetFinder,
+    _body,
     event_id_from_url,
     tenant_from_url,
 )
@@ -38,6 +39,7 @@ async def test_resolve_a_committee_meeting_gives_the_mp4_the_date_and_no_caption
     assert result.platform == "swd_live"
     assert result.external_id == f"swd_live:gatineau:{PLENARY_ID}"
     assert result.title == "Comité plénier public"
+    assert result.meeting_body == "Comité plénier"
     assert result.date == "2026-09-01"
     assert result.video_format == "mp4"
     assert result.video_url.startswith(
@@ -58,6 +60,15 @@ async def test_the_english_address_gives_the_english_title():
     ):
         result = await SwdLiveAssetFinder().resolve(url)
     assert result.title == "Public Committee of the Whole"
+    assert result.meeting_body == "Committee of the Whole"
+
+
+def test_a_category_that_names_no_body_is_not_stored_as_one():
+    # Synthetic: the shape is the real `category` field; no live event with
+    # a non-body category has been seen yet.
+    event = {"category": {"translations": {"en": {"name": "Press conference"}}}}
+    assert _body(event, "en") is None
+    assert _body({}, "en") is None
 
 
 async def test_the_tenant_header_is_sent(monkeypatch):
