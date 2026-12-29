@@ -371,6 +371,46 @@ async def test_backfill_reports_then_writes():
     assert (await crud.backfill_meeting_dates(only_ids=ids))["changed_count"] == 0
 
 
+async def test_set_dates_endpoint_stores_only_a_checked_date(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from archive.db import crud
+    from archive.main import app
+
+    monkeypatch.setenv("ARCHIVE_INGEST_TOKEN", "test-token")
+    payload = _payload("wo2074-page")
+    await crud.ingest_resolution(payload, payload["source_url"])
+    page_id = (await _stored("wo2074-page")).id
+    await _set_date(page_id, None)
+
+    client = TestClient(app)
+    url = "/internal/pages/set-dates"
+    auth = {"Authorization": "Bearer test-token"}
+
+    def item(new_date, old_date=None, page=page_id):
+        return {"meeting_page_id": page, "old_date": old_date, "new_date": new_date}
+
+    good = [item("2025-05-20")]
+    assert client.post(url, json=good).status_code == 404
+    dry = client.post(url, json=good, headers=auth).json()
+    assert (dry["dry_run"], dry["changed_count"]) == (True, 1)
+    assert (await _stored("wo2074-page")).date is None
+
+    bad = [
+        item("2099-05-20"),
+        item("2025-02-30"),
+        item("2025-5-2"),
+        item("2025-05-20", old_date="2025-05-21"),
+        item("2025-05-20", page=10**9),
+    ]
+    write = client.post(url, params={"dry_run": False}, json=bad, headers=auth).json()
+    assert (write["changed_count"], len(write["refused"])) == (0, 5)
+    assert (await _stored("wo2074-page")).date is None
+
+    client.post(url, params={"dry_run": False}, json=good, headers=auth)
+    assert (await _stored("wo2074-page")).date == "2025-05-20"
+
+
 # --- Granicus: the date in a feed item's title.
 
 

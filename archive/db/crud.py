@@ -12350,6 +12350,65 @@ async def backfill_meeting_dates(
     }
 
 
+async def set_meeting_dates(items: list[dict], *, dry_run: bool = True) -> dict:
+    """Store a date a person has checked, for the pages whose own title or
+    file name states a wrong one (WO-2074), so backfill_meeting_dates()
+    cannot fix them.
+
+    Each item is `{"meeting_page_id", "old_date", "new_date"}`. An item is
+    refused, and the others still go through, when the page is missing, its
+    stored date is no longer `old_date`, `new_date` is not a real YYYY-MM-DD
+    date, or it falls after the day the page was made (with one day of room,
+    since the clock is UTC). Never blanks a date and never touches the slug.
+    """
+    changes: list[dict] = []
+    refused: list[dict] = []
+    async with async_session() as session:
+        for item in items:
+            page_id = item["meeting_page_id"]
+            old_date = item.get("old_date") or None
+            page = await session.get(MeetingPage, page_id)
+            try:
+                new_day = datetime.strptime(item["new_date"], "%Y-%m-%d").date()
+            except ValueError:
+                new_day = None
+            reason = None
+            if page is None:
+                reason = "no such page"
+            elif new_day is None or new_day.isoformat() != item["new_date"]:
+                reason = "new_date is not a YYYY-MM-DD date"
+            elif (page.date or None) != old_date:
+                reason = f"stored date is {page.date}, not {old_date}"
+            elif new_day > (
+                page.created_at or datetime.now(timezone.utc)
+            ).date() + timedelta(days=1):
+                reason = "new_date is after the page was made"
+            if reason:
+                refused.append({"meeting_page_id": page_id, "reason": reason})
+                continue
+            if item["new_date"] == old_date:
+                continue
+            changes.append(
+                {
+                    "meeting_page_id": page_id,
+                    "slug": page.slug,
+                    "title": page.title,
+                    "old_date": page.date,
+                    "new_date": item["new_date"],
+                }
+            )
+            if not dry_run:
+                page.date = item["new_date"]
+        if not dry_run and changes:
+            await session.commit()
+    return {
+        "dry_run": dry_run,
+        "changed_count": len(changes),
+        "changes": changes,
+        "refused": refused,
+    }
+
+
 async def list_stuck_transcription_jobs(
     *, threshold: timedelta = STUCK_JOB_THRESHOLD
 ) -> list[dict]:

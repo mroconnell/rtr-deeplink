@@ -184,7 +184,7 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (43)
   [JUST-DO-IT] `[EASY]` Page 8494 (Middletown Township, Delaware County…
   High Plains Water District (Granicus) transcribed to zero usable…
   [HUMAN] Five `youtu.be` pages for the Wasatch Front Waste & Recycling…
-  `[EASY]` `[WAIT]` Stored meeting dates: run the WO-2068 backfill…
+  `[EASY]` Fifteen Archive pages whose date needs a person's check
   `[NEEDS-AUDIT]` Granicus links without a `view_id` have no feed to…
   [NEEDS-AUDIT] `[EASY]` Existing Vimeo meetings may be secretly tier…
   `[JUST-DO-IT]` Render *pipeline minutes* — build volume cut twice,…
@@ -1231,13 +1231,13 @@ of human step they need.
 - **Next action**: add a `youtu.be`/`www.youtube.com` `channel=@WasatchFrontWaste` pin row, then on the Archive run `POST /internal/jurisdiction/override?ids=6584,6973,6974,6975,6976&gov_id=rtr:us:ut:wasatch-front-waste-recycling-district`, dry run first.
 - **History**: found spot-checking the 2026-09-09 backfill; decision D2 (own `gov_id`).
 
-### `[EASY]` `[WAIT]` Stored meeting dates: run the WO-2068 backfill after its deploy
+### `[EASY]` Fifteen Archive pages whose date needs a person's check
 
-- **Issue**: a dry run on 2026-12-28 would change 2,052 of 15,154 pages: 751 blank dates filled, 1,301 dates corrected (799 by one day). No page is changed yet.
-- **Impact**: readers see a wrong date or none on those pages.
-- **Next action**: with Ryan's go-ahead, write the 36 hand-checked pages first (`only_ids`, `dry_run=false`). Then deploy WO-2072, repeat the dry run, and write the rest except the held-back pages.
-- **Constraint**: hold back 1722, 1848, 2050, 2893, 3385, 5246, 8055, 8335, 10909, 11456, 14120, 15337 (the transcript gives another date, or the video is not that meeting). 8148, 8539 and 9920 had future dates, which WO-2072 refuses. Save the old dates first: there is no undo. The rule cannot catch a title that states a wrong past date. Send requests to the onrender.com address, paced.
-- **History**: `BACKLOG_DONE.md` WO-2068, WO-2072, WO-288, WO-285.
+- **Issue**: the 2026-12-28 date backfill left 15 pages out. Read the same day: 10 have a date the transcript supports, 1 is unclear, 4 are not meetings.
+- **Impact**: those pages show a doubtful date or none.
+- **Next action**: with Ryan's yes, write these with `POST /internal/pages/set-dates` (WO-2074): 1848 2023-05-23, 2050 2025-05-20, 2893 2024-03-05, 3385 2023-03-21, 5246 2022-09-19, 8148 2026-07-13, 10909 2026-09-14, 11456 2026-09-14, 14120 2026-07-27, 15337 2021-02-09. Leave 8539 (title says 2027, nobody states a date). Not meetings: 1722 interview, 8055 mayor's message, 8335 invitation, 9920 advert.
+- **Constraint**: do not run `backfill-dates` with `dry_run=false` over the whole Archive before that; it would write a wrong date on eight of these.
+- **History**: `BACKLOG_DONE.md` WO-2068, WO-2072 and "Stored meeting dates".
 
 ### `[NEEDS-AUDIT]` Granicus links without a `view_id` have no feed to take a date from
 
