@@ -1,5 +1,34 @@
 # Backlog — done
 
+## [Done 2026-12-29] WO-2076: YouTube leads without a government name are no longer rejected for it
+
+**Why.** The leads lane had rejected 3,608 leads as "no clear name match and no
+site linkage". 728 governments among them had no page and a lead row with no
+government name.
+
+**Cause.** `process_row()` used the id when the name was blank. No channel is
+called "us:sd:0600032", so the name check could not pass.
+
+**What changed.** A blank name is now filled from the registry by `gov_id`. The
+name check and the owner guard (WO-2063) are the same as before.
+
+**The 728** (`reports/wo2076_blank_name_leads/governments.csv`):
+
+| What happens | Count of 728 |
+|---|---|
+| Read again (added to `scripts/youtube_leads_retry.csv`) | 683 |
+| Left out: on hold, listed for two or more governments | 23 |
+| Left out: taken off the lead list | 19 |
+| Left out: already on the retry list | 2 |
+| Left out: the Manitoba province's own channel | 1 |
+
+The 203 whose address contains the government's name are first.
+
+**Limits.** No YouTube request was made, so how many give a page is not known.
+Every word of the official name must still be in the channel name, so a
+channel called "Redondo Beach USD" is still sent to a person unless the
+meeting's title names the district.
+
 ## [Done 2026-12-29] WO-2075: 15 CivicMedia pages open again, and 15 checked dates stored
 
 **Pages that did not open.** On 2026-09-29, 15 redirects to clearer addresses

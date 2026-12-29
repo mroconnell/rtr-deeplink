@@ -466,7 +466,6 @@ def process_row(
     a channel or playlist out. A retry uses it to pass over old meetings and
     videos the drip already tried."""
     gid = (row.get("gov_id") or "").strip()
-    gov_name = row.get("government") or gid
     gov_state = row.get("state") or ""
     kind = row.get("kind")
     url = row["channel_url"]
@@ -474,6 +473,11 @@ def process_row(
 
     gov = government_for_id(gid) if gid else None
     gov_kind = gov.gov_type if gov else None
+    # WO-2076: many leads came without a name. The id was used as the name
+    # then, and no channel is called "us:sd:0600032", so all were rejected.
+    gov_name = (
+        (row.get("government") or "").strip() or (gov.gov_name if gov else "") or gid
+    )
 
     linked_from_gov_site = is_linked_from_gov_site(source_wo, url)
     confirmed_by_person = is_person_confirmed(row)
