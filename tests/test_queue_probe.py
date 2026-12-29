@@ -193,6 +193,36 @@ async def test_probe_hls_master_404_is_reject_dead():
     assert "404" in result.reason
 
 
+async def test_probe_hls_accepts_a_playlist_that_lists_its_own_segments():
+    # Synthetic numbers; the shape (segments directly in Castus's out.m3u8,
+    # no master) was seen live on Tukwila, WA's 6a607963ea4f41fef80a6ac1
+    # (WO-2073). It used to be rejected as dead.
+    playlist_url = "https://example.cloudfront.net/outputs/abc/Default/HLS/out.m3u8"
+    with mock_session(
+        {playlist_url: FakeResponse(status=200, text=_SYNTHETIC_VARIANT_PLAYLIST)}
+    ):
+        result = await probe_queue_entry(
+            "https://cloud.castus.tv/vod/example/video/abc",
+            video_url=playlist_url,
+            platform="castus",
+        )
+    assert result.verdict == "accept"
+    assert result.duration_seconds == pytest.approx(65.5)
+    assert result.probe_method == "hls-master+variant"
+
+
+async def test_probe_hls_playlist_with_no_rendition_or_segments_is_reject_dead():
+    playlist_url = "https://example.cloudfront.net/outputs/abc/Default/HLS/out.m3u8"
+    with mock_session({playlist_url: FakeResponse(status=200, text="#EXTM3U\n")}):
+        result = await probe_queue_entry(
+            "https://cloud.castus.tv/vod/example/video/abc",
+            video_url=playlist_url,
+            platform="castus",
+        )
+    assert result.verdict == "reject-dead"
+    assert "no variant rendition" in result.reason
+
+
 async def test_probe_hls_variant_with_zero_segments_is_reject_dead():
     master_url = "https://example.granicus.com/path/master.m3u8"
     variant_url = "https://example.granicus.com/path/chunklist.m3u8"

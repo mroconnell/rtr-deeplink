@@ -1,5 +1,36 @@
 # Backlog — done
 
+## [Done 2026-12-28] WO-2073: the length check no longer calls some Castus videos dead
+
+**Why.** The length check rejected Tukwila, WA's December 8, 2025 council
+meeting (`cloud.castus.tv/vod/tukwila/video/6a607963ea4f41fef80a6ac1`) as a
+dead video. It plays, and runs 77 minutes.
+
+**Cause.** A video stream address usually opens a short list of qualities (the
+"master"). Each quality then has its own list of video pieces, with lengths.
+Some Castus videos skip the master: `out.m3u8` lists the pieces itself.
+`queue_probe._probe_hls()` looked only for a quality to follow, found none, and
+reported "HLS master playlist named no variant rendition".
+
+**What changed.** When the first list has no qualities but does list pieces,
+`_probe_hls()` adds up those pieces. A list with neither is still reject-dead.
+
+**Checked live** with the changed code on 2026-12-28: Tukwila is accepted at
+77 minutes, and two Castus videos that do have a master still pass.
+
+**Rejected earlier for this reason.** Four videos in
+`scripts/tier3_auto_transcription_queue_probe.csv`, all Castus. All four now
+pass. All four are council or select board meetings that the Archive did not
+have, so Ryan approved queueing them, and this change queues them. (The
+`cityofdecatur` row in `tenant_overrides.csv` says the September 8 video was
+broken at the source. It was not.)
+
+| Channel | Video id | Rejected on | Length now (minutes) |
+|---|---|---|---|
+| cityofdecatur | 6aa09ed1395ba26e743581e9 | 2026-09-12 | 83 |
+| pepperell | 699c23bea2776ea195c699ac | 2026-09-28 | 19 |
+| seabrooktx | 6aa9e23831b303ed9cef0d55 | 2026-10-12 | 91 |
+| seabrooktx | 6a9776c47fb45dee299ff0fd | 2026-10-12 | 132 |
 ## [Done 2026-12-28] WO-2072: the date rule refuses future dates and reads "02 23 21"
 
 **Why.** A dry run of the WO-2068 rule on all 15,154 Archive pages showed two
