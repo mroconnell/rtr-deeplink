@@ -1,5 +1,18 @@
 # Backlog — done
 
+## [Done 2026-12-28] WO-2071: AV Capture All meetings from Snohomish, WA file under the city
+
+**Why.** Ryan asked for a check of every government on AV Capture All's
+customer list (130 customers). The City of Snohomish was the one usable
+government with no filing rule. Its only Archive page was from 2017.
+
+**What changed.** One row in `tenant_overrides.csv` ties Snohomish's customer
+id to `us:place:5365170`. The customer name comes from the viewer's own list.
+
+**Meetings added.** The January 20, 2026 council meeting and the February 4,
+2026 planning meeting were added separately, by direct file address. They are
+audio only, and both have sound.
+
 ## [Done 2026-12-28] WO-2070: /coverage lists only platforms with a real page, and counts pages where they were posted
 
 **Why.** Ryan asked if the page's platform claims were true. Six platforms read "Supported, but no example archived yet": Zoom, SWD Live, Destiny AgendaQuick, CivicLive, Tampa and CVTV. Four of the six did have pages, stored under the video host's platform (Archive export of 2026-12-28, 15,133 pages).
