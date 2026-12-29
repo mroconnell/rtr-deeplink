@@ -28,6 +28,7 @@ The 203 whose address contains the government's name are first.
 Every word of the official name must still be in the channel name, so a
 channel called "Redondo Beach USD" is still sent to a person unless the
 meeting's title names the district.
+
 ## [Done 2026-12-29] WO-2075: 15 CivicMedia pages open again, and 15 checked dates stored
 
 **Pages that did not open.** On 2026-09-29, 15 redirects to clearer addresses
