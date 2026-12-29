@@ -106,10 +106,9 @@ _APPROVED_DUPLICATE_ID_REKEYS = {
 }  # fmt: skip
 # WO-2080: transit pages Ryan asked to have prepared on 2026-12-29.
 _APPROVED_TRANSIT_REKEYS = {
-    354, 357, 400, 2463, 2568, 5812, 5858, 5909, 9890, 10469,
+    354, 357, 400, 2463, 2485, 2568, 5812, 5858, 5909, 6532, 9890, 10469,
 }  # fmt: skip
-# Found in the same recheck (Memphis transit, Caltrain); Ryan has not said yet.
-_STILL_WAITING: set = {2485, 6532}
+_STILL_WAITING: set = set()
 
 
 def test_the_approved_rows_are_exactly_the_ones_ryan_approved():

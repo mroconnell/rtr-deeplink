@@ -48,7 +48,7 @@ rows of our own registry.
 government or the wrong one: Metra 2, Metrolink 2, Utah Transit 3, OCTA 2,
 LOSSAN 1. Ryan approved preparing them. They are rows in
 `reports/wrong_page_worklist.csv`. The recheck found two more (Memphis transit
-2485, Caltrain 6532), which wait for Ryan. After the Archive deploys, run
+2485, Caltrain 6532), which Ryan approved the same day. After the Archive deploys, run
 `scripts/repair_wrong_pages.py` from its Render shell with `--only-ids`.
 
 **Limits.** No page is moved by this change. SFMTA meetings already filed under
