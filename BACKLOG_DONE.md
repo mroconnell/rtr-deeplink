@@ -73660,3 +73660,23 @@ All 9 recordings that have a transcript and could be read (5 in an earlier pass,
 **Not done.** Existing silent pages are not marked in bulk; each is marked when it is next tried. A visitor who asked for a silent recording still gets the ordinary "ready" email with an empty excerpt, as before.
 
 **Tests.** `tests/test_silent_recording_check.py`.
+
+## [Done 2026-12-29] WO-2075: a new page missing from the backlog read waits for its gov_id instead of being judged with none
+
+Built and tested. Script-only: the drip picks it up when it self-updates from `main`. No deploy, no migration.
+
+**Why.** `scripts/fetch_youtube_transcripts.py` looks up a YouTube page's `gov_id` in a cached `/internal/transcription-backlog` read. A slug missing from the cache caused a re-read only after 15 minutes. The drip's feed lane makes a page, and its captions lane checks it about 4 minutes later. So a new slug came back as "no gov_id", a Quebec page's French track was rejected "(gov_id=None)", and the page went to Whisper (cap 6 a day). Real case: carignan-qc-2026-08-05-s-ance-du-conseil-5-ao-t-2026, fed 15:36:19 on 2026-12-28 with `ca:csd:2457010` in `fed_pages.csv`, rejected at 15:39:49.
+
+| Result, all drip logs to 2026-12-28 | Count of 41 pages |
+|---|---|
+| Whispered needlessly | 5 |
+| Sat in the audio queue (moved back to captions by hand 2026-12-28) | 36 |
+
+**What changed.**
+- A slug missing from the cache re-reads the backlog at most once a minute (`GOV_ID_MISS_REFRESH_SECONDS = 60`, was 15 minutes).
+- Still missing: use the `gov_id` the Archive gave the page when the feed lane made it. The drip keeps it in state as `fed_gov_ids` (the same value `fed_pages.csv` records, kept in memory rather than re-reading the CSV; newest 500 only).
+- Still nothing: `page_gov_id()` raises `GovIdPending`, `process_one()` returns status `deferred` before any YouTube request, and the captions lane holds the page for a later turn. No strike, no `captions_done`, no "skipped" record. The lane moves on to the next page in the same turn.
+- The wait is capped: `GOV_ID_WAIT_MAX_SECONDS` (6 hours) after the first miss, kept in drip state as `captions_gov_wait`, the page is judged with no gov_id as before.
+- A slug the backlog lists with a null `gov_id` is truly unknown, as before. The backlog read still wins over the feed lane's value.
+
+**Tests.** `tests/test_youtube_drip_wo2075.py` and the WO-2075 tests in `tests/test_fetch_youtube_transcripts.py`. Synthetic, modelled on the Carignan case.
