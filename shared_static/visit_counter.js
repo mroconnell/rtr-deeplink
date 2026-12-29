@@ -15,7 +15,10 @@
  *
  * A "visit" starts after 30 minutes with no page load, matching GA's own
  * session timeout. Window.RTRVisits.count30d exposes the number for a
- * later on-page prompt. Storage blocked (private windows, many bots):
+ * later on-page prompt. RTRVisits also carries visitStart (ms) and
+ * pagesThisVisit (page loads in the current visit, this one included),
+ * which archive/static/welcome_bar.js uses to open its large sign-up box
+ * on the 3rd page of a visit (2026-12-29). Storage blocked (private windows, many bots):
  * nothing is sent, and the page is unaffected.
  */
 (function () {
@@ -38,7 +41,12 @@
     if (!data || !Array.isArray(data.starts)) data = { starts: [], last: 0 };
 
     const isNewVisit = !data.last || now - data.last > VISIT_GAP_MS;
-    if (isNewVisit) data.starts.push(now);
+    if (isNewVisit) {
+      data.starts.push(now);
+      data.pages = 0;
+    }
+    data.pages = (data.pages || 0) + 1;
+    const visitStart = data.starts[data.starts.length - 1];
     data.starts = data.starts.filter((t) => now - t < WINDOW_MS).slice(-MAX_STARTS);
     data.last = now;
 
@@ -49,7 +57,7 @@
     }
 
     const count = data.starts.length;
-    window.RTRVisits = { count30d: count };
+    window.RTRVisits = { count30d: count, visitStart: visitStart, pagesThisVisit: data.pages };
     if (isNewVisit) {
       if (typeof window.gtag === "function") {
         window.gtag("set", "user_properties", {
@@ -60,7 +68,7 @@
         window.trackEvent("visit_start", { visits_30d: bucket(count) });
       }
     }
-    return { count: count, isNewVisit: isNewVisit };
+    return { count: count, isNewVisit: isNewVisit, pagesThisVisit: data.pages };
   }
 
   window.RTRVisitCounter = { run: run, bucket: bucket };

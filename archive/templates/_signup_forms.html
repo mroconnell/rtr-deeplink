@@ -1,0 +1,22 @@
+{#- The email form, code form and status line shared by every sign-up
+    prompt (archive/static/welcome_bar.js wires them by class).
+    signup_id: a unique prefix for ids; signup_button: the button text;
+    signup_stacked: put "Not now" under the button. -#}
+<form class="signup-email-form welcome-bar-form{% if signup_stacked %} signup-stacked{% endif %}" novalidate>
+  <label for="{{ signup_id }}Email" class="visually-hidden">Email address</label>
+  <input type="email" id="{{ signup_id }}Email" class="signup-email" autocomplete="email" placeholder="you@example.com" required>
+  <span class="signup-actions">
+    <button type="submit" class="cassette-btn signup-cta"><span class="cassette-label">{{ signup_button }}</span></button>
+    <button type="button" class="link-button signup-dismiss">Not now</button>
+  </span>
+  <p class="welcome-bar-fine">We'll send a 6-digit code to confirm. No password.</p>
+</form>
+<form class="signup-code-form welcome-bar-form" novalidate hidden>
+  <label for="{{ signup_id }}Code">Enter the 6-digit code we emailed you</label>
+  <input type="text" id="{{ signup_id }}Code" class="signup-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+  <span class="signup-actions">
+    <button type="submit" class="cassette-btn signup-cta"><span class="cassette-label">Confirm</span></button>
+    <button type="button" class="link-button signup-dismiss">Cancel</button>
+  </span>
+</form>
+<p class="signup-status welcome-bar-status" role="status"></p>
