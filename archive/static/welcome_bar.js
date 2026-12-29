@@ -38,10 +38,12 @@
 (function () {
   const BAR_DONE_KEY = 'rtrWelcomeBarDone';
   const FOLLOW_DONE_KEY = 'rtrFollowBoxDone';
+  const HAD_ACCOUNT_KEY = 'rtrHadAccount'; // set by clerk_nav.js when signed in
   const BOX_KEY = 'rtrSignupBox'; // {visit: <visit start ms>, dismissedAt: ms}
   const BOX_PAGE = 3;
   const BOX_QUIET_MS = 7 * 24 * 60 * 60 * 1000;
   const READING_DELAY_MS = 20 * 1000;
+  const BOX_DONE_CLOSE_MS = 6 * 1000;
 
   function track(step, ctx, extra) {
     if (typeof window.trackEvent === 'function') {
@@ -73,6 +75,9 @@
 
   function signedOut() {
     if (!window.Clerk || !window.Clerk.client) return false;
+    // This browser has been signed in before: an account holder whose
+    // session ended. Never pitch an account to them.
+    if (getItem(HAD_ACCOUNT_KEY)) return false;
     if (window.RTRClerk && window.RTRClerk.isSignedIn && window.RTRClerk.isSignedIn()) return false;
     return true;
   }
@@ -104,6 +109,7 @@
     const jurisdiction = opts.jurisdiction || '';
     const display = opts.display || jurisdiction;
     let attempt = null;
+    let finished = false;
 
     const setStatus = (text, isError) => {
       statusEl.textContent = text || '';
@@ -171,6 +177,7 @@
         track('code_sent', ctx, { path: attempt.path });
         emailForm.hidden = true;
         codeForm.hidden = false;
+        if (opts.onCodeSent) opts.onCodeSent();
         setStatus(`We sent a code to ${email}. It can take a minute to arrive.`);
         codeInput.focus();
       } catch (err) {
@@ -200,6 +207,8 @@
         }
         await window.Clerk.setActive({ session: result.createdSessionId });
         track('verified', ctx, { path: attempt.path });
+        setItem(HAD_ACCOUNT_KEY, '1');
+        finished = true;
         opts.onDone('verified');
         codeForm.hidden = true;
         if (!jurisdiction) {
@@ -211,6 +220,7 @@
           track('error', ctx, { stage: 'save' });
           setStatus('You are signed in, but the alert did not save. Use "Save this search" on the meetings page to try again.', true);
         }
+        if (opts.onFinished) opts.onFinished();
       } catch (err) {
         track('error', ctx, { stage: 'verify' });
         setStatus(clerkErrorMessage(err) || 'That code did not work. Please check it and try again.', true);
@@ -219,11 +229,19 @@
       }
     });
 
+    const dismiss = () => {
+      track('dismissed', ctx);
+      opts.onDone('dismissed');
+      opts.hide();
+    };
     root.querySelectorAll('.signup-dismiss').forEach((btn) => {
+      btn.addEventListener('click', dismiss);
+    });
+    // The x in the corner: "Not now" before a sign-up, plain close after.
+    root.querySelectorAll('.signup-close').forEach((btn) => {
       btn.addEventListener('click', () => {
-        track('dismissed', ctx);
-        opts.onDone('dismissed');
-        opts.hide();
+        if (finished) opts.hide();
+        else dismiss();
       });
     });
   }
@@ -324,6 +342,16 @@
         }
       },
       hide: close,
+      // Once the code is on its way, shrink to a small card in the corner
+      // and give the page back: no dimming, the page scrolls and clicks.
+      onCodeSent: () => {
+        if (typeof dialog.close === 'function' && dialog.open) dialog.close();
+        dialog.classList.add('signup-box-compact');
+        if (typeof dialog.show === 'function') dialog.show();
+        else dialog.setAttribute('open', '');
+      },
+      // Signed up: close by itself after a few seconds.
+      onFinished: () => { window.setTimeout(close, BOX_DONE_CLOSE_MS); },
     });
     // Esc counts as "Not now".
     dialog.addEventListener('cancel', (e) => {
@@ -336,6 +364,9 @@
     boxOpen = true;
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
+    // Start in the email field, not on the x in the corner.
+    const email = dialog.querySelector('.signup-email');
+    if (email) email.focus();
     track('shown', ctx);
   }
 

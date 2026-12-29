@@ -107,6 +107,7 @@
     {% if CLERK_PUBLISHABLE_KEY and not active_account and search_jurisdiction %}
     <section id="followBox" class="follow-box" aria-label="Follow {{ display }}" hidden
       data-jurisdiction="{{ search_jurisdiction }}" data-jurisdiction-display="{{ display }}">
+      <button type="button" class="signup-close" aria-label="Close">&times;</button>
       <div class="welcome-bar-text">
         <p class="welcome-bar-lead">Follow {{ display }}</p>
         <p class="welcome-bar-offer">An email each time a new {{ display }} meeting is posted.</p>

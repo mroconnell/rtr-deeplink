@@ -30,7 +30,7 @@ const forms = (id, button) => `
 
 const BAR = `<section id="welcomeBar" hidden data-jurisdiction="Salisbury, NC" data-jurisdiction-display="Salisbury, NC">${forms('welcomeBar', 'Get Updates')}</section>`;
 const FOLLOW = `<section id="followBox" hidden data-jurisdiction="Salisbury, NC" data-jurisdiction-display="Salisbury, NC">${forms('followBox', 'Get Updates')}</section>`;
-const BOX = `<dialog id="signupBox">${forms('signupBox', 'Create Free Account')}</dialog>`;
+const BOX = `<dialog id="signupBox"><button type="button" class="signup-close">x</button>${forms('signupBox', 'Create Free Account')}</dialog>`;
 
 function makePage({
   url = 'https://example.test/m/x?t=5025', referrer = 'https://chatgpt.com/', page = 'meeting',
@@ -199,5 +199,53 @@ describe('welcome_bar.js: large box on the 3rd page of a visit', () => {
     assert.deepEqual(fetches.map((f) => f.body.search_params.jurisdiction), ['Salisbury, NC']);
     assert.equal(window.localStorage.getItem('rtrWelcomeBarDone'), 'verified');
     assert.equal(window.localStorage.getItem('rtrFollowBoxDone'), 'verified');
+  });
+});
+
+describe('welcome_bar.js: fixes from Ryan\'s first live look (2026-12-29)', () => {
+  test('a browser that has been signed in before sees no prompt while signed out', () => {
+    for (const page of ['meeting', 'place']) {
+      const { window, events } = makePage({ page, storage: { rtrHadAccount: '1' }, visits: { visitStart: 1, pagesThisVisit: 5 } });
+      const d = window.document;
+      if (page === 'meeting') assert.equal(d.getElementById('welcomeBar').hidden, true);
+      else assert.equal(d.getElementById('followBox').hidden, true);
+      assert.equal(isOpen(d.getElementById('signupBox')), false);
+      assert.equal(events.length, 0);
+    }
+  });
+
+  test('the box shrinks to a corner card once the code is sent', async () => {
+    const { window } = makePage({ visits: { visitStart: 2000, pagesThisVisit: 3 } });
+    const box = window.document.getElementById('signupBox');
+    let modal = 0;
+    let plain = 0;
+    box.showModal = () => { modal += 1; box.setAttribute('open', ''); };
+    box.show = () => { plain += 1; box.setAttribute('open', ''); };
+    box.close = () => box.removeAttribute('open');
+    box.querySelector('.signup-email').value = 'reader@example.com';
+    box.querySelector('.signup-email-form').dispatchEvent(new window.Event('submit', { cancelable: true }));
+    for (let i = 0; i < 4; i++) await flush();
+    assert.ok(box.classList.contains('signup-box-compact'));
+    assert.equal(plain, 1, 'reopened without the modal backdrop');
+    assert.equal(isOpen(box), true);
+  });
+
+  test('after a sign-up the x closes the box, and it is not counted as a dismiss', async () => {
+    const { window, events } = makePage({ visits: { visitStart: 3000, pagesThisVisit: 3 } });
+    const box = window.document.getElementById('signupBox');
+    await submitEmailThenCode(window, box);
+    assert.equal(window.localStorage.getItem('rtrHadAccount'), '1');
+    box.querySelector('.signup-close').click();
+    assert.equal(isOpen(box), false);
+    assert.ok(!events.some((e) => e.step === 'dismissed'));
+    window.close(); // stops the auto-close timer
+  });
+
+  test('before a sign-up the x works like "Not now"', () => {
+    const { window, events } = makePage({ visits: { visitStart: 4000, pagesThisVisit: 3 } });
+    const box = window.document.getElementById('signupBox');
+    box.querySelector('.signup-close').click();
+    assert.equal(isOpen(box), false);
+    assert.deepEqual(events.map((e) => e.step), ['shown', 'dismissed']);
   });
 });
