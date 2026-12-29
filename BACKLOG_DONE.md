@@ -44,11 +44,16 @@ rows of our own registry.
   San Juan County and Grand County (UT), El Metro (Laredo), state transport
   departments and two Florida planning organizations.
 
-**Limits.** No page was re-keyed. SFMTA meetings already filed under San
-Francisco stay there. In the 2026-09-30 page inventory, 10 pages of the five
-newly pinned hosts had no government or the wrong one (OCTA under Octa, OH):
-354, 357, 400, 2463, 2568, 5812, 5858, 5909, 9890, 10469. They need a re-key
-after the Archive deploys.
+**Pages to move.** The 2026-12-29 page export confirms 10 pages with no
+government or the wrong one: Metra 2, Metrolink 2, Utah Transit 3, OCTA 2,
+LOSSAN 1. Ryan approved preparing them. They are rows in
+`reports/wrong_page_worklist.csv`. The recheck found two more (Memphis transit
+2485, Caltrain 6532), which wait for Ryan. After the Archive deploys, run
+`scripts/repair_wrong_pages.py` from its Render shell with `--only-ids`.
+
+**Limits.** No page is moved by this change. SFMTA meetings already filed under
+San Francisco stay there.
+
 ## [Done 2026-12-29] WO-2081: rtr-upcoming can add a found recording to the Archive
 
 **Why.** The daily search for recordings of Bay Area meetings runs on Ol
