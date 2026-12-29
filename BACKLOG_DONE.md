@@ -1,5 +1,20 @@
 # Backlog — done
 
+## [Done 2026-12-29] WO-2075: 15 CivicMedia pages open again, and 15 checked dates stored
+
+**Pages that did not open.** On 2026-09-29, 15 redirects to clearer addresses
+shipped (#1611). The renames that should have followed were never run. So each
+old address sent visitors to a page that does not exist. All 15 answered 404 on
+2026-12-29. They were found by opening Corsicana TX after its date was set.
+The 15 redirects are removed, so the pages open at their old addresses once the
+Archive is deployed. No stored page changed. Of the 90 redirects, only these 15
+pointed to a missing page.
+
+**Dates.** Ryan approved 15 dates, stored with `POST /internal/pages/set-dates`:
+1848, 2050, 2893, 3385, 5246, 8148, 10909, 11456, 14120, 15337 (held back from
+the backfill), and 16282, 16385, 16347, 16337, 16397 (new pages that kept an
+upload date). None was refused and all 15 hold the new date.
+
 ## [Done 2026-12-28] WO-2074: a way to store a meeting date a person has checked
 
 Six of the 15 held-back pages have a wrong title or file name, so the date
