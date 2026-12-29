@@ -1775,6 +1775,30 @@ async def internal_pages_backfill_dates(
     )
 
 
+class MeetingDateIn(BaseModel):
+    meeting_page_id: int
+    old_date: Optional[str] = None
+    new_date: str
+
+
+@app.post("/internal/pages/set-dates")
+async def internal_pages_set_dates(
+    items: List[MeetingDateIn],
+    dry_run: bool = True,
+    authorization: Optional[str] = Header(None),
+):
+    """Store dates a person has checked, at most 100 pages a call (WO-2074;
+    see crud.set_meeting_dates()). dry_run by default. Each item names the
+    date stored now, and a page that no longer holds it is refused."""
+    if not _token_ok(authorization):
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+    if len(items) > 100:
+        return JSONResponse({"detail": "at most 100 items"}, status_code=400)
+    return await crud.set_meeting_dates(
+        [item.model_dump() for item in items], dry_run=dry_run
+    )
+
+
 @app.get("/internal/lookup")
 async def internal_lookup(
     normalized_url: str, authorization: Optional[str] = Header(None)

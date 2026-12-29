@@ -532,7 +532,8 @@ See `.env.example` for the two env vars (`DATABASE_URL`, `ADMIN_STATS_TOKEN`).
 first where the platform's own date can be an upload date, then the platform,
 the file name, and last the date stated as the meeting opens. An unclear date
 stays blank. `POST /internal/pages/backfill-dates` recomputes stored pages
-(token-gated, dry run by default).
+(token-gated, dry run by default). `POST /internal/pages/set-dates` stores a
+date a person has checked, for a page whose own title is wrong.
 
 The resolver above is deliberately disposable — it re-fetches from
 scratch every time and remembers nothing public. But some meetings

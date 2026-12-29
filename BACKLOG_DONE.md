@@ -1,5 +1,39 @@
 # Backlog — done
 
+## [Done 2026-12-28] WO-2074: a way to store a meeting date a person has checked
+
+Six of the 15 held-back pages have a wrong title or file name, so the date
+rule cannot fix them. `POST /internal/pages/set-dates` takes a list of page
+id, date stored now and new date (token-gated, dry run by default, at most 100).
+It refuses a page whose stored date has changed, a date that is not real, and
+a date after the page was made. It never blanks a date. No page was written by
+this change.
+
+**One more title shape.** On the first night (132 new pages), "Emergency Board
+Meeting 1 11 2021" (page 16385) was missed. A one-digit month or day with
+spaces is now read when the year has four digits.
+
+## [Done 2026-12-28] Stored meeting dates: 2,034 old Archive pages corrected
+
+Ryan approved both writes. `POST /internal/pages/backfill-dates` recomputed the
+dates on the server, by explicit page id, in batches of up to 100. A dry run
+came before each write, and the old dates were saved first.
+
+| Result | Pages |
+|---|---|
+| Hand-checked first batch, written | 36 |
+| Second batch, written | 1,998 |
+| Dropped: no change proposed on the WO-2072 code (9113, 13644, 14065) | 3 |
+| Held back on purpose (see `BACKLOG.md`) | 15 |
+
+A dry run afterwards proposed 0 changes on the 1,998. 14 live pages were opened
+and all showed the new date. The 1,998 were not each checked by hand. Page
+addresses keep the old date. About 1,100 pages still have no date (1,838 in the
+audit, less about 750 filled; not recounted).
+
+Old dates: `rtr-business/research/meeting_date_backfill_test_2026-12-28/`
+(`first_batch_36_before.csv`, `second_batch_before.csv`), not committed.
+
 ## [Done 2026-12-28] WO-2073: the length check no longer calls some Castus videos dead
 
 **Why.** The length check rejected Tukwila, WA's December 8, 2025 council
