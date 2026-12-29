@@ -1,5 +1,40 @@
 # Backlog — done
 
+## [Done 2026-12-29] WO-2078: a school channel may use the short form of its district's name
+
+**Why.** The leads lane wanted every word of the official name in the channel's
+name. "Redondo Beach USD" was rejected for Redondo Beach Unified School
+District.
+
+**What was compared.** 596 YouTube channels the Archive already files under a US
+school district, against the district's official name:
+
+| Channel's name | Count of 596 |
+|---|---|
+| Recognised by the old rule | 317 |
+| Also recognised by the new rule | 71 |
+| Still not recognised (initials, nicknames, TV stations) | 208 |
+
+**What changed.** `channel_uses_short_school_name()` accepts the district's place
+name followed by a school word ("Gary Schools") or by the letters its own name
+gives ("USD", "ISD", "CSD"). The place name alone is not enough. When districts
+in one state share the place name, only letters that fit one of them count. The
+owner guard (WO-2063) still runs after it. For towns, accents, "St."/"Saint",
+"charter" and "parish" no longer block a match.
+
+**Check for wrong matches.** Each of the 596 channels was compared with the other
+districts in its state: the new rule matched none of them wrongly. It also
+accepted none of the leads removed on 2026-12-28 for a wrong owner.
+
+**Retries.** 233 districts with a rejected lead now match. 149 of them are added
+to `scripts/youtube_leads_retry.csv`. The rest are on that list already, on hold,
+or taken off the lead list.
+
+**Limits.** The check used channel addresses (`@RedondoBeachUSD`), since the
+display name the drip reads is not stored. Initials alone ("GUSD") still go to a
+person: Glendora and Glendale both fit. Two districts in different states can
+share a short name, as they can share a full one. No YouTube request was made.
+
 ## [Done 2026-12-29] WO-2076: YouTube leads without a government name are no longer rejected for it
 
 **Why.** The leads lane had rejected 3,608 leads as "no clear name match and no

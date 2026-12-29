@@ -517,6 +517,7 @@ def process_row(
             linked_from_gov_site=linked_from_gov_site,
             kind=kind,
             confirmed_by_person=confirmed_by_person,
+            gov=gov,
         )
         if idv.tier == "wrong-government":
             return base("wrong-government", idv.reason, identity_tier=idv.tier)
@@ -650,6 +651,7 @@ def _walk_channel(
         linked_from_gov_site=linked_from_gov_site,
         kind=kind,
         confirmed_by_person=confirmed_by_person,
+        gov=gov,
     )
     if idv.tier == "wrong-government":
         return base("wrong-government", idv.reason, identity_tier=idv.tier)

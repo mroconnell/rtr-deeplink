@@ -243,6 +243,99 @@ def _name_counts() -> Counter:
     return counts
 
 
+# What a school channel puts after its place name when it does not use the
+# official name: "Temple Schools", "Clover School District".
+_PLAIN_SCHOOL_FORMS = (
+    "school district",
+    "schools",
+    "public schools",
+    "public school",
+    "public school district",
+    "community schools",
+    "community school corporation",
+    "school corporation",
+    "city schools",
+    "area schools",
+    "district schools",
+    "board of education",
+    "school board",
+    "school committee",
+    "boe",
+    "sd",
+)
+# Minnesota's districts are all "Independent School District No. ..." by law,
+# and Kansas's all "Unified School District No. ...", whatever the name says.
+_STATE_SHORT_FORMS = {"MN": frozenset({"isd"}), "KS": frozenset({"usd"})}
+
+
+def _short_forms(gov: Government) -> FrozenSet[str]:
+    """The letters this district may use after its place name: "usd" for
+    "Redondo Beach Unified School District"."""
+    toks = _tokens(re.sub(r"\(.*?\)", " ", gov.gov_name))
+    out = set(_STATE_SHORT_FORMS.get(gov.state.upper(), ()))
+    for name in _names(gov):
+        tail = [t for t in toks[len(name) :] if not t.isdigit()]
+        if tail[-1:] == ["district"] and "school" not in tail:
+            tail.insert(-1, "school")  # Arizona: "Scottsdale Unified District"
+        letters = "".join(t[0] for t in tail)
+        if len(letters) >= 2 and all(t in _DISTRICT_WORDS for t in tail):
+            out.add(letters)
+    return frozenset(out)
+
+
+@lru_cache(maxsize=1)
+def _districts_by_name() -> dict:
+    """(state, place name) -> the school districts that carry it."""
+    out: dict = {}
+    for r in tables.us_school_districts().rows():
+        gov = Government(
+            gov_id=f"us:sd:{r.row_id}",
+            gov_name=r.name,
+            gov_type="school_district",
+            state=r.state,
+        )
+        for name in _names(gov):
+            out.setdefault((r.state.upper(), name), []).append(gov)
+    return out
+
+
+def channel_uses_short_school_name(
+    channel_title: Optional[str], gov: Optional[Government]
+) -> bool:
+    """WO-2078: True when the channel is this district's place name plus a
+    school word: "Redondo Beach USD", "Temple ISD Board Meetings", "Clover
+    School District". The place name alone is not enough. When districts in
+    the state share the place name ("Auburn Union Elementary", "Auburn
+    Unified"), only letters that fit this one alone count."""
+    if gov is None or not _is_school(gov) or kind_conflict(channel_title, gov):
+        return False
+    toks = _tokens(channel_title)
+    by_name = _districts_by_name()
+    state = gov.state.upper()
+    for name in _names(gov):
+        if all(w in _COMMON_NAME_WORDS for w in name):
+            continue
+        twins = [g for g in by_name.get((state, name), []) if g.gov_id != gov.gov_id]
+        for i in _find_name(toks, name):
+            before = toks[i - 1] if i else ""
+            rest = toks[i + len(name) :]
+            if before in _NAME_BEFORE or not rest:
+                continue
+            # "New Auburn Schools" is not Auburn's when New Auburn exists.
+            if any(
+                (state, tuple(toks[j : i + len(name)])) in by_name for j in range(i)
+            ):
+                continue
+            if rest[0] in _short_forms(gov):
+                if not any(rest[0] in _short_forms(t) for t in twins):
+                    return True
+            elif not twins and any(
+                rest[: len(f.split())] == f.split() for f in _PLAIN_SCHOOL_FORMS
+            ):
+                return True
+    return False
+
+
 def shares_its_name(gov: Government) -> bool:
     """True for a name two governments of one kind carry in one state (two
     Edgewood Independent School Districts in Texas). A title cannot tell
