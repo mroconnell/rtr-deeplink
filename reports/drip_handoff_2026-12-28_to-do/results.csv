@@ -1,0 +1,98 @@
+kind,gov_id,address,what_happened,page
+retry,ca:csd:4817039,https://www.youtube.com/watch?v=C-VsHqycao0,queued now (cleared from fed first),waiting
+retry,us:place:0673962,https://www.youtube.com/watch?v=SU6ky6OL4es,already fed: OK,/m/stanton-ca-2026-09-08-2026-09-08-city-council-meeting
+retry,us:place:0862880,https://www.youtube.com/watch?v=ZQDYJBGJy9k,already fed: OK,/m/rangely-co-2021-03-01-town-council-meeting-02-23-21
+retry,us:county:13301,https://www.youtube.com/watch?v=QfOV2qPwxyc,already fed: OK,/m/warren-county-ga-2020-10-14-annual-meeting-taste-of-warren-county-video
+retry,us:place:1876310,https://www.youtube.com/watch?v=cPaFUjYlNY0,already fed: OK,/m/trafalgar-in-2026-07-29-trafalgar-board-of-metropolitan-police-commissioners-jul
+retry,us:place:2238355,https://www.youtube.com/watch?v=-pNyufIO7xM,queued now (cleared from fed first),waiting
+retry,ca:csd:4607062,https://www.youtube.com/watch?v=PqH6BABYbGg,already fed: OK,/m/brandon-mb-2026-06-01-city-of-brandon-council-meeting-june-1-2026
+retry,us:county:26029,https://www.youtube.com/watch?v=KLaCh93rKGo,queued now (cleared from fed first),waiting
+retry,us:place:2727188,https://www.youtube.com/watch?v=cD4bPov9BQQ,already queued earlier today,waiting
+retry,us:place:2953102,https://www.youtube.com/watch?v=MLOJS1Tyb9c,already queued earlier today,waiting
+retry,us:place:2966800,https://www.youtube.com/watch?v=Fm7sK2Jy8uo,already queued earlier today,waiting
+retry,us:county:30093,https://www.youtube.com/watch?v=5OFSWnNQ6qA,already queued earlier today,waiting
+retry,us:place:3100730,https://www.youtube.com/watch?v=SjpdEktx-Oo,already queued earlier today,waiting
+retry,us:place:3111440,https://www.youtube.com/watch?v=m8c4DadvL-o,already queued earlier today,waiting
+retry,us:place:3425800,https://www.youtube.com/watch?v=5GIPeOIFQO4,already queued earlier today,waiting
+retry,us:place:3431920,https://www.youtube.com/watch?v=3Kdd22Y5D6k,already queued earlier today,waiting
+retry,us:place:3440440,https://www.youtube.com/watch?v=tJKfvGbtA0M,already queued earlier today,waiting
+retry,us:place:3446620,https://www.youtube.com/watch?v=kwwJ7EclLxc,already queued earlier today,waiting
+retry,us:place:3461980,https://www.youtube.com/watch?v=WrpdDTwbS1s,already queued earlier today,waiting
+retry,us:place:3539940,https://www.youtube.com/watch?v=bEik8RFSB-8,already queued earlier today,waiting
+retry,us:place:3605771,https://www.youtube.com/watch?v=sV5gzUocjKE,already queued earlier today,waiting
+retry,us:cousub:3602716408,https://www.youtube.com/watch?v=lNJoncQNJbM,"already queued earlier today (gov_id fixed in place: was the village us:place:3616419, now the town)",waiting
+retry,us:place:3639727,https://www.youtube.com/watch?v=LjXWT27IGXQ,already queued earlier today,waiting
+retry,us:place:3643335,https://www.youtube.com/watch?v=KIS3dD0PhXE,already queued earlier today,waiting
+retry,us:place:3650551,https://www.youtube.com/watch?v=6kvSTyFUsSE,already queued earlier today,waiting
+retry,us:place:3658574,https://www.youtube.com/watch?v=WPewSGc1FfI,already queued earlier today,waiting
+retry,us:place:3700160,https://www.youtube.com/watch?v=mkCkYbVvds0,already queued earlier today,waiting
+retry,us:place:3702840,https://www.youtube.com/watch?v=zxAEpYVwb18,already queued earlier today,waiting
+retry,us:place:3709530,https://www.youtube.com/watch?v=yhL8JgAqcFw,already queued earlier today,waiting
+retry,us:place:3722820,https://www.youtube.com/watch?v=YC3x7Ez3ENQ,already queued earlier today,waiting
+retry,us:county:37075,https://www.youtube.com/watch?v=fpZdZo4cNcc,already queued earlier today,waiting
+retry,us:place:3742240,https://www.youtube.com/watch?v=AydJqtIXzaA,already queued earlier today,waiting
+retry,us:place:3745100,https://www.youtube.com/watch?v=GjPStMmMoEM,already queued earlier today,waiting
+retry,us:place:3747000,https://www.youtube.com/watch?v=02WYDRgScdI,already queued earlier today,waiting
+retry,us:place:3748480,https://www.youtube.com/watch?v=qeFK-5_lQTo,already queued earlier today,waiting
+retry,us:place:3937842,https://www.youtube.com/watch?v=6I7NBXq1rnM,already queued earlier today,waiting
+retry,us:place:4722180,https://www.youtube.com/watch?v=rbDeGjxZSwo,already queued earlier today,waiting
+retry,us:place:5571163,https://www.youtube.com/watch?v=JVXqo2VOr_A,already queued earlier today,waiting
+retry,us:cousub:3602923415,https://www.youtube.com/watch?v=hb40524RGkw,already queued earlier today,waiting
+retry,us:place:3735600,https://www.youtube.com/watch?v=_z0toJB-coo,already queued earlier today,waiting
+retry,us:place:3735760,https://www.youtube.com/watch?v=GjgI4bIlchY,already queued earlier today,waiting
+retry,us:cousub:2300512300,https://www.youtube.com/watch?v=2PvriDwha-g,already queued earlier today,waiting
+retry,us:cousub:3906121504,https://www.youtube.com/watch?v=xhmJTFg1FKE,already queued earlier today,waiting
+retry,us:cousub:3915138094,https://www.youtube.com/watch?v=z0nnVqiAhz4,already queued earlier today,waiting
+retry,us:cousub:5001774950,https://www.youtube.com/watch?v=XayrcZrOIfQ,already queued earlier today,waiting
+retry,rtr:us:tx:texas-workforce-commission,https://www.youtube.com/watch?v=4O873q7Q-1U,already queued earlier today,waiting
+retry,us:cousub:0918073770,https://www.youtube.com/watch?v=V_lFTibeVyQ,already queued earlier today,waiting
+retry,us:sd:0621330,https://www.youtube.com/watch?v=HNlW4WH8jCo,already queued earlier today,waiting
+retry,us:sd:1201530,https://www.youtube.com/watch?v=5wTbwgzslfU,already queued earlier today,waiting
+retry,us:sd:2314779,https://www.youtube.com/watch?v=IBzb3ENGMvw,already queued earlier today,waiting
+retry,us:sd:3631440,https://www.youtube.com/watch?v=wx052VhC1I8,queued now (cleared from fed first),waiting
+lead,us:place:1975630,https://www.youtube.com/@cityofstormlake,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:place:1765078,http://www.youtube.com/user/RockIslandIL/live,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:county:20055,https://www.youtube.com/channel/UC345R0vDUM6jDblwwOoEaKw,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:county:37069,https://www.youtube.com/@FranklinCoNC,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:cousub:3400543290,https://youtu.be/iMVQKkKAQJ4,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:place:3733120,https://www.youtube.com/@townofhuntersvillenc28078,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:county:47177,https://www.youtube.com/watch?v=PvyRQZAdifc,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:place:4838896,https://www.youtube.com/@CityofKennedaleTX,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:place:4838896,https://www.youtube.com/channel/UC4a2pjrnxZ5XrbsXcoLOP4Q?view_as=subscriber,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:county:37045,https://www.youtube.com/@ClevelandCountyNC,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:county:37045,https://www.youtube.com/channel/UCflpvEcGDZ1DttieAmZ5N8g,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:sd:0904740,https://www.youtube.com/watch?v=Af6Nz_i6lCI,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:county:01051,https://www.youtube.com/@ElmoreCountyCommissionAL,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:county:01051,https://www.youtube.com/channel/UCQP8xsmyXOIpxoLbWYpGIAw,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:sd:0602670,https://www.youtube.com/watch?v=FKm3zJOd0V8,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:sd:1735220,https://youtube.com/@saltcreekschooldistrict4880?si=sfNFQywQSGh3U9DU,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:place:1646540,https://www.youtube.com/@cityoflewistonid,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:place:1646540,https://www.youtube.com/@CityofLewistonCommissions,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:sd:3904722,https://www.youtube.com/watch?v=g8Oppn18oE8,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:place:4907690,https://www.youtube.com/channel/UCKxUdaWFKI-2-IbtfgTpIWg/featured,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:sd:1724330,https://www.youtube.com/watch?v=aQbi0ovX1SM,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:county:13255,https://www.youtube.com/@inSpaldingTV,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:place:5338355,https://youtu.be/0aSUVInyvhg,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:place:3957386,https://www.youtube.com/user/NCTOnline,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,ca:csd:4801006,https://www.youtube.com/user/CityMedicineHat,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:place:4983470,https://www.youtube.com/@wvctv2290,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,rtr:us:ca:jurupa-community-services-district,https://www.youtube.com/channel/UCM30pqYN6pnzAvpg8dR-FpA,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:place:1883528,https://youtu.be/3ZWhjidLtDg,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,rtr:us:ca:water-replenishment-district,http://www.youtube.com/@wrdsocal,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:sd:1200480,https://www.youtube.com/watch?v=1S30poExDwQ,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:sd:5500390,https://www.youtube.com/channel/UCHo-l09YGgt4uKnCWYvt8Pw,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:county:13117,https://www.youtube.com/channel/UCpTkRB5ucY66KGtvsKQhRsw,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:county:08117,https://www.youtube.com/channel/UCjGsYxzdSqmruomvx7DtEMA,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:place:4725440,https://www.youtube.com/user/CityofFairviewTN,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:county:37077,https://www.youtube.com/@granvillecounty9206/streams,loaded into leads_queue (source findmeeting_moved_pages_2_checked_2026-12-28),waiting
+lead,us:place:3423700,https://www.youtube.com/channel/UC5YRuQjROfoiB0EORD1JhVw,loaded into leads_queue (source findmeeting_moved_pages_2_checked_2026-12-28),waiting
+lead,us:place:0640886,https://www.youtube.com/@lawndalecitytv7478,loaded into leads_queue (source findmeeting_moved_pages_2_checked_2026-12-28),waiting
+lead,us:county:12045,https://www.youtube.com/@GulfCoBOCC/streams,loaded into leads_queue (source findmeeting_moved_pages_2_checked_2026-12-28),waiting
+lead,ca:csd:3547048,https://www.youtube.com/@townofrenfrew-councilpage1657,loaded into leads_queue (source findmeeting_moved_pages_2_checked_2026-12-28),waiting
+lead,us:place:3268400,https://www.youtube.com/@cityofsparks/playlists,loaded into leads_queue (source findmeeting_moved_pages_2_checked_2026-12-28),waiting
+lead,us:place:3268400,https://www.youtube.com/@cityofsparksmeetings/streams,loaded into leads_queue (source findmeeting_moved_pages_2_checked_2026-12-28),waiting
+lead,us:county:12081,http://www.youtube.com/user/ManateeCountyFla,loaded into leads_queue (source findmeeting_moved_pages_2_checked_2026-12-28),waiting
+lead,us:place:2672840,https://www.youtube.com/@villageofshelby218,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:cousub:4204172384,https://www.youtube.com/watch?v=5Ga8ufeqADE,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:place:2900964,https://www.youtube.com/watch?v=KhMPgXi3mGM,loaded into leads_queue (source findmeeting_moved_pages_1_checked_2026-12-28),waiting
+lead,us:county:08091,https://vimeo.com/1252507753,"queued now (Vimeo lane: tier-3 queue, PR #2391)",waiting
