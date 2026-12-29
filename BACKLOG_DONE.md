@@ -1,5 +1,35 @@
 # Backlog — done
 
+## [Done 2026-12-29] WO-2079: Bay Area transit agencies carry their Census number; SFMTA gets an ID
+
+**Why.** rtr-upcoming covers 13 transit agencies, and their recordings are not
+searched because its roster has no `gov_id` for them. Ryan asked for an ID tied
+to a list the US government recognizes.
+
+**What was compared.** Each federal list against the 13 agencies:
+
+| Federal list | Agencies found, of 13 |
+|---|---|
+| Census of Governments 2022 (`cog_units.csv`) | 12, all but SFMTA |
+| National Transit Database 2024 (Federal Transit Administration) | 10, not CCTA, Alameda CTC or SMCTA; SFMTA is listed as City and County of San Francisco |
+
+**Decision (Ryan).** Keep our `rtr:` IDs and store the Census number in
+`cog_id`. Do not put the number inside the ID: no Census promise was found that
+the number stays the same (the reason behind decision D3).
+
+**What changed.**
+
+- VTA, CCTA, MTC, SMART and AC Transit now have a `cog_id`. The other seven
+  agencies already had one.
+- SFMTA has its own ID with a blank `cog_id`, marked `part_of` San Francisco.
+  LADWP is handled the same way.
+- AC Transit had three IDs. The Archive's three meetings and the host pin use
+  `rtr:us:ca:alameda-county-transit`, so that one stays. The other two redirect
+  to it. Its name is now Alameda-Contra Costa Transit District.
+
+**Limits.** SFMTA meetings already filed under San Francisco stay there. No page
+was re-keyed.
+
 ## [Done 2026-12-29] WO-2078: a school channel may use the short form of its district's name
 
 **Why.** The leads lane wanted every word of the official name in the channel's

@@ -2805,6 +2805,61 @@ def test_plessisville_is_one_town_since_its_2024_merger():
         assert resolve(name).gov_id == "ca:csd:2432040"
 
 
+def test_bay_area_transit_agencies_carry_their_census_number():
+    """WO-2079: a transit agency keeps its `rtr:` id and carries its Census
+    of Governments number in `cog_id`. The numbers are real rows of
+    `cog_units.csv`. SFMTA has none: it is part of San Francisco."""
+    for name, slug, cog_id in (
+        ("AC Transit, CA", "alameda-county-transit", "212909"),
+        (
+            "Alameda-Contra Costa Transit District, CA",
+            "alameda-county-transit",
+            "212909",
+        ),
+        (
+            "Santa Clara Valley Transportation Authority, CA",
+            "santa-clara-valley-transportation-authority",
+            "137513",
+        ),
+        (
+            "Contra Costa Transportation Authority, CA",
+            "contra-costa-transportation-authority",
+            "194573",
+        ),
+        (
+            "Metropolitan Transportation Commission, CA",
+            "metropolitan-transportation-commission",
+            "137238",
+        ),
+        (
+            "Sonoma-Marin Area Rail Transit District, CA",
+            "sonoma-marin-area-rail-transit-district",
+            "219528",
+        ),
+        (
+            "San Francisco Municipal Transportation Agency, CA",
+            "san-francisco-municipal-transportation-agency",
+            "",
+        ),
+    ):
+        gov_id = f"rtr:us:ca:{slug}"
+        assert resolve(name, None).gov_id == gov_id, name
+        assert registry.governments()[gov_id].cog_id == cog_id
+    assert (
+        "rtr:us:ca:san-francisco-municipal-transportation-agency",
+        "part_of",
+        "us:place:0667000",
+    ) in {(f, r, t) for f, r, t, _e in registry.relations()}
+
+
+def test_the_two_duplicate_ac_transit_ids_redirect_to_one():
+    for old in (
+        "rtr:us:ca:alameda-contra-costa-transit-district",
+        "rtr:us:xx:ac-transit",
+    ):
+        assert registry.consolidated()[old] == "rtr:us:ca:alameda-county-transit"
+
+
 def test_every_consolidated_row_points_at_a_renderable_government():
     for gov_id, canonical in registry.consolidated().items():
         assert registry.government_for_id(canonical) is not None, (gov_id, canonical)
