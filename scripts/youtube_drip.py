@@ -1570,7 +1570,7 @@ def _empty_state() -> dict:
         "block_level": 0,
         "audio_blocked_until": 0.0,
         "audio_block_level": 0,
-        # WO-2084: when the last YouTube audio download started.
+        # WO-2087: when the last YouTube audio download started.
         "audio_last_download_at": 0.0,
         # WO-1147: Vimeo's own lane bookkeeping, deliberately kept separate
         # from the YouTube-family dicts/counters above -- Vimeo pages are a
@@ -1870,7 +1870,7 @@ _REDIRECT_TAIL_RE = re.compile(r"&(?:sa|ust|usg|source)=.*$")
 
 
 def clean_lead_url(url: str) -> str:
-    """WO-2084: a lead copied out of a Google redirect link keeps its tail
+    """WO-2087: a lead copied out of a Google redirect link keeps its tail
     ("/videos&sa=D&source=docs&ust=...&usg=..."). With no "?" before it,
     the tail is part of the path, YouTube refuses the address, and the drip
     read that as a block 12 times (Woodland JUSD, 2026-12-17 to 12-29)."""
@@ -1896,7 +1896,7 @@ def titles_todo(queue_lines: List[str], done_ids: Collection[str]) -> List[str]:
 
 
 def audio_spread_wait(last_at: float, now: float, audio_per_day: int) -> float:
-    """WO-2084: seconds until the next audio download may start. The day's
+    """WO-2087: seconds until the next audio download may start. The day's
     downloads are spread over the day, one every 24 h / audio_per_day.
     Every real YouTube block from 2026-12-13 to 12-29 came between 00:40
     and 02:30, while this lane made the whole day's downloads back to back
@@ -1973,7 +1973,7 @@ class Drip:
         self.vimeo_audio_per_day = vimeo_audio_per_day
         # WO-2035: the Vimeo Whisper lane's limiter (see the constant).
         self.vimeo_audio_gap = vimeo_audio_gap
-        # WO-2084: spread the day's audio downloads (on from the command
+        # WO-2087: spread the day's audio downloads (on from the command
         # line; off by default so a test can run several jobs in a row).
         self.audio_spread = audio_spread
         # WO-2035: {gov_id: [slugs of pages with a good transcript]} and when
@@ -3773,7 +3773,7 @@ class Drip:
         if spread > 0:
             self._wait_notes["audio"] = (
                 f"next download at {_clock(time.time() + spread)}"
-                " (the day's downloads are spread out, WO-2084)"
+                " (the day's downloads are spread out, WO-2087)"
             )
             self._wake_at.append(time.time() + spread)
             return False, None
@@ -5162,7 +5162,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-audio-spread",
         action="store_true",
         help=(
-            "WO-2084: let the audio lane make the day's downloads back to back"
+            "WO-2087: let the audio lane make the day's downloads back to back"
             " instead of one every 24 h / --audio-per-day"
         ),
     )

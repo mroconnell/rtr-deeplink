@@ -1,6 +1,6 @@
 # Backlog — done
 
-## [Done 2026-12-30] WO-2084 and WO-2085: fewer YouTube pushbacks from the drip
+## [Done 2026-12-30] WO-2087 and WO-2085: fewer YouTube pushbacks from the drip
 
 **Problem.** Ryan asked why YouTube was pushing back. The drip's logs from
 2026-12-01 to 12-30 show three causes.
