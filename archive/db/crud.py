@@ -355,6 +355,11 @@ def _has_real_warning_free_transcript(warnings: Optional[list]) -> bool:
 # prod's default versions, 2026-08-17), and reading it just to test
 # emptiness was what made _has_good_transcript()'s callers the #1
 # consumer of production DB time (see BACKLOG_DONE.md).
+#
+# An empty default version is common, not an edge case: it is where
+# record_youtube_video_status() keeps a note such as "captions are disabled
+# by the channel". So a list that marks a page "✓ Transcript" must check this
+# hash, never only that a default version exists (WO-2086).
 _EMPTY_CONTENT_HASH = _content_hash([])
 
 
@@ -6054,9 +6059,14 @@ async def list_pages(
     if created_after:
         conditions.append(MeetingPage.created_at > created_after)
     if has_transcript is True:
-        conditions.append(TranscriptVersion.id.is_not(None))
+        conditions.append(TranscriptVersion.content_hash != _EMPTY_CONTENT_HASH)
     elif has_transcript is False:
-        conditions.append(TranscriptVersion.id.is_(None))
+        conditions.append(
+            or_(
+                TranscriptVersion.id.is_(None),
+                TranscriptVersion.content_hash == _EMPTY_CONTENT_HASH,
+            )
+        )
     if has_agenda is True:
         conditions.append(_has_agenda_condition())
     elif has_agenda is False:
@@ -6084,6 +6094,7 @@ async def list_pages(
         MeetingPage.meeting_kind,
         TranscriptVersion.language,
         TranscriptVersion.id,
+        TranscriptVersion.content_hash,
         TranscriptVersion.transcript_warnings,
     ]
 
@@ -6285,6 +6296,7 @@ async def list_pages(
                 # main query -- re-querying per row would be a real N+1.
                 "has_transcript": (
                     version_id is not None
+                    and content_hash != _EMPTY_CONTENT_HASH
                     and _has_real_warning_free_transcript(warnings)
                 ),
                 "has_agenda": bool(agenda_items),
@@ -6316,6 +6328,7 @@ async def list_pages(
                 meeting_kind,
                 lang,
                 version_id,
+                content_hash,
                 warnings,
             ) in page_rows
         ],
@@ -6842,6 +6855,7 @@ async def get_platform_coverage() -> dict:
             and_(
                 TranscriptVersion.meeting_page_id == MeetingPage.id,
                 TranscriptVersion.is_default.is_(True),
+                TranscriptVersion.content_hash != _EMPTY_CONTENT_HASH,
             ),
         )
         rows = (await session.execute(stmt)).all()
@@ -6915,6 +6929,7 @@ async def get_jurisdiction_coverage() -> list[dict]:
                 and_(
                     TranscriptVersion.meeting_page_id == MeetingPage.id,
                     TranscriptVersion.is_default.is_(True),
+                    TranscriptVersion.content_hash != _EMPTY_CONTENT_HASH,
                 ),
             )
             .where(MeetingPage.jurisdiction.is_not(None))
@@ -8305,6 +8320,7 @@ async def get_state_page_data(
                 and_(
                     TranscriptVersion.meeting_page_id == MeetingPage.id,
                     TranscriptVersion.is_default.is_(True),
+                    TranscriptVersion.content_hash != _EMPTY_CONTENT_HASH,
                 ),
             )
             .where(
@@ -8591,6 +8607,7 @@ async def get_national_government_list() -> list[dict]:
                 and_(
                     TranscriptVersion.meeting_page_id == MeetingPage.id,
                     TranscriptVersion.is_default.is_(True),
+                    TranscriptVersion.content_hash != _EMPTY_CONTENT_HASH,
                 ),
             )
             .where(
@@ -8795,6 +8812,7 @@ async def get_all50_page_data(topic_slug: Optional[str] = None) -> dict:
                         and_(
                             TranscriptVersion.meeting_page_id == MeetingPage.id,
                             TranscriptVersion.is_default.is_(True),
+                            TranscriptVersion.content_hash != _EMPTY_CONTENT_HASH,
                         ),
                     )
                     .where(
@@ -9640,6 +9658,7 @@ async def get_jurisdiction_hub_data(
                 and_(
                     TranscriptVersion.meeting_page_id == MeetingPage.id,
                     TranscriptVersion.is_default.is_(True),
+                    TranscriptVersion.content_hash != _EMPTY_CONTENT_HASH,
                 ),
             )
             .where(

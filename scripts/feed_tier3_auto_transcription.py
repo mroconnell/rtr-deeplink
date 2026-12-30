@@ -156,7 +156,14 @@ QUEUE_FILE = REPO_ROOT / "scripts" / "tier3_auto_transcription_queue.txt"
 # ("drive-not-served", kept and moved to the back). At 12 a run the
 # queue (310 lines) barely moved. Job creation is not the limit this
 # time: worker 1's idle check makes up to 288 jobs a day.
-BATCH_SIZE = 40
+#
+# Raised 40 -> 80 on 2026-12-30 (Ryan: "fewer jobs at greater depth").
+# The workflow asks for a run every 6 hours and GitHub starts about two
+# a day (Dec 25-29: 2, 3, 3, 2, 2 runs). The Dec 29 11:17 PM PT run
+# took 40 lines in 10.5 minutes with no rejects, so 80 lines is about
+# 20 minutes. This only makes pages sooner. Transcripts are still set
+# by the Render worker, about 30 jobs a day that week.
+BATCH_SIZE = 80
 
 # WO-1073: the platforms a queue line's second (source_url override)
 # field was actually designed for -- a QUEUED url that is itself a bare
