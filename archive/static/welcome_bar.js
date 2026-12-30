@@ -205,6 +205,11 @@
           fallback('not_complete', attempt.path === 'sign_up' ? '/sign-up' : '/sign-in');
           return;
         }
+        if (attempt.path === 'sign_up') {
+          // clerk_nav.js sends GA's sign_up event as soon as Clerk reports
+          // the new account, and adds these so it says which prompt.
+          window.rtrSignUpSource = { variant: ctx.variant, page_type: ctx.pageType };
+        }
         await window.Clerk.setActive({ session: result.createdSessionId });
         track('verified', ctx, { path: attempt.path });
         setItem(HAD_ACCOUNT_KEY, '1');

@@ -1868,8 +1868,9 @@ returns to the same page and the save they asked for runs once. Reason: GA
 showed 0 views of `/sign-up` and 0 saves in 30 days, because no signed-out
 visitor ever learned saving existed. GA events: `signup_prompt_shown`,
 `signup_prompt_click`, `signup_prompt_completed`, plus `sign_up` (an
-account created in the last 30 minutes, once per browser, from
-`shared_static/clerk_nav.js`) and `visit_start` with a 30-day visit count
+account created in the last 30 minutes, once per browser, sent as soon as
+Clerk reports it, from `shared_static/clerk_nav.js`; a sign-up through one
+of the prompts below also carries `variant` and `page_type`) and `visit_start` with a 30-day visit count
 (`shared_static/visit_counter.js`).
 
 **Sign-up prompts for signed-out visitors (2026-11-24, widened
