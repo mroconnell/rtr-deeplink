@@ -1,5 +1,43 @@
 # Backlog — done
 
+## [Done 2026-12-29] WO-2083: WAV recordings on Google Drive resolve, and `.wav` files pass the length check
+
+**Why.** Howard Lake-Waverly-Winsted schools, MN (`us:sd:2700123`) keep board
+recordings in a Drive folder, eight of nine as WAV. The two tried failed with
+"resolve returned no video_url". The one MP3 passed.
+
+**Cause.** Two separate gaps.
+
+1. Drive labels a WAV `application/octet-stream`, its label for "some file". An
+   MP3 gets `audio/mpeg`. Our Drive link has no file extension, so nothing said
+   "audio" and `direct_file.py` refused it. It was not the virus-scan page.
+2. `.wav` was missing from the length check's list
+   (`queue_probe._DIRECT_FILE_EXTENSIONS`), so a resolved WAV was refused next.
+
+**What changed.** When Drive gives that label, the resolver reads the first 1 KB
+and accepts only a real media signature. WAV is now one it knows. `.wav` is on
+the length check's list.
+
+**Checked live, 2026-12-29, no ingest and nothing queued.**
+
+| File | Length check | Length |
+|---|---|---|
+| Howard Lake, Sept 14 2026 (Drive, 564 MB) | accept | 1,958 s |
+| Howard Lake, Aug 10 2026 (Drive, 999 MB) | accept | 3,469 s |
+| Annex SD 29, OR (Drive) | accept | 2,054 s |
+| Harper SD 66, OR (`edl.io`) | accept | 2,744 s |
+| Republic SD, WA (`thrillshare.com`) | accept | 4,643 s |
+| Santa Paula Unified, CA (Drive PDF) | refused | n/a |
+
+The four Santa Paula Drive files that failed with the same message are all PDFs
+(policy documents and forms). Refusing them was right.
+
+**Left open.** No Drive file plays on our pages, WAV or not. See `BACKLOG.md`,
+"Google Drive recordings do not play on our pages".
+
+**Needs.** A deploy of `rtr-deeplink` and both transcription workers, and a pull
+of the drip worktree.
+
 ## [Done 2026-12-29] WO-2082: a video's own filing rule wins over its channel's rule
 
 **Why.** Some YouTube videos have a filing rule and sit on a channel that has
