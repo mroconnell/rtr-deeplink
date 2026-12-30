@@ -1801,6 +1801,9 @@ transcript, so it tops the queue up instead of dumping hundreds of lines
 in at once. The GitHub workflow file stays in the repo, disabled, in case
 this ever needs to move again.
 
+**Adding more meetings for governments we already cover.** The plan, and
+which machine does each part, is in `docs/DEPTH_PLAN.md`.
+
 **Daily activity report, added 2026-08-21.** `GET /internal/send-worker-
 daily-report` (Archive service, token-gated like every other
 `/internal/*` route) composes and emails a plain-text-style HTML digest —
