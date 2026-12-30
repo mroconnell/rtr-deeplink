@@ -865,7 +865,8 @@ async def process_one(
     # never even reaches the rate-limited request that would just fail
     # identically (and did, every day, before this existed -- see this
     # module's top docstring for the real counts that motivated this).
-    if (page.get("title") or "").strip():
+    # A row without the key says nothing about the title, so it is left alone.
+    if "title" not in page or (page["title"] or "").strip():
         precheck_transcript_marker, precheck_video_marker = (
             YouTubeAssetFinder.check_permanent_failure(video_id)
         )
