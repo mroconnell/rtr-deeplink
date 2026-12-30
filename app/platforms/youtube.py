@@ -552,12 +552,7 @@ class YouTubeAssetFinder(AssetFinder):
         # title's own stated date now wins first; release_date/
         # upload_date remain the fallback, unchanged, for the common case
         # where the title carries no parseable date at all.
-        raw_date = info.get("release_date") or info.get(
-            "upload_date"
-        )  # YYYYMMDD or None
-        date = _parse_meeting_date_from_title(info.get("title"))
-        if not date and raw_date and len(raw_date) == 8:
-            date = f"{raw_date[:4]}-{raw_date[4:6]}-{raw_date[6:8]}"
+        date = cls._meeting_date(info)
 
         segments: List[TranscriptSegment] = []
         transcript_language: Optional[str] = None
@@ -638,8 +633,32 @@ class YouTubeAssetFinder(AssetFinder):
         )
 
     @classmethod
+    def page_details(cls, info: dict) -> dict:
+        """WO-2084: what a page shows about its video, from an
+        `_extract_info()` answer, under `ResolvedMeeting`'s own field names.
+        A field YouTube did not give is left out, never sent blank."""
+        details = {
+            "title": info.get("title"),
+            "date": cls._meeting_date(info),
+            "jurisdiction": cls._jurisdiction(info.get("uploader")),
+            "video_channel": cls._channel_handle(info),
+            "video_channel_id": info.get("channel_id"),
+        }
+        return {k: v for k, v in details.items() if v}
+
+    @staticmethod
+    def _meeting_date(info: dict) -> Optional[str]:
+        """The date the title states, else the broadcast's start date, else
+        the upload date (the reasons are in resolve_video_id())."""
+        date = _parse_meeting_date_from_title(info.get("title"))
+        raw = info.get("release_date") or info.get("upload_date")  # YYYYMMDD
+        if not date and raw and len(raw) == 8:
+            date = f"{raw[:4]}-{raw[4:6]}-{raw[6:8]}"
+        return date
+
+    @classmethod
     def check_permanent_failure(
-        cls, video_id: str
+        cls, video_id: str, details: Optional[dict] = None
     ) -> Tuple[Optional[str], Optional[str]]:
         """Returns (transcript_marker, video_marker) -- either or both
         `None` when nothing permanent is confirmed. WO-135, 2026-09-09:
@@ -664,6 +683,10 @@ class YouTubeAssetFinder(AssetFinder):
         (resolve_video_id() does; a plain sequential script like
         fetch_youtube_transcripts.py can call it directly, same as it
         already does for the synchronous youtube-transcript-api calls).
+
+        `details` (WO-2084), when given, is filled with `page_details()`
+        from the same answer, so a page saved without a title can get one
+        with no second request to YouTube.
         """
         try:
             info = cls._extract_info(video_id)
@@ -678,6 +701,8 @@ class YouTubeAssetFinder(AssetFinder):
             return None, None
         if not info:
             return None, None
+        if details is not None:
+            details.update(cls.page_details(info))
         transcript_marker = (
             YOUTUBE_CAPTIONS_DISABLED_MARKER if info.get("no_captions_at_all") else None
         )

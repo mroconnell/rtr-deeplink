@@ -102,6 +102,11 @@ from app.platforms.youtube import (  # noqa: E402
     YOUTUBE_VIDEO_UNAVAILABLE_MARKER,
     YouTubeAssetFinder,
 )
+from app.utils.gov_registry import (  # noqa: E402
+    TIER_PINNED,
+    page_hints_for,
+    resolve_government,
+)
 from app.utils.vtt_parser import normalize_shouting_caption, unescape_caption_entities  # noqa: E402
 from archive.utils.email import (
     send_youtube_transcript_failure,
@@ -764,6 +769,62 @@ async def _promote(session: aiohttp.ClientSession, slug: str, version_id: int) -
         raise RuntimeError(f"promote failed ({response.status}): {text[:300]}")
 
 
+def details_payload(page: dict, details: dict, gov_id: Optional[str]) -> dict:
+    """WO-2084: the ingest body that names an unnamed page. A page that has a
+    real government keeps it. Otherwise a filing rule for the channel sends
+    its gov_id; with no rule, only the channel's own name goes, and the
+    Archive decides as it does for any YouTube page."""
+    payload = {
+        "platform": page["platform"],
+        "source_url": page["source_url_normalized"],
+        "external_id": page.get("external_id"),
+        "video_url": page.get("video_url"),
+        "video_format": "youtube",
+        **details,
+    }
+    if gov_id and not gov_id.startswith("rtr:unknown:"):
+        payload.pop("jurisdiction", None)
+        return payload
+    match = resolve_government(
+        details.get("jurisdiction"),
+        tenant_host="www.youtube.com",
+        page_hints=page_hints_for(
+            page["platform"],
+            page.get("external_id"),
+            channel=details.get("video_channel"),
+        ),
+    )
+    if match.tier == TIER_PINNED and match.gov_id:
+        payload["gov_id"] = match.gov_id
+    return payload
+
+
+async def _fill_page_details(
+    session: aiohttp.ClientSession,
+    page: dict,
+    details: dict,
+    gov_id: Optional[str],
+    *,
+    dry_run: bool,
+) -> None:
+    """Best effort: a refusal is printed, and the captions still go on."""
+    payload = details_payload(page, details, gov_id)
+    shown = {k: payload.get(k) for k in ("title", "date", "gov_id", "video_channel")}
+    if dry_run:
+        print(f"  [dry-run] would name {page.get('slug')}: {shown}")
+        return
+    try:
+        await _ingest(session, payload, page["source_url_normalized"])
+    except Exception as e:
+        print(
+            f"  WARNING: could not name {page.get('slug')}: {type(e).__name__}: {e}",
+            file=sys.stderr,
+        )
+        return
+    page["title"] = details["title"]
+    print(f"  named {page.get('slug')}: {shown}")
+
+
 async def process_one(
     session: aiohttp.ClientSession, page: dict, *, dry_run: bool
 ) -> dict:
@@ -804,9 +865,20 @@ async def process_one(
     # never even reaches the rate-limited request that would just fail
     # identically (and did, every day, before this existed -- see this
     # module's top docstring for the real counts that motivated this).
-    precheck_transcript_marker, precheck_video_marker = (
-        YouTubeAssetFinder.check_permanent_failure(video_id)
-    )
+    if (page.get("title") or "").strip():
+        precheck_transcript_marker, precheck_video_marker = (
+            YouTubeAssetFinder.check_permanent_failure(video_id)
+        )
+    else:
+        # WO-2084: someone added this link on the site, and YouTube blocked
+        # our server, so the page has no title, date or government. This
+        # same check holds all three.
+        details: dict = {}
+        precheck_transcript_marker, precheck_video_marker = (
+            YouTubeAssetFinder.check_permanent_failure(video_id, details)
+        )
+        if details.get("title"):
+            await _fill_page_details(session, page, details, gov_id, dry_run=dry_run)
     # Real, confirmed-live case found probing all 96 real no-transcript
     # pages 2026-09-09 (video id 5IoXmnqr72Y): embedding disabled and
     # captions disabled are INDEPENDENT facts -- that page has real
