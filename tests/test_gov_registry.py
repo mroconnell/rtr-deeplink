@@ -3980,11 +3980,12 @@ def test_match_shape_problem(host, match, ok):
 # Backlog triage 2026-10-16: 1,374 committed `youtube:<id>` rows matched only
 # through ingest's `external_id` hint, so `queue_probe.has_owner()` (no
 # hints) missed 1,054 of them. They now use the bare 11-character id. The
-# two left are pins that disagree with an existing bare pin for the same
-# video (Clinton town vs village NY; Millinocket school district vs town
-# ME) and wait for a human decision. Once they are settled,
-# `match_shape_problem()` can refuse the prefixed YouTube shape outright.
-_YOUTUBE_PREFIX_PINS_AWAITING_DECISION = {"youtube:lNJoncQNJbM", "youtube:s2TTtUcnzag"}
+# one left is a pin that disagrees with an existing bare pin for the same
+# video (Millinocket school district vs town ME) and waits for a human
+# decision. (Clinton town vs village NY was settled as the town on
+# 2026-12-29.) Once it is settled, `match_shape_problem()` can refuse the
+# prefixed YouTube shape outright.
+_YOUTUBE_PREFIX_PINS_AWAITING_DECISION = {"youtube:s2TTtUcnzag"}
 
 
 def test_no_new_youtube_prefixed_pin_rows():
