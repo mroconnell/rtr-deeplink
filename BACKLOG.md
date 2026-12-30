@@ -1341,8 +1341,8 @@ of human step they need.
 ### The queue probe calls two playable audio files dead (one `.m4a`, one `.mp3`) `[NEEDS-AUDIT]`
 
 - **Issue**: two files fail for a cause not found yet. `ghid.gov`'s `.m4a` (served as `audio/mp4a-latm`) resolves to no video. An Albany County Land Bank `.mp3` fails ffprobe inside the probe but reads fine with ffprobe alone.
-- **Impact**: 2 governments with no Archive page (checked 2026-12-23): Granger-Hunter Improvement District UT (124 min) and Albany County Land Bank NY (35 min). Three more were blocked by the `.wav` gap, now fixed and passing the length check but not queued: Harper SD 66 OR (`us:sd:4106120`), Republic SD WA (`us:sd:5307260`), Annex SD 29 OR (`us:sd:4101350`, on Drive).
-- **Next action**: find why the other two fail. Queue the three `.wav` boards with Ryan's OK. All links are in rtr-business `research/queued_reason_check_2026-12-23.csv`, result "D2".
+- **Impact**: 2 governments with no Archive page (checked 2026-12-23): Granger-Hunter Improvement District UT (124 min) and Albany County Land Bank NY (35 min). The three blocked by the `.wav` gap (Harper SD 66 OR, Republic SD WA, Annex SD 29 OR) were queued 2026-12-29.
+- **Next action**: find why these two fail. Their links are in rtr-business `research/queued_reason_check_2026-12-23.csv`, result "D2".
 - **Constraint**: test against these real files before changing the probe.
 - **History**: found 2026-12-23. `.wav` fixed by WO-2083 (`BACKLOG_DONE.md`).
 
