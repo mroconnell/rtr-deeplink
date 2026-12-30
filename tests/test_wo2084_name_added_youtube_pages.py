@@ -3,8 +3,8 @@ government from the drip Mac's caption check.
 
 SYNTHETIC answers: the keys are the ones `_extract_info()` returns, and the
 channel, handle, gov_id and video ids are real (Calistoga and Newark, CA, the
-two pages Ryan added on 2026-12-29). The titles follow each channel's own
-naming; neither video's real title had been read when this was written.
+two pages Ryan added on 2026-12-29). The titles and Calistoga's day-late
+YouTube date are the real ones, read once on the drip Mac on 2026-12-30.
 """
 
 import aiohttp
@@ -15,11 +15,11 @@ from archive.db import crud
 from scripts import fetch_youtube_transcripts as fetch
 
 CALISTOGA = {
-    "title": "12.8.26 Regular City Council Meeting",
+    "title": "Planning Commission 12.09.2026",
     "uploader": "CityofCalistoga",
     "uploader_id": "@CityofCalistoga",
     "channel_id": "UCTpbms5e05CzcxouiSdLsCA",
-    "release_date": "20261209",
+    "release_date": "20261210",
     "no_captions_at_all": True,
 }
 
@@ -86,8 +86,8 @@ async def test_an_unnamed_page_gets_title_date_and_government(monkeypatch, archi
     result = await _run(page)
 
     after = await crud.get_page_by_slug(page["slug"])
-    assert after["title"] == "12.8.26 Regular City Council Meeting"
-    assert after["date"] == "2026-12-08"
+    assert after["title"] == "Planning Commission 12.09.2026"
+    assert after["date"] == "2026-12-09"
     assert after["gov_id"] == "us:place:0609892"
     assert after["jurisdiction"] == "Calistoga, CA"
     assert asked == ["sGXIEoVZoIs"]  # no second YouTube request

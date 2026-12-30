@@ -103,6 +103,13 @@ _FRENCH_DATE_RE = re.compile(
 # M/D/Y or M-D-Y -- every real confirmed example so far is US-convention
 # month-first (see BACKLOG.md's WO-226 six-case entry).
 _NUMERIC_SLASH_DATE_RE = re.compile(r"\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b")
+# M.D.YYYY, read month-first like the pattern above. Real title, 2026-12-30:
+# Calistoga CA "Planning Commission 12.09.2026"; unread, it took YouTube's
+# own date, a day late. Nothing numeric may touch either end, so a version
+# or section number never reads as a date.
+_NUMERIC_DOT_DATE_RE = re.compile(
+    r"(?<![\w.:/-])(\d{1,2})\.(\d{1,2})\.(\d{4})(?![\w:/-]|\.\d)"
+)
 # Bare "YYYY M D" / "YYYY-MM-DD" with no fixed separator width -- the
 # specific shape WO-277 found ("2020 3 16") that the two patterns above
 # don't match.
@@ -156,8 +163,10 @@ def _parse_meeting_date_from_title(title: Optional[str]) -> Optional[str]:
         if parsed:
             return parsed
 
-    m = _NUMERIC_SLASH_DATE_RE.search(title)
-    if m:
+    for pattern in (_NUMERIC_SLASH_DATE_RE, _NUMERIC_DOT_DATE_RE):
+        m = pattern.search(title)
+        if not m:
+            continue
         a, b, year = int(m.group(1)), int(m.group(2)), int(m.group(3))
         if 1 <= a <= 12 and 1 <= b <= 31:
             parsed = _valid(year, a, b)

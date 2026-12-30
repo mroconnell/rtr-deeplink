@@ -16,6 +16,11 @@ them to the Archive. A filing rule for the channel gives the government. With
 no rule, the page gets its title and date and no government. A page that
 already has a government keeps it. No new request to YouTube.
 
+**Two gaps the real titles showed.** The title reader could not read a date
+with dots, so Calistoga's "Planning Commission 12.09.2026" took YouTube's own
+date, a day late. It now reads `M.D.YYYY`. Newark CA's channel had no filing
+rule; `@cityofnewark3077` now has one.
+
 **Why not the YouTube Data API, which rtr-upcoming uses (Ryan asked,
 2026-12-30).** It would work from Render, but its policies let us keep what it
 returns for at most 30 days, then we must refresh or delete it
