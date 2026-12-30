@@ -410,8 +410,9 @@
     <div id="videoColumn" class="video-column">
       {% if page.video_url %}
       <div id="videoSection" class="video-section">
-        {% if not video_embedding_disabled %}
-        {#- Hidden when the embed is dead (video_embedding_disabled):
+        {% if not (video_embedding_disabled or drive_url) %}
+        {#- Hidden when there is no working player (video_embedding_disabled,
+           or a Google Drive file):
            wireSharedControls() -- the only thing that wires this
            button's click handler and live-updates its label -- is only
            called from a real player adapter's onReady, and no player is
@@ -429,8 +430,16 @@
           </span>
         </div>
         {% endif %}
-        <div id="videoWrapper" class="video-wrapper" data-video-url="{{ player_video_url }}" data-video-format="{{ page.video_format }}" data-embed-disabled="{{ 'true' if video_embedding_disabled else 'false' }}"{% if player_video_parts %} data-video-parts="{{ player_video_parts|tojson|forceescape }}"{% endif %}>
-          {% if page.video_format == "youtube" and video_embedding_disabled %}
+        <div id="videoWrapper" class="video-wrapper" data-video-url="{{ player_video_url }}" data-video-format="{{ page.video_format }}" data-embed-disabled="{{ 'true' if video_embedding_disabled or drive_url else 'false' }}"{% if player_video_parts %} data-video-parts="{{ player_video_parts|tojson|forceescape }}"{% endif %}>
+          {% if drive_url %}
+          {#- WO-2083: a browser refuses to play a Google Drive file on our
+             page (see drive_view_url()), so link to it. The resolver's page
+             shows the same note: player.js's renderDriveFallback(). #}
+          <div id="driveLinkContainer" class="youtube-player-container">
+            <p class="youtube-embed-disabled-note">This recording only plays on Google Drive. Open it there, then go to the time you want.</p>
+            <a href="{{ drive_url }}" target="_blank" rel="noopener noreferrer" class="watch-on-youtube-link">Open on Google Drive &#8599;</a>
+          </div>
+          {% elif page.video_format == "youtube" and video_embedding_disabled %}
           {#- WO-136: this channel disabled embedding outside YouTube
              (WO-135's EMBEDDING_DISABLED_VIDEO_WARNING marker in
              page.video_warnings) -- server-rendered here rather than
@@ -482,7 +491,7 @@
           <video id="meetingVideo" controls playsinline preload="{{ 'none' if player_video_parts else 'auto' }}" src="{{ player_video_url }}"></video>
           {% endif %}
         </div>
-        {% if player_video_parts %}
+        {% if player_video_parts and not drive_url %}
         {#- A meeting recorded as several files. meeting_page.js's
            createMultiPartAdapter() plays them in order and keeps this
            list in step with the part playing. Server-rendered so the
@@ -496,6 +505,7 @@
           </ol>
         </nav>
         {% endif %}
+        {% if not drive_url %}
         <div class="video-subtoolbar">
           {% if page.agenda_items or (active_version and active_version.segments) %}
           <button id="toggleAutoScrollBtn" class="btn btn-outline-secondary column-btn" title="Toggle auto-scroll">Auto-scroll: <span id="autoScrollState">Off</span></button>
@@ -504,6 +514,7 @@
              Wired by shared_static/meeting_tools.js. #}
           <button id="theaterModeBtn" type="button" class="btn btn-outline-secondary column-btn theater-mode-btn" aria-pressed="false" title="Show the video full width, with the transcript below it">Theater mode</button>
         </div>
+        {% endif %}
       </div>
       {% else %}
       {#- Real fix, 2026-08-10 (see BACKLOG_DONE.md) -- MeetingPage now has
@@ -792,7 +803,7 @@
       {% if active_version and active_version.transcript_warnings %}
       {{ active_version.transcript_warnings|warnings_html }}
       {% endif %}
-      {% if page.video_url and not video_embedding_disabled %}
+      {% if page.video_url and not (video_embedding_disabled or drive_url) %}
       <div class="no-transcript-timestamp">
         <p class="source-note no-transcript-hint">No transcript to click through, but you can still link to any moment. We're tracking the playhead below &mdash; it updates as the video plays.</p>
         <div id="noTranscriptTime" class="no-transcript-time">0:00</div>
@@ -810,6 +821,8 @@
          (wireSharedControls(), the only thing that wires it, never runs
          without a real player adapter). #}
       <p class="source-note">No transcript available for this meeting yet &mdash; watch it on YouTube in the meantime.</p>
+      {% elif drive_url %}
+      <p class="source-note">No transcript available for this meeting yet &mdash; open it on Google Drive in the meantime.</p>
       {% else %}
       <p class="source-note">No transcript available for this meeting.</p>
       {% endif %}

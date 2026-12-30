@@ -193,9 +193,8 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (44)
   `[IMPROVEMENT-ROUND]` Full Context entries on YouTube-backed meetings…
   [IMPROVEMENT-ROUND] Lifecycle-triggered transactional emails (Resend)…
 
-Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (88)
+Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (87)
   The queue probe calls two playable audio files dead (one `.m4a`, one…
-  Google Drive recordings do not play on our pages `[NEEDS-AUDIT]`
   `has_owner()` gives two school boards' Castus videos to their towns  (21)
     [NEEDS-AUDIT] A name ending in a spelled-out state ("..., Utah") is…
     [NEEDS-AUDIT] The length check cannot read a ChampDS player link, so…
@@ -1346,14 +1345,6 @@ of human step they need.
 - **Next action**: find why the other two fail. Queue the three `.wav` boards with Ryan's OK. All links are in rtr-business `research/queued_reason_check_2026-12-23.csv`, result "D2".
 - **Constraint**: test against these real files before changing the probe.
 - **History**: found 2026-12-23. `.wav` fixed by WO-2083 (`BACKLOG_DONE.md`).
-
-### Google Drive recordings do not play on our pages `[NEEDS-AUDIT]`
-
-- **Issue**: Drive's download link answers with `Cross-Origin-Resource-Policy: same-site`, which tells a browser not to load the file on another site's page. Our player uses that link, so it stays at 0:00 with media error 4. It is not about file type: a WAV, an MP3 and a live MP4 page all failed (checked 2026-12-29 in Chromium).
-- **Impact**: transcripts still work, because our servers fetch the file. The reader cannot play it, so a timestamp link does nothing. Confirmed on the live page `rush-city-public-school-district-mn-2026-08-05-board-meeting-work-session`. Likely every Drive page; they have not been counted.
-- **Next action**: Ryan picks: embed Drive's own `/preview` player (no known way to jump to a time), pass the file through our server (bandwidth cost), or tell the reader it plays only on Drive and link there.
-- **Constraint**: hiding the Referer does not help; it was tried.
-- **History**: found while checking WO-2083 (`BACKLOG_DONE.md`).
 
 ### `has_owner()` gives two school boards' Castus videos to their towns
 

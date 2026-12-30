@@ -80,7 +80,7 @@ from .utils.segment_time import format_segment_time
 from .utils.transcript_export import to_srt, to_txt
 from .utils import video_thumbnail
 from .utils.clips import clip_entries
-from .utils.video_formats import is_iframe_embed_format
+from .utils.video_formats import drive_view_url, is_iframe_embed_format
 from .utils.video_refresh import NEEDS_REFRESH, fresh_video_url
 from .utils.video_thumbnail import youtube_thumbnail_url, youtube_watch_url
 
@@ -3319,6 +3319,9 @@ async def meeting_page(
             "page_is_empty": page_is_empty,
             "video_embedding_disabled": video_embedding_disabled,
             "watch_on_youtube_url": watch_on_youtube_url,
+            # Set only for a Google Drive file, which no browser will play
+            # on our page: the player is replaced by a link (WO-2083).
+            "drive_url": drive_view_url(page["video_url"]),
             # WO-229: what the player (and VideoObject.contentUrl) should
             # actually point at -- page["video_url"] for every ordinary
             # platform, /m/{slug}/video for one in NEEDS_REFRESH. See

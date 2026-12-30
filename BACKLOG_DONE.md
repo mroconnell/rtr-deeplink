@@ -1,6 +1,6 @@
 # Backlog — done
 
-## [Done 2026-12-29] WO-2083: WAV recordings on Google Drive resolve, and `.wav` files pass the length check
+## [Done 2026-12-29] WO-2083: WAV recordings on Google Drive resolve, and Drive pages link to Drive instead of a dead player
 
 **Why.** Howard Lake-Waverly-Winsted schools, MN (`us:sd:2700123`) keep board
 recordings in a Drive folder, eight of nine as WAV. The two tried failed with
@@ -32,11 +32,21 @@ the length check's list.
 The four Santa Paula Drive files that failed with the same message are all PDFs
 (policy documents and forms). Refusing them was right.
 
-**Left open.** No Drive file plays on our pages, WAV or not. See `BACKLOG.md`,
-"Google Drive recordings do not play on our pages".
+**Drive files never play on our pages.** Found while checking playback. Drive's
+download link answers with `Cross-Origin-Resource-Policy: same-site`, which
+tells a browser not to load the file on another website. A WAV, an MP3 and Rush
+City MN's live MP4 page all failed, so it is not about file type. Hiding the
+Referer did not help. Servers ignore that header, so transcripts are unaffected.
 
-**Needs.** A deploy of `rtr-deeplink` and both transcription workers, and a pull
-of the drip worktree.
+Ryan's decision (2026-12-29): replace the dead player with a note and a link to
+the file on Drive. Both meeting pages do this for any Drive file
+(`drive_view_url()` in `archive/utils/video_formats.py`, `driveViewUrl()` in
+`app/static/player.js`). Controls that need a player (share at a time,
+auto-scroll, theater mode) are hidden. It needs no data change, so existing
+Drive pages change with the deploy. How many there are was not counted.
+
+**Needs.** A deploy of `rtr-deeplink`, `rtr-deeplink-archive` and both
+transcription workers, and a pull of the drip worktree. No migration.
 
 ## [Done 2026-12-29] WO-2082: a video's own filing rule wins over its channel's rule
 
