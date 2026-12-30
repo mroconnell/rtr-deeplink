@@ -146,7 +146,7 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (44)
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (47)
   [HUMAN] Meeting Finder keeps a find when its owner check says "cannot…
   [HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056,…
   [WAIT] YouTube pages get a CivicClerk agenda only by hand (WO-2056,…
@@ -178,6 +178,9 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (44)
   Decisions about already-live content
   Laval's own archive: walk its ~260 meeting posts, then decide on the…
   Some tier-3 lines need YouTube but the drip Mac can't claim them, so…
+  Does reading a channel's Live tab find meetings? Decides the second…
+  Plessisville, QC has no page yet: check that its next add is accepted…
+  Prairie Hill CCSD 133, IL: needs one YouTube link from a person…
   [JUST-DO-IT] 82 archived YouTube meetings have embedding switched off…
   [JUST-DO-IT] WO-1004 built a domain-health check for the registry's…
   `[NEEDS-AUDIT]` SharePoint share links (Yakima County, WA) resolve,…
@@ -1174,6 +1177,26 @@ of human step they need.
 - **Impact**: 4 lines today. No YouTube requests are made for them, but they never get a page, and each cycle adds a `[YOUTUBE]` row to the feed log.
 - **Next action**: for the two malformed links, find the real meeting video each was meant to be (or remove the line); that is Ryan's call. For the indirect case, decide whether the drip should also take lines the GitHub feed has logged `[YOUTUBE]`.
 - **History**: `BACKLOG_DONE.md` WO-1064.
+
+### Does reading a channel's Live tab find meetings? Decides the second YouTube retry batch (717 governments) `[HUMAN]` `[WAIT]`
+
+- **Issue**: 742 addresses for 717 governments sit in `reports/wo2066_leads_retry/live_tab_second_batch.csv`, which the drip does not read. They wait on the first Live tab reads (addresses ending `/streams` in `scripts/youtube_leads_retry.csv`). The results are only on the drip Mac.
+- **Impact**: on 2026-12-29 at least 39 of the 717 had a page already, and 12 are on the retry list for another reason. The rest had none. Of 175 governments getting both an uploads and a Live tab read in the first batch, 1 had gained a page by that morning; the drip may not have reached them yet.
+- **Next action**: ask Ol McClaude for the `"retry": true` rows of `leads_results.jsonl` once about 50 `/streams` reads are done. If they give meetings, drop the governments that are covered or already on the retry list, then append the rest to `scripts/youtube_leads_retry.csv`. If they do not, delete the batch file.
+- **Constraint**: no YouTube request outside the drip.
+- **History**: `BACKLOG_DONE.md` WO-2066, WO-2068.
+
+### Plessisville, QC has no page yet: check that its next add is accepted `[HUMAN]` `[WAIT]`
+
+- **Issue**: the Archive refused Plessisville's meeting (`n2Dl3yJ8TFs`) because it did not know the town's 2024 code, `ca:csd:2432043`. That fix is live since 2026-12-29 (01:24 UTC), but no Plessisville page existed on 2026-12-30.
+- **Next action**: look for `ca:csd:2432043` in the same results from the drip Mac. The page should be filed under `ca:csd:2432040`. If the add was refused again, read its `add_result` and fix that.
+- **History**: `BACKLOG_DONE.md` WO-2068.
+
+### Prairie Hill CCSD 133, IL: needs one YouTube link from a person `[HUMAN]`
+
+- **Issue**: the district (`us:sd:1732550`) posts its board meetings to YouTube, but its page (https://www.prairiehill.org/district-information/school-board) lists the July to October 2026 recordings without a link our tools can read.
+- **Next action**: open one "Recording" on that page in a browser and queue its address with `queue_probe.append_queue_line(url, gov_id="us:sd:1732550", date=...)`.
+- **History**: `BACKLOG_DONE.md` WO-2068.
 
 ### [JUST-DO-IT] 82 archived YouTube meetings have embedding switched off by the owner, so our player shows "Video unavailable" while the video is alive on YouTube and the transcript renders beside it
 
