@@ -1,5 +1,33 @@
 # Backlog — done
 
+## [Done 2026-12-30] WO-2084 and WO-2085: fewer YouTube pushbacks from the drip
+
+**Problem.** Ryan asked why YouTube was pushing back. The drip's logs from
+2026-12-01 to 12-30 show three causes.
+
+**Cause 1: a junk lead.** One lead address was copied with a Google redirect
+tail (`/user/WoodlandJUSD/videos&sa=D&source=docs&usg=...`). YouTube refuses
+it, and the drip read that as a block 12 times (2026-12-17 to 12-29), with a
+15-minute pause or more each time. The leads lane now drops such a tail
+before reading (`clean_lead_url()`). The line was also taken out of the drip
+Mac's `leads_queue.csv` (backup `leads_queue.csv.bak-2026-12-30-woodland`).
+
+**Cause 2: audio downloads in a burst.** Every other block in the period
+came between 00:40 and 02:30. That is when the audio lane made the whole
+day's downloads back to back, after its count reset at midnight. The logs
+show the timing, not the cause. Downloads now wait 24 h ÷ `--audio-per-day`
+after the last one (4 h at 6), `audio_spread_wait()`.
+
+**Cause 3: a lookup script beside the gate.** On 2026-12-29 a title lookup
+ran as a separate script, one video every 3 minutes, beside the YouTube
+gate. It met a bot check at its 68th video. Lookups are now a drip lane
+(`lane_titles()`), one per gate turn, before leads: write ids to
+`~/.rtr/youtube_drip/titles_queue.txt`. See the runbook's "Titles lane".
+
+**Verification.** `tests/test_youtube_drip_wo2084.py` (8 tests, the real
+Woodland and Mount Vernon lead addresses). The live check is the next days'
+`blocks` column in `daily_status.csv`.
+
 ## [Done 2026-12-29] WO-2077: the length check can read ChampDS streams
 
 **Problem.** The length check called every ChampDS stream dead ("HLS variant

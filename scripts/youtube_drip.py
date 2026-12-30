@@ -249,6 +249,19 @@ LEADS_RESULTS_PATH = DEFAULT_STATE_DIR / "leads_results.jsonl"
 # WO-2066: leads to read again, in the repo so the drip Mac gets it by its
 # own hourly update. See leads_retry_rows().
 LEADS_RETRY_CSV = Path(__file__).resolve().parent / "youtube_leads_retry.csv"
+# WO-2085: title and channel lookups as turns of the YouTube gate. One video
+# id or link per line in the queue; one CSV row per video in the results.
+TITLES_QUEUE_PATH = DEFAULT_STATE_DIR / "titles_queue.txt"
+TITLES_RESULTS_PATH = DEFAULT_STATE_DIR / "titles_results.csv"
+TITLES_RESULT_COLUMNS = (
+    "video_id",
+    "title",
+    "upload_date",
+    "channel",
+    "channel_url",
+    "error",
+    "checked_at",
+)
 LOCAL_LEADS_QUEUE_BUFFER = REPO_ROOT / "scripts" / "tier3_leads_new_lines.local.txt"
 # WO-2063: Ryan counts a government whose newest meeting is older than this as
 # uncovered.
@@ -1557,6 +1570,8 @@ def _empty_state() -> dict:
         "block_level": 0,
         "audio_blocked_until": 0.0,
         "audio_block_level": 0,
+        # WO-2084: when the last YouTube audio download started.
+        "audio_last_download_at": 0.0,
         # WO-1147: Vimeo's own lane bookkeeping, deliberately kept separate
         # from the YouTube-family dicts/counters above -- Vimeo pages are a
         # disjoint set of slugs (video_format differs) and its block ladder
@@ -1851,6 +1866,47 @@ def worth_another_try(fed_result: Optional[str]) -> bool:
     )
 
 
+_REDIRECT_TAIL_RE = re.compile(r"&(?:sa|ust|usg|source)=.*$")
+
+
+def clean_lead_url(url: str) -> str:
+    """WO-2084: a lead copied out of a Google redirect link keeps its tail
+    ("/videos&sa=D&source=docs&ust=...&usg=..."). With no "?" before it,
+    the tail is part of the path, YouTube refuses the address, and the drip
+    read that as a block 12 times (Woodland JUSD, 2026-12-17 to 12-29)."""
+    if "?" in url:
+        return url
+    return _REDIRECT_TAIL_RE.sub("", url)
+
+
+def titles_todo(queue_lines: List[str], done_ids: Collection[str]) -> List[str]:
+    """WO-2085: video ids in the titles queue not looked up yet, in file
+    order, each once. A line may be a bare id or any YouTube link."""
+    out: List[str] = []
+    for line in queue_lines:
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = _YT_ID_RE.search(line)
+        vid = m.group(1) if m else line
+        if re.fullmatch(r"[A-Za-z0-9_-]{11}", vid) and vid not in done_ids:
+            if vid not in out:
+                out.append(vid)
+    return out
+
+
+def audio_spread_wait(last_at: float, now: float, audio_per_day: int) -> float:
+    """WO-2084: seconds until the next audio download may start. The day's
+    downloads are spread over the day, one every 24 h / audio_per_day.
+    Every real YouTube block from 2026-12-13 to 12-29 came between 00:40
+    and 02:30, while this lane made the whole day's downloads back to back
+    after its count reset at midnight."""
+    if audio_per_day <= 0 or not last_at:
+        return 0.0
+    gap = 86400.0 / audio_per_day
+    return max(0.0, last_at + gap - now)
+
+
 def leads_retry_rows(rows: List[dict]) -> List[dict]:
     """WO-2066: scripts/youtube_leads_retry.csv as leads. Each line names a
     lead (`gov_id`, `lead_url`) and the address to read this time
@@ -1908,6 +1964,7 @@ class Drip:
         jitter: float = SPACING_JITTER_SECONDS,
         vimeo_audio_per_day: Optional[int] = VIMEO_AUDIO_DOWNLOADS_PER_DAY,
         vimeo_audio_gap: float = VIMEO_AUDIO_MIN_GAP_SECONDS,
+        audio_spread: bool = False,
         resting_per_day: int = RESTING_PER_DAY,
     ):
         self.state = state
@@ -1916,6 +1973,9 @@ class Drip:
         self.vimeo_audio_per_day = vimeo_audio_per_day
         # WO-2035: the Vimeo Whisper lane's limiter (see the constant).
         self.vimeo_audio_gap = vimeo_audio_gap
+        # WO-2084: spread the day's audio downloads (on from the command
+        # line; off by default so a test can run several jobs in a row).
+        self.audio_spread = audio_spread
         # WO-2035: {gov_id: [slugs of pages with a good transcript]} and when
         # it was read; vimeo_coverage_path (set by run()) keeps it across a
         # restart, so a restart does not walk the Archive again.
@@ -3701,6 +3761,22 @@ class Drip:
             return False, None
         if d["audio_blocked_until"] > time.time():
             return False, None
+        spread = (
+            audio_spread_wait(
+                float(d.get("audio_last_download_at") or 0),
+                time.time(),
+                self.audio_per_day,
+            )
+            if self.audio_spread
+            else 0.0
+        )
+        if spread > 0:
+            self._wait_notes["audio"] = (
+                f"next download at {_clock(time.time() + spread)}"
+                " (the day's downloads are spread out, WO-2084)"
+            )
+            self._wake_at.append(time.time() + spread)
+            return False, None
         requests: List[dict] = []
         if d["today"].get("audio_request_downloads", 0) < self.audio_request_slots:
             requests = await self._audio_requests(session)
@@ -3727,6 +3803,7 @@ class Drip:
             return False, None
         self.current_item = f"audio|{page['slug']}"
         self.state.bump("audio_downloads")
+        d["audio_last_download_at"] = time.time()
         d["audio_picked_today"].append(self.current_item)
         if source == "request":
             self.state.bump("audio_request_downloads")
@@ -3924,6 +4001,64 @@ class Drip:
 
         return skip
 
+    async def lane_titles(
+        self, session: aiohttp.ClientSession
+    ) -> Tuple[bool, Optional[float]]:
+        """WO-2085: one title and channel lookup per gate turn. Metadata
+        only: no captions, no page, nothing queued. A block signature is a
+        block like any other lane's, and the video stays in the queue."""
+        import csv
+
+        from scripts.youtube_leads_fetch import watch_url, yt_dump
+
+        if not TITLES_QUEUE_PATH.exists():
+            return False, None
+        done: set = set()
+        if TITLES_RESULTS_PATH.exists():
+            with TITLES_RESULTS_PATH.open(newline="", encoding="utf-8") as f:
+                done = {r["video_id"] for r in csv.DictReader(f)}
+        todo = titles_todo(TITLES_QUEUE_PATH.read_text().splitlines(), done)
+        if not todo:
+            return False, None
+        vid = todo[0]
+        self.current_item = f"titles|{vid}"
+        if self.dry_run:
+            logger.info("titles   [DRY] %s", vid)
+            return True, None
+        data, err = await asyncio.to_thread(yt_dump, watch_url(vid), 1)
+        if err == "BLOCK":
+            return True, self._block(
+                "blocked_until", "block_level", f"titles lane: {vid}"
+            )
+        row = {k: "" for k in TITLES_RESULT_COLUMNS}
+        row["video_id"] = vid
+        row["checked_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+        if err:
+            row["error"] = err[:300]
+        else:
+            day = str(data.get("upload_date") or "")
+            row.update(
+                title=data.get("title") or "",
+                upload_date=(
+                    f"{day[:4]}-{day[4:6]}-{day[6:]}" if len(day) == 8 else day
+                ),
+                channel=data.get("channel") or data.get("uploader") or "",
+                channel_url=data.get("channel_url") or data.get("uploader_url") or "",
+            )
+        new = not TITLES_RESULTS_PATH.exists()
+        with TITLES_RESULTS_PATH.open("a", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, TITLES_RESULT_COLUMNS)
+            if new:
+                w.writeheader()
+            w.writerow(row)
+        logger.info(
+            "titles   %s -- %s (%d left)",
+            vid,
+            (row["title"] or row["error"])[:120],
+            len(todo) - 1,
+        )
+        return True, None
+
     async def lane_leads(
         self, session: aiohttp.ClientSession
     ) -> Tuple[bool, Optional[float]]:
@@ -3990,7 +4125,7 @@ class Drip:
         # are not frozen; a second YouTube fetch waits for its own gap.
         verdict = await asyncio.to_thread(
             process_row,
-            row,
+            {**row, "channel_url": clean_lead_url(row["channel_url"])},
             None if self.dry_run else self._gate_sleep,
             partial(index.other_owners, row.get("gov_id")),
             **extra,
@@ -4127,6 +4262,12 @@ class Drip:
             order.append(self.lane_resting)
         if "audio" in self.lanes:
             order.append(self.lane_audio)
+        # WO-2085: title lookups take a gate turn before leads, which only
+        # fill the turns left over. On whenever the YouTube process reads
+        # leads, so no new start command is needed; idle while the queue
+        # file is empty.
+        if "titles" in self.lanes or "leads" in self.lanes:
+            order.append(self.lane_titles)
         if "leads" in self.lanes:
             order.append(self.lane_leads)
         lane_error: Optional[Exception] = None
@@ -4835,6 +4976,7 @@ async def run(args) -> None:
         dry_run=args.dry_run,
         lanes=lanes,
         audio_per_day=args.audio_per_day,
+        audio_spread=not args.no_audio_spread,
         spacing=spacing,
         model_size=args.model_size,
         cpu_threads=args.cpu_threads,
@@ -4998,7 +5140,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--lanes",
         default="captions,feed,audio",
         help=(
-            "comma-separated subset of captions,feed,audio,leads,vimeo,direct,"
+            "comma-separated subset of captions,feed,audio,leads,titles,vimeo,direct,"
             "resting -- vimeo (WO-1147), direct (WO-1168) and resting (WO-2048,"
             " with direct only) are opt-in and NOT in "
             "the default, since each is a new lane Ryan should add "
@@ -5016,6 +5158,14 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     p.add_argument("--audio-per-day", type=int, default=AUDIO_DOWNLOADS_PER_DAY)
+    p.add_argument(
+        "--no-audio-spread",
+        action="store_true",
+        help=(
+            "WO-2084: let the audio lane make the day's downloads back to back"
+            " instead of one every 24 h / --audio-per-day"
+        ),
+    )
     p.add_argument(
         "--resting-per-day",
         type=int,
