@@ -271,6 +271,77 @@ def test_expand_urls_carries_a_playlist_lines_gov_id_onto_every_video(monkeypatc
     ]
 
 
+# The two links below are the real ones from the 2026-09-01 accident
+# (Schenectady, NY: 309 videos from one line; Chesapeake Beach, MD: 35).
+# The playlist listing is stubbed, so no YouTube request is made.
+_SCHENECTADY_LINK = (
+    "https://www.youtube.com/watch?v=THVo0EtHuHI"
+    "&list=PLxLZzBpoQKlfxFsR4pbzICX9_vNAsYPt3"
+)
+_CHESAPEAKE_LINK = (
+    "https://www.youtube.com/watch?v=1--R3XD84T8"
+    "&list=PLKWTw3_HcuHd-N3K-d0v2ckR6jCnd5VJj&index=34"
+)
+
+
+def _refuse_expansion(playlist_id):
+    raise AssertionError(f"playlist {playlist_id} must not be expanded")
+
+
+def test_expand_urls_keeps_a_one_video_link_as_one_video(monkeypatch):
+    import scripts.bulk_ingest as mod
+
+    monkeypatch.setattr(mod, "_expand_playlist", _refuse_expansion)
+
+    expanded = mod._expand_urls(
+        [
+            (_SCHENECTADY_LINK, "test:wo222:one-video-gov"),
+            (_CHESAPEAKE_LINK, None),
+            ("https://youtu.be/THVo0EtHuHI?list=PLxyz", None),
+        ]
+    )
+
+    assert expanded == [
+        ("https://www.youtube.com/watch?v=THVo0EtHuHI", "test:wo222:one-video-gov"),
+        ("https://www.youtube.com/watch?v=1--R3XD84T8", None),
+        ("https://www.youtube.com/watch?v=THVo0EtHuHI", None),
+    ]
+
+
+def test_expand_urls_expands_a_one_video_link_given_to_playlist_flag(monkeypatch):
+    import scripts.bulk_ingest as mod
+
+    monkeypatch.setattr(
+        mod,
+        "_expand_playlist",
+        lambda playlist_id: ["https://www.youtube.com/watch?v=aaaaaaaaaaa"],
+    )
+
+    expanded = mod._expand_urls(
+        [(_SCHENECTADY_LINK, None)], always_expand=[_SCHENECTADY_LINK]
+    )
+
+    assert expanded == [("https://www.youtube.com/watch?v=aaaaaaaaaaa", None)]
+
+
+def test_expand_urls_still_expands_a_videoseries_embed(monkeypatch):
+    """`embed/videoseries?list=...` names no single video, so it is still
+    a playlist (the shape scripts/wo196_wo190_followups.py met live)."""
+    import scripts.bulk_ingest as mod
+
+    monkeypatch.setattr(
+        mod,
+        "_expand_playlist",
+        lambda playlist_id: ["https://www.youtube.com/watch?v=bbbbbbbbbbb"],
+    )
+
+    expanded = mod._expand_urls(
+        [("https://www.youtube.com/embed/videoseries?list=PLxyz", None)]
+    )
+
+    assert expanded == [("https://www.youtube.com/watch?v=bbbbbbbbbbb", None)]
+
+
 # --------------------------------------------------------------------------
 # 2. crud-level: a payload gov_id actually keys a page, and WO-215's
 #    manual_override guard still holds.
