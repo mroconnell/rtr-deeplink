@@ -655,6 +655,66 @@ async def test_resolve_confirms_a_dropbox_mp4_by_ranged_get_not_head():
     assert result.video_warnings == []
 
 
+# --- Google Drive's octet-stream label (WO-2083, 2026-12-29) --------------
+#
+# Real responses, read live 2026-12-29: Howard Lake-Waverly-Winsted
+# schools, MN's "9-14-2026 School Board Meeting.wav" (564,011,794 bytes)
+# and Santa Paula Unified, CA's "SPUSD Social Media Guidelines .pdf". Drive
+# answers HEAD on both with 200 and the same generic Content-Type.
+
+HLWW_WAV_ID = "16_z-vibq61vUTAkkPHnLZORyBov4hAec"
+HLWW_WAV_FIRST_BYTES = (
+    b"RIFF\n#\x9e!WAVEJUNK\x1c\x00\x00\x00"
+    + b"\x00" * 28
+    + b"fmt \x10\x00\x00\x00\x01\x00\x02\x00\x80\xbb\x00\x00"
+)
+SANTA_PAULA_PDF_ID = "1lCLLDQc9pSEhYH-5icc-IQtQvBeJAw04"
+SANTA_PAULA_PDF_FIRST_BYTES = (
+    b"%PDF-1.4\n%\xd3\xeb\xe9\xe1\n1 0 obj\n<</Title (SPUSD Social Me"
+)
+
+
+async def _resolve_octet_stream_drive_file(file_id: str, first_bytes: bytes):
+    media_url = (
+        "https://drive.usercontent.google.com/download"
+        f"?id={file_id}&export=download&confirm=t"
+    )
+    headers = {"Content-Type": "application/octet-stream"}
+    with mock_session(
+        {media_url: FakeResponse(status=206, raw=first_bytes, headers=headers)},
+        head_routes={media_url: FakeResponse(status=200, headers=headers)},
+    ):
+        result = await DirectFileAssetFinder().resolve(
+            f"https://drive.google.com/file/d/{file_id}/view"
+        )
+    return media_url, result
+
+
+async def test_resolve_confirms_a_drive_wav_labelled_octet_stream():
+    media_url, result = await _resolve_octet_stream_drive_file(
+        HLWW_WAV_ID, HLWW_WAV_FIRST_BYTES
+    )
+    assert result.video_url == media_url
+    assert result.video_format == "wav"
+    assert result.video_warnings == []
+
+
+async def test_resolve_still_refuses_a_drive_pdf_labelled_octet_stream():
+    _, result = await _resolve_octet_stream_drive_file(
+        SANTA_PAULA_PDF_ID, SANTA_PAULA_PDF_FIRST_BYTES
+    )
+    assert result.video_url is None
+    assert "application/octet-stream" in result.video_warnings[0]
+
+
+def test_classify_riff_is_wav_only_when_it_says_wave():
+    # Synthetic: RIFF is also the container for WebP images and AVI video.
+    assert direct_file._classify_laserfiche_media(HLWW_WAV_FIRST_BYTES) == "wav"
+    assert (
+        direct_file._classify_laserfiche_media(b"RIFF\x24\x00\x00\x00WEBPVP8 ") is None
+    )
+
+
 # --- SharePoint anonymous share links and DNN LinkClick (2026-09-30) -----
 #
 # Real fixtures, both confirmed live 2026-09-30 by HEAD: Yakima County,

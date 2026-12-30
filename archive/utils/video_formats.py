@@ -18,7 +18,9 @@ tests/test_meeting_page_structured_data.py iterates this set to fail the
 build if that is forgotten.
 """
 
+import re
 from typing import Optional
+from urllib.parse import parse_qs, urlparse
 
 # Adapters that store an iframe *player page* as MeetingPage.video_url
 # rather than a real media URL:
@@ -70,3 +72,27 @@ def is_audio_only_format(video_format: Optional[str]) -> bool:
     reason as is_iframe_embed_format(): an unknown format is presumed a
     real video file, not silently excluded."""
     return video_format in AUDIO_ONLY_VIDEO_FORMATS
+
+
+_DRIVE_HOSTS = frozenset({"drive.google.com", "drive.usercontent.google.com"})
+_DRIVE_FILE_PATH_RE = re.compile(r"/file/d/([\w-]+)")
+_DRIVE_ID_RE = re.compile(r"[\w-]+")
+
+
+def drive_view_url(video_url: Optional[str]) -> Optional[str]:
+    """Drive's own viewing page for a Google Drive file, or None when
+    `video_url` is not one.
+
+    A Drive file never plays on our page (WO-2083): Drive answers with
+    `Cross-Origin-Resource-Policy: same-site`, so the browser refuses it
+    here whatever the file type. meeting_page.html links to this page
+    instead (Ryan, 2026-12-29). player.js's driveViewUrl() is the
+    resolver page's copy of this rule; keep the two alike."""
+    parsed = urlparse(video_url or "")
+    if (parsed.hostname or "").lower() not in _DRIVE_HOSTS:
+        return None
+    match = _DRIVE_FILE_PATH_RE.search(parsed.path)
+    file_id = match.group(1) if match else parse_qs(parsed.query).get("id", [""])[0]
+    if not _DRIVE_ID_RE.fullmatch(file_id):
+        return None
+    return f"https://drive.google.com/file/d/{file_id}/view"

@@ -2974,7 +2974,7 @@ Hosts confirmed carrying real meeting recordings in use (hand-checked Meeting Fi
 | CMS Max, Municipal Websites (CA), Weebly, WordPress | government website builders | the site's own `/uploads/` or `/wp-content/uploads/` file paths |
 | The government's own domain or CDN | anything else | any path ending in a media extension, e.g. Zoom exports (`GMT2026..._Recording.mp4`) |
 
-Limits worth knowing: a Google Drive or Dropbox **folder** is not a single meeting and is not handled; a Facebook `fbcdn.net` file URL is signed and expires, so it cannot be stored; a file host may be public but slow, which the tier-3 probe reports honestly. The hand-check rules for whether a bare file is a meeting at all (length, file name, the page that links it) live in `docs/MEETING_FINDER.md`, not here.
+Limits worth knowing: a Google Drive recording never plays on our page (Drive forbids it), so both meeting pages show a link to Drive instead of a player (WO-2083); a Google Drive or Dropbox **folder** is not a single meeting and is not handled; a Facebook `fbcdn.net` file URL is signed and expires, so it cannot be stored; a file host may be public but slow, which the tier-3 probe reports honestly. The hand-check rules for whether a bare file is a meeting at all (length, file name, the page that links it) live in `docs/MEETING_FINDER.md`, not here.
 
 **Every URL `detect_platform()` doesn't recognize** goes to
 `generic_fallback.py`'s `GenericFallbackAssetFinder`, registered under

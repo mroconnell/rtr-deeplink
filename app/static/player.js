@@ -547,6 +547,11 @@ function initVideo(videoUrl, videoFormat, videoWarnings, videoParts = []) {
   }
   section.hidden = false;
 
+  if (driveViewUrl(videoUrl)) {
+    renderDriveFallback(videoUrl);
+    return;
+  }
+
   // Marker already known from this resolve (WO-135) -- skip the iframe
   // entirely rather than attempting a load we already know will fail.
   // See renderYouTubeEmbedFallback()'s own comment for why this must
@@ -757,6 +762,58 @@ function loadYouTubeIframeApi() {
 function extractYouTubeVideoId(embedUrl) {
   const match = /\/embed\/([A-Za-z0-9_-]{11})/.exec(embedUrl || '');
   return match ? match[1] : null;
+}
+
+// Drive's own viewing page for a Google Drive file, else null. A Drive file
+// never plays on our page: Drive answers with `Cross-Origin-Resource-Policy:
+// same-site`, so the browser refuses it here whatever the file type
+// (WO-2083). Copy of archive/utils/video_formats.py's drive_view_url(); keep
+// the two alike.
+function driveViewUrl(videoUrl) {
+  let url;
+  try {
+    url = new URL(videoUrl);
+  } catch (e) {
+    return null;
+  }
+  if (!['drive.google.com', 'drive.usercontent.google.com'].includes(url.hostname)) return null;
+  const inPath = /\/file\/d\/([\w-]+)/.exec(url.pathname);
+  const fileId = inPath ? inPath[1] : (url.searchParams.get('id') || '');
+  return /^[\w-]+$/.test(fileId) ? `https://drive.google.com/file/d/${fileId}/view` : null;
+}
+
+// Links to the file on Drive in place of a player that cannot load it. The
+// markup matches meeting_page.html's server-rendered #driveLinkContainer.
+function renderDriveFallback(videoUrl) {
+  document.getElementById('meetingVideo').hidden = true;
+  document.getElementById('bigPlayButton').hidden = true;
+  // No player adapter exists, so nothing wires these controls. Inline
+  // display, not `hidden`: both bars set `display: flex` in style.css, which
+  // beats the attribute.
+  document.querySelectorAll(
+    '#videoSection .toolbar, #videoSection .video-subtoolbar, #noTranscriptLive, #noTranscriptManual'
+  ).forEach((el) => { el.style.display = 'none'; });
+  // Those two were the no-transcript panel's only content when the resolve
+  // gave no transcript warning. Unseen when there is a transcript.
+  const missing = document.getElementById('transcriptMissingWarnings');
+  if (missing && !missing.textContent.trim()) {
+    missing.textContent = 'No transcript available for this meeting yet.';
+  }
+
+  const container = document.getElementById('youtubePlayerContainer');
+  container.hidden = false;
+  container.innerHTML = '';
+  const note = document.createElement('p');
+  note.className = 'youtube-embed-disabled-note';
+  note.textContent = "This recording only plays on Google Drive. Open it there, then go to the time you want.";
+  container.appendChild(note);
+  const link = document.createElement('a');
+  link.href = driveViewUrl(videoUrl);
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.className = 'watch-on-youtube-link';
+  link.textContent = 'Open on Google Drive ↗';
+  container.appendChild(link);
 }
 
 // Renders a "Watch on YouTube" link in place of the dead iframe -- used
@@ -1499,9 +1556,9 @@ async function init() {
   // WO-136: no player adapter is ever created for this page (see
   // initVideo()'s own check above) -- used below to keep the
   // no-transcript block from claiming a live playhead it doesn't have.
-  const videoEmbeddingDisabled = (data.video_warnings || []).includes(
-    EMBEDDING_DISABLED_VIDEO_WARNING
-  );
+  // Same for a Google Drive file (WO-2083).
+  const videoEmbeddingDisabled = !!driveViewUrl(data.video_url)
+    || (data.video_warnings || []).includes(EMBEDDING_DISABLED_VIDEO_WARNING);
 
   metaEl.innerHTML = `<h1>${escapeHtml(data.title || 'Meeting')}</h1>` +
     `<p class="source-link"><a href="${escapeHtml(data.source_url)}" target="_blank" rel="noopener noreferrer">View original source &#8599;</a></p>` +

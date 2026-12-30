@@ -194,7 +194,7 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (44)
   [IMPROVEMENT-ROUND] Lifecycle-triggered transactional emails (Resend)…
 
 Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (87)
-  The queue probe calls some playable audio files dead (`.wav`, some…
+  The queue probe calls two playable audio files dead (one `.m4a`, one…
   `has_owner()` gives two school boards' Castus videos to their towns  (21)
     [NEEDS-AUDIT] A name ending in a spelled-out state ("..., Utah") is…
     [NEEDS-AUDIT] The length check cannot read a ChampDS player link, so…
@@ -1338,13 +1338,13 @@ of human step they need.
 
 ## Open bugs — real, root cause not settled `[NEEDS-AUDIT]`
 
-### The queue probe calls some playable audio files dead (`.wav`, some `.m4a`, `.mp3` and Drive audio) `[EASY]`
+### The queue probe calls two playable audio files dead (one `.m4a`, one `.mp3`) `[NEEDS-AUDIT]`
 
-- **Issue**: `_DIRECT_FILE_EXTENSIONS` in `app/platforms/queue_probe.py` has no `.wav`, though `generic_fallback.py` accepts it. A `.wav` is refused with "no probe recipe for this media shape". Two other files fail for a cause not found yet: `ghid.gov`'s `.m4a` (served as `audio/mp4a-latm`) resolves to no video, and an Albany County Land Bank `.mp3` fails ffprobe inside the probe but reads fine with ffprobe alone.
-- **Impact**: 5 governments with no Archive page have a playable board meeting that the feed drops (all checked 2026-12-23): Harper SD 66 OR (`us:sd:4106120`, 46 min `.wav`), Republic SD WA (`us:sd:5307260`, 77 min `.wav`), Annex SD 29 OR (`us:sd:4101350`, 34 min `.WAV` on Drive), Granger-Hunter Improvement District UT (124 min `.m4a`), Albany County Land Bank NY (35 min `.mp3`).
-- **Next action**: add `.wav`, find why the other two fail, then queue the 5. Their links are in rtr-business `research/queued_reason_check_2026-12-23.csv`, result "D2".
+- **Issue**: two files fail for a cause not found yet. `ghid.gov`'s `.m4a` (served as `audio/mp4a-latm`) resolves to no video. An Albany County Land Bank `.mp3` fails ffprobe inside the probe but reads fine with ffprobe alone.
+- **Impact**: 2 governments with no Archive page (checked 2026-12-23): Granger-Hunter Improvement District UT (124 min) and Albany County Land Bank NY (35 min). Three more were blocked by the `.wav` gap, now fixed and passing the length check but not queued: Harper SD 66 OR (`us:sd:4106120`), Republic SD WA (`us:sd:5307260`), Annex SD 29 OR (`us:sd:4101350`, on Drive).
+- **Next action**: find why the other two fail. Queue the three `.wav` boards with Ryan's OK. All links are in rtr-business `research/queued_reason_check_2026-12-23.csv`, result "D2".
 - **Constraint**: test against these real files before changing the probe.
-- **History**: found 2026-12-23 while tracing 167 research rows that wrongly read as queued.
+- **History**: found 2026-12-23. `.wav` fixed by WO-2083 (`BACKLOG_DONE.md`).
 
 ### `has_owner()` gives two school boards' Castus videos to their towns
 

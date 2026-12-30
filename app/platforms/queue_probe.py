@@ -130,8 +130,19 @@ _POLITE_UA = media_probe._DESKTOP_USER_AGENT
 # bare-file case. `.m4a` added WO-205 (2026-09-11): Utah PMN's own
 # uploaded recordings are `https://www.utah.gov/pmn/files/<id>.m4a`, and
 # 277 real queue lines were being rejected "no probe recipe" for that
-# extension alone.
-_DIRECT_FILE_EXTENSIONS = (".mp4", ".mov", ".m4v", ".mp3", ".m4a", ".wmv", ".asf")
+# extension alone. `.wav` added WO-2083 (2026-12-29): two Drive recordings
+# (Howard Lake-Waverly-Winsted, MN) and three more school boards' files
+# were refused for want of it.
+_DIRECT_FILE_EXTENSIONS = (
+    ".mp4",
+    ".mov",
+    ".m4v",
+    ".mp3",
+    ".m4a",
+    ".wav",
+    ".wmv",
+    ".asf",
+)
 
 # An ASF/WMV file (a Granicus feed's own enclosure, `DownloadFile.php`) is
 # measured from its header alone: one Range request for the first 256 KB,
