@@ -266,6 +266,13 @@ async def test_resolve_video_id_parses_bare_numeric_title_date(monkeypatch):
         # Harvey IL and Dallas OR (backlog triage 2026-10-16).
         ("Finance committee meeting 8-24-26", "2026-08-24"),
         ("8/17/26 City Council Meeting", "2026-08-17"),
+        # Dots. Real title, Calistoga CA (video sGXIEoVZoIs), 2026-12-30.
+        ("Planning Commission 12.09.2026", "2026-12-09"),
+        # Synthetic negatives: section, version and longer dotted numbers.
+        ("Ordinance 4.12.09.2026 Hearing", None),
+        ("Section 12.09.2026.1 Amendment", None),
+        ("Section 12.09.20261 Amendment", None),
+        ("Section 13.09.2026 Amendment", None),
         # Synthetic negatives: ids, times and longer numbers must not parse.
         ("Case 108-24-26 Public Hearing", None),
         ("Case 8-24-261 Public Hearing", None),

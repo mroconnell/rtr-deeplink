@@ -103,6 +103,13 @@ _FRENCH_DATE_RE = re.compile(
 # M/D/Y or M-D-Y -- every real confirmed example so far is US-convention
 # month-first (see BACKLOG.md's WO-226 six-case entry).
 _NUMERIC_SLASH_DATE_RE = re.compile(r"\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b")
+# M.D.YYYY, read month-first like the pattern above. Real title, 2026-12-30:
+# Calistoga CA "Planning Commission 12.09.2026"; unread, it took YouTube's
+# own date, a day late. Nothing numeric may touch either end, so a version
+# or section number never reads as a date.
+_NUMERIC_DOT_DATE_RE = re.compile(
+    r"(?<![\w.:/-])(\d{1,2})\.(\d{1,2})\.(\d{4})(?![\w:/-]|\.\d)"
+)
 # Bare "YYYY M D" / "YYYY-MM-DD" with no fixed separator width -- the
 # specific shape WO-277 found ("2020 3 16") that the two patterns above
 # don't match.
@@ -156,8 +163,10 @@ def _parse_meeting_date_from_title(title: Optional[str]) -> Optional[str]:
         if parsed:
             return parsed
 
-    m = _NUMERIC_SLASH_DATE_RE.search(title)
-    if m:
+    for pattern in (_NUMERIC_SLASH_DATE_RE, _NUMERIC_DOT_DATE_RE):
+        m = pattern.search(title)
+        if not m:
+            continue
         a, b, year = int(m.group(1)), int(m.group(2)), int(m.group(3))
         if 1 <= a <= 12 and 1 <= b <= 31:
             parsed = _valid(year, a, b)
@@ -552,12 +561,7 @@ class YouTubeAssetFinder(AssetFinder):
         # title's own stated date now wins first; release_date/
         # upload_date remain the fallback, unchanged, for the common case
         # where the title carries no parseable date at all.
-        raw_date = info.get("release_date") or info.get(
-            "upload_date"
-        )  # YYYYMMDD or None
-        date = _parse_meeting_date_from_title(info.get("title"))
-        if not date and raw_date and len(raw_date) == 8:
-            date = f"{raw_date[:4]}-{raw_date[4:6]}-{raw_date[6:8]}"
+        date = cls._meeting_date(info)
 
         segments: List[TranscriptSegment] = []
         transcript_language: Optional[str] = None
@@ -638,8 +642,32 @@ class YouTubeAssetFinder(AssetFinder):
         )
 
     @classmethod
+    def page_details(cls, info: dict) -> dict:
+        """WO-2084: what a page shows about its video, from an
+        `_extract_info()` answer, under `ResolvedMeeting`'s own field names.
+        A field YouTube did not give is left out, never sent blank."""
+        details = {
+            "title": info.get("title"),
+            "date": cls._meeting_date(info),
+            "jurisdiction": cls._jurisdiction(info.get("uploader")),
+            "video_channel": cls._channel_handle(info),
+            "video_channel_id": info.get("channel_id"),
+        }
+        return {k: v for k, v in details.items() if v}
+
+    @staticmethod
+    def _meeting_date(info: dict) -> Optional[str]:
+        """The date the title states, else the broadcast's start date, else
+        the upload date (the reasons are in resolve_video_id())."""
+        date = _parse_meeting_date_from_title(info.get("title"))
+        raw = info.get("release_date") or info.get("upload_date")  # YYYYMMDD
+        if not date and raw and len(raw) == 8:
+            date = f"{raw[:4]}-{raw[4:6]}-{raw[6:8]}"
+        return date
+
+    @classmethod
     def check_permanent_failure(
-        cls, video_id: str
+        cls, video_id: str, details: Optional[dict] = None
     ) -> Tuple[Optional[str], Optional[str]]:
         """Returns (transcript_marker, video_marker) -- either or both
         `None` when nothing permanent is confirmed. WO-135, 2026-09-09:
@@ -664,6 +692,10 @@ class YouTubeAssetFinder(AssetFinder):
         (resolve_video_id() does; a plain sequential script like
         fetch_youtube_transcripts.py can call it directly, same as it
         already does for the synchronous youtube-transcript-api calls).
+
+        `details` (WO-2084), when given, is filled with `page_details()`
+        from the same answer, so a page saved without a title can get one
+        with no second request to YouTube.
         """
         try:
             info = cls._extract_info(video_id)
@@ -678,6 +710,8 @@ class YouTubeAssetFinder(AssetFinder):
             return None, None
         if not info:
             return None, None
+        if details is not None:
+            details.update(cls.page_details(info))
         transcript_marker = (
             YOUTUBE_CAPTIONS_DISABLED_MARKER if info.get("no_captions_at_all") else None
         )

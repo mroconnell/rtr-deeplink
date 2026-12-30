@@ -1,5 +1,37 @@
 # Backlog — done
 
+## [Done 2026-12-30] WO-2084: a YouTube link added on the site gets its title, date and government from the drip Mac
+
+**Problem.** YouTube blocks our Render server ("confirm you're not a bot"), so
+a YouTube link someone adds becomes a page with no title, date or government.
+It never shows on the government's page. Two of Ryan's from 2026-12-29:
+`/m/meeting-46f40d` (Calistoga CA) and `/m/meeting-591eea` (Newark CA).
+
+**Cause.** The drip Mac visits every such page for its captions. Its first
+check (`check_permanent_failure()`) already receives the title, the dates and
+the channel. It threw them away.
+
+**What changed.** On a page with no title, the caption check now also sends
+them to the Archive. A filing rule for the channel gives the government. With
+no rule, the page gets its title and date and no government. A page that
+already has a government keeps it. No new request to YouTube.
+
+**Two gaps the real titles showed.** The title reader could not read a date
+with dots, so Calistoga's "Planning Commission 12.09.2026" took YouTube's own
+date, a day late. It now reads `M.D.YYYY`. Newark CA's channel had no filing
+rule; `@cityofnewark3077` now has one.
+
+**Why not the YouTube Data API, which rtr-upcoming uses (Ryan asked,
+2026-12-30).** It would work from Render, but its policies let us keep what it
+returns for at most 30 days, then we must refresh or delete it
+(developers.google.com/youtube/terms/developer-policies, III.E.4.d). Archive
+pages are permanent. The Archive would also need its own Google project and
+key: one project may not serve two products (III.D.1.c). The drip Mac has to
+visit the page for its captions anyway.
+
+**Not done.** The page's address stays `/m/meeting-...`. A page the drip had
+already finished with is not visited again.
+
 ## [Done 2026-12-29] WO-2077: the length check can read ChampDS streams
 
 **Problem.** The length check called every ChampDS stream dead ("HLS variant
