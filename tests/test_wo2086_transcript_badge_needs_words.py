@@ -58,9 +58,11 @@ async def _hub_slug():
 
 async def test_city_page(slugs):
     hub = await crud.get_jurisdiction_hub_data(await _hub_slug(), bypass_cache=True)
+    # Other test files also save Calistoga pages in the shared database.
     marks = {p["slug"]: p["has_transcript"] for p in hub["pages"]}
-    assert marks == {slugs["empty"]: False, slugs["words"]: True}
-    assert hub["transcript_count"] == 1
+    assert marks[slugs["empty"]] is False
+    assert marks[slugs["words"]] is True
+    assert hub["transcript_count"] == sum(marks.values())
 
 
 async def test_state_page(slugs):
@@ -92,7 +94,8 @@ async def test_coverage_page_picks_the_meeting_with_words(slugs):
 async def test_meetings_list_badge_and_filter(slugs):
     async def listed(**kw):
         pages = (await crud.list_pages(jurisdiction="Calistoga", **kw))["pages"]
-        return {p["slug"]: p["has_transcript"] for p in pages}
+        ours = set(slugs.values())
+        return {p["slug"]: p["has_transcript"] for p in pages if p["slug"] in ours}
 
     assert await listed() == {slugs["empty"]: False, slugs["words"]: True}
     assert await listed(has_transcript=True) == {slugs["words"]: True}
