@@ -211,6 +211,33 @@ async def test_probe_hls_accepts_a_playlist_that_lists_its_own_segments():
     assert result.probe_method == "hls-master+variant"
 
 
+async def test_probe_hls_variant_is_relative_to_the_redirected_master():
+    # Synthetic numbers; the redirect to `none/master.m3u8` is the real
+    # ChampDS shape (Guilderland NY event 479 and Estero FL event 276, seen
+    # 2026-12-29, WO-2077). The variant 404s beside the first address.
+    base = "https://securestream10.champds.com/VOD/event/Example/1/2/token"
+    with mock_session(
+        {
+            f"{base}/master.m3u8": FakeResponse(
+                status=200,
+                text=_SYNTHETIC_MASTER_PLAYLIST,
+                url=f"{base}/none/master.m3u8",
+            ),
+            f"{base}/chunklist.m3u8": FakeResponse(status=404),
+            f"{base}/none/chunklist.m3u8": FakeResponse(
+                status=200, text=_SYNTHETIC_VARIANT_PLAYLIST
+            ),
+        }
+    ):
+        result = await probe_queue_entry(
+            "https://play.champds.com/example/event/1",
+            video_url=f"{base}/master.m3u8",
+            platform="champds",
+        )
+    assert result.verdict == "accept"
+    assert result.duration_seconds == pytest.approx(65.5)
+
+
 async def test_probe_hls_playlist_with_no_rendition_or_segments_is_reject_dead():
     playlist_url = "https://example.cloudfront.net/outputs/abc/Default/HLS/out.m3u8"
     with mock_session({playlist_url: FakeResponse(status=200, text="#EXTM3U\n")}):

@@ -296,6 +296,11 @@ async def _ingest(
     written it to its probe sidecar.
     """
     video_url = payload.get("video_url")
+    if payload.get("platform") == "champds":
+        # WO-2077: a stream-only ChampDS meeting's `video_url` is its event
+        # page, which has no length to read. The stream is what gets
+        # transcribed, so check that.
+        video_url = payload.get("server_media_url") or video_url
     skip_probe = already_probed and bool(payload.get("segments"))
     if length_probe is not None and not skip_probe:
         if length_probe.verdict.startswith("reject-"):
