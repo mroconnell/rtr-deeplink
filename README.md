@@ -1798,8 +1798,9 @@ now runs from `scripts/youtube_drip.py`'s own `direct` lane (see
 YouTube for the same "GitHub gets refused" reason. It only feeds while
 fewer than 10 (by default) non-YouTube, non-Vimeo pages are waiting for a
 transcript, so it tops the queue up instead of dumping hundreds of lines
-in at once. The GitHub workflow file stays in the repo, disabled, in case
-this ever needs to move again.
+in at once. The GitHub workflow is enabled again: since 2026-12-30 it runs
+twice a day and takes up to 80 lines from the front of the queue. Lines
+GitHub cannot reach stay in the queue.
 
 **Daily activity report, added 2026-08-21.** `GET /internal/send-worker-
 daily-report` (Archive service, token-gated like every other

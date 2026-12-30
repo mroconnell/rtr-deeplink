@@ -1,6 +1,6 @@
 # NOTE (WO-1983, 2026-11-25): despite the RETIRED note below, this
-# workflow is enabled and runs every 6 hours (feed log rows every day
-# since 2026-09-22). It is the main thing feeding new meetings to the
+# workflow is enabled and runs on a schedule (twice a day since
+# 2026-12-30; feed log rows every day since 2026-09-22). It is the main thing feeding new meetings to the
 # cloud workers. Lines it can't reach are kept (NOT-REACHABLE-FROM-GITHUB).
 #
 # RETIRED (WO-1168, 2026-09-29): Granicus/Cablecast -- most of this
@@ -82,7 +82,10 @@ name: Feed tier 3 auto-transcription queue
 
 on:
   schedule:
-    - cron: "43 */6 * * *"
+    # Twice a day, 80 lines a run (Ryan, 2026-12-30). It was every 6 hours,
+    # 40 a run, but GitHub started only 2 or 3 of the 4 daily runs
+    # (2026-12-25 to 12-29). These two times are the ones it started most.
+    - cron: "43 6,18 * * *"
   workflow_dispatch: {}
 
 jobs:
