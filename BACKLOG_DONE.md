@@ -27,6 +27,27 @@ gate. It met a bot check at its 68th video. Lookups are now a drip lane
 **Verification.** `tests/test_youtube_drip_wo2084.py` (8 tests, the real
 Woodland and Mount Vernon lead addresses). The live check is the next days'
 `blocks` column in `daily_status.csv`.
+## [Done 2026-12-30] WO-2086: the "✓ Transcript" mark needs a transcript with words
+
+**Problem.** Calistoga CA's page marked `/m/meeting-46f40d` "✓ Transcript".
+The meeting has none: its channel has captions disabled.
+
+**Cause.** The Archive keeps a note such as "captions are disabled by the
+channel" on an empty saved transcript (`record_youtube_video_status()`). The
+lists checked that a saved transcript exists and has no quality warning. They
+did not check that it has any words.
+
+**What changed.** The city, state, all-states, `/coverage` and `/meetings`
+lists now also require words (`content_hash != _EMPTY_CONTENT_HASH`), as
+`_has_good_transcript()` already did. The same goes for their transcript
+counts, for which meeting `/coverage` links to, and for the `/meetings`
+transcript filter. A meeting with only a note now shows up under "no
+transcript" there.
+
+**Not changed.** The "recent" label on `/meetings` still treats a note as
+"nothing to wait for". A meeting page's own description still says "with video
+and transcript" for every meeting.
+
 ## [Done 2026-12-30] WO-2084: a YouTube link added on the site gets its title, date and government from the drip Mac
 
 **Problem.** YouTube blocks our Render server ("confirm you're not a bot"), so
