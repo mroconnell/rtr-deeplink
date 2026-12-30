@@ -21,11 +21,19 @@ Usage (from the repo root, with the venv active):
     python scripts/bulk_ingest.py urls.txt --gov-id us:place:0627000
 
 urls.txt: one URL per line; blank lines and lines starting with # are
-ignored. A line that's itself a YouTube playlist/watch?list= URL is
-expanded to its member video URLs at run time (via yt-dlp's flat
-extraction -- confirmed live 2026-08-11 against a real 66-video "Town
-Council Meetings" playlist), so a playlist URL can also just be dropped
-into the file directly instead of using --playlist.
+ignored. A line that's itself a bare YouTube playlist URL
+(youtube.com/playlist?list=...) is expanded to its member video URLs at
+run time (via yt-dlp's flat extraction -- confirmed live 2026-08-11
+against a real 66-video "Town Council Meetings" playlist), so a playlist
+URL can also just be dropped into the file directly instead of using
+--playlist.
+
+A line that names ONE video and also carries a playlist
+(watch?v=...&list=...) is ingested as that one video; the playlist is
+ignored and a [SINGLE] line says so. Pass the link to --playlist to get
+the whole playlist on purpose. Until 2026-12-29 such a line was expanded
+silently: on 2026-09-01 one Schenectady, NY link in a one-meeting-per-
+city file became 309 videos, and a Chesapeake Beach, MD link became 35.
 
 gov_id (WO-222): when the caller already knows which government a URL
 belongs to -- the common case, every enumeration method in
@@ -51,10 +59,11 @@ for the deployed Archive service, not the .env.example placeholders.
 import argparse
 import asyncio
 import os
+import re
 import sys
 from dataclasses import replace
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Iterable, List, Optional, Tuple
 from urllib.parse import parse_qs, urlparse
 
 import certifi
@@ -134,6 +143,27 @@ def _playlist_id(url: str) -> Optional[str]:
     return values[0] if values else None
 
 
+_YOUTUBE_VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+
+
+def _single_video_id(url: str) -> Optional[str]:
+    """The 11-character video id when the URL names one specific YouTube
+    video (watch?v=<id>, youtu.be/<id>), else None. A bare playlist URL
+    has none, and neither does the "videoseries" placeholder a livestream
+    widget leaves in an embed address."""
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    candidate = None
+    if host == "youtu.be":
+        candidate = parsed.path.strip("/").split("/")[0]
+    elif host.endswith("youtube.com") or host.endswith("youtube-nocookie.com"):
+        values = parse_qs(parsed.query).get("v")
+        candidate = values[0] if values else None
+    if candidate and _YOUTUBE_VIDEO_ID_RE.match(candidate):
+        return candidate
+    return None
+
+
 def _expand_playlist(playlist_id: str) -> List[str]:
     """Flat-extracts a YouTube playlist's member video URLs via yt-dlp,
     without downloading anything. Confirmed live 2026-08-11 against a
@@ -158,17 +188,33 @@ def _expand_playlist(playlist_id: str) -> List[str]:
 
 def _expand_urls(
     urls: List[Tuple[str, Optional[str]]],
+    always_expand: Iterable[str] = (),
 ) -> List[Tuple[str, Optional[str]]]:
-    """Replaces any playlist/in-playlist URL in the list with its member
-    video URLs, preserving order and leaving every other URL untouched. A
-    playlist line's own gov_id (if any) is carried onto every video it
-    expands to -- one playlist is one government's own channel in every
-    real case this script has been used against."""
+    """Replaces a playlist URL in the list with its member video URLs,
+    preserving order and leaving every other URL untouched. A playlist
+    line's own gov_id (if any) is carried onto every video it expands to
+    -- one playlist is one government's own channel in every real case
+    this script has been used against.
+
+    A link that names one video AND carries `list=` is kept as that one
+    video, with `list=` dropped, unless it is in `always_expand` (the
+    values given to --playlist). See the module docstring for the
+    2026-09-01 accident this prevents."""
+    forced = set(always_expand)
     expanded: List[Tuple[str, Optional[str]]] = []
     for url, gov_id in urls:
         playlist_id = _playlist_id(url)
         if not playlist_id:
             expanded.append((url, gov_id))
+            continue
+        video_id = _single_video_id(url)
+        if video_id and url not in forced:
+            print(
+                f"[SINGLE] {url}\n"
+                "         names one video; its playlist was ignored "
+                "(pass the link to --playlist to ingest the whole playlist)"
+            )
+            expanded.append((f"https://www.youtube.com/watch?v={video_id}", gov_id))
             continue
         video_urls = _expand_playlist(playlist_id)
         print(f"[PLAYLIST] {url}\n           expanded to {len(video_urls)} video(s)")
@@ -460,7 +506,7 @@ async def main() -> None:
         # optional tab-separated field) always wins over it.
         raw_urls = [(u, gid or args.gov_id) for u, gid in raw_urls]
 
-    urls = _expand_urls(raw_urls)
+    urls = _expand_urls(raw_urls, always_expand=args.playlist)
     if not urls:
         print("No URLs left after playlist expansion.", file=sys.stderr)
         sys.exit(1)

@@ -804,6 +804,33 @@ async def test_probe_queue_entry_dispatches_direct_file_for_utah_pmn_m4a(monkeyp
     assert result.duration_seconds == 1830.0
 
 
+async def test_probe_queue_entry_dispatches_direct_file_for_wav(monkeypatch):
+    # WO-2083: real board recording, Harper School District 66, OR. A .wav
+    # was rejected "no probe recipe" before it joined
+    # _DIRECT_FILE_EXTENSIONS. The duration is the measured one.
+    media_url = (
+        "https://4.files.edl.io/0e0f/09/14/26/"
+        "160427-4073bd67-202f-4196-bcf5-f2bb3eafcd4b.wav"
+    )
+
+    async def _fake_probe_duration(url, *, source_page_url):
+        assert url == media_url
+        return 2744.32
+
+    monkeypatch.setattr(media_probe, "probe_duration", _fake_probe_duration)
+
+    with _mock_head({media_url: FakeResponse(status=200, headers={})}):
+        result = await probe_queue_entry(
+            media_url,
+            video_url=media_url,
+            source_page_url=media_url,
+            platform="direct_file",
+        )
+
+    assert result.verdict == "accept"
+    assert result.duration_seconds == 2744.32
+
+
 async def test_probe_queue_entry_accepts_audio_only_laserfiche_docid_shape(
     monkeypatch,
 ):

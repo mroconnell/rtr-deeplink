@@ -171,6 +171,12 @@
   function renderNavAuthState() {
     const signedIn = !!(window.Clerk && window.Clerk.user);
     if (maybeForceSignInReturn(signedIn)) return; // navigating away -- nothing else to do
+    if (signedIn) {
+      // Remembered so the Archive's sign-up prompts (welcome_bar.js) stay
+      // away from an account holder who is signed out today (Ryan,
+      // 2026-12-29: the large box showed to him after his session ended).
+      try { localStorage.setItem("rtrHadAccount", "1"); } catch (e) { /* storage blocked */ }
+    }
 
     const signInLink = document.getElementById("clerk-sign-in-link");
     const userButtonEl = document.getElementById("clerk-user-button");

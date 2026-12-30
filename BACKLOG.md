@@ -194,7 +194,7 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (44)
   [IMPROVEMENT-ROUND] Lifecycle-triggered transactional emails (Resend)…
 
 Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (86)
-  The queue probe calls some playable audio files dead (`.wav`, some…
+  The queue probe calls two playable audio files dead (one `.m4a`, one…
   `has_owner()` gives two school boards' Castus videos to their towns  (20)
     [NEEDS-AUDIT] A name ending in a spelled-out state ("..., Utah") is…
     [NEEDS-AUDIT] A test run wrote three pages to the production Archive…
@@ -318,7 +318,8 @@ Trust, safety & data quality  (14)
   `[NEEDS-AUDIT]` One row in `jurisdiction_coverage.csv` has…
   `[NEEDS-AUDIT]` `rtr-business/research/jurisdiction_coverage.csv` has…
 
-Roadmap & strategy `[IMPROVEMENT-ROUND]`  (22)
+Roadmap & strategy `[IMPROVEMENT-ROUND]`  (23)
+  The large sign-up box promises limits that do not exist yet (found…
   Adapters drop signals that show a person captioned the meeting (found…
   Meetings recorded as several video files: what the multi-part player…
   `[IMPROVEMENT-ROUND]` Pierce County TV: per-government YouTube leads…
@@ -1336,13 +1337,13 @@ of human step they need.
 
 ## Open bugs — real, root cause not settled `[NEEDS-AUDIT]`
 
-### The queue probe calls some playable audio files dead (`.wav`, some `.m4a`, `.mp3` and Drive audio) `[EASY]`
+### The queue probe calls two playable audio files dead (one `.m4a`, one `.mp3`) `[NEEDS-AUDIT]`
 
-- **Issue**: `_DIRECT_FILE_EXTENSIONS` in `app/platforms/queue_probe.py` has no `.wav`, though `generic_fallback.py` accepts it. A `.wav` is refused with "no probe recipe for this media shape". Two other files fail for a cause not found yet: `ghid.gov`'s `.m4a` (served as `audio/mp4a-latm`) resolves to no video, and an Albany County Land Bank `.mp3` fails ffprobe inside the probe but reads fine with ffprobe alone.
-- **Impact**: 5 governments with no Archive page have a playable board meeting that the feed drops (all checked 2026-12-23): Harper SD 66 OR (`us:sd:4106120`, 46 min `.wav`), Republic SD WA (`us:sd:5307260`, 77 min `.wav`), Annex SD 29 OR (`us:sd:4101350`, 34 min `.WAV` on Drive), Granger-Hunter Improvement District UT (124 min `.m4a`), Albany County Land Bank NY (35 min `.mp3`).
-- **Next action**: add `.wav`, find why the other two fail, then queue the 5. Their links are in rtr-business `research/queued_reason_check_2026-12-23.csv`, result "D2".
+- **Issue**: two files fail for a cause not found yet. `ghid.gov`'s `.m4a` (served as `audio/mp4a-latm`) resolves to no video. An Albany County Land Bank `.mp3` fails ffprobe inside the probe but reads fine with ffprobe alone.
+- **Impact**: 2 governments with no Archive page (checked 2026-12-23): Granger-Hunter Improvement District UT (124 min) and Albany County Land Bank NY (35 min). The three blocked by the `.wav` gap (Harper SD 66 OR, Republic SD WA, Annex SD 29 OR) were queued 2026-12-29.
+- **Next action**: find why these two fail. Their links are in rtr-business `research/queued_reason_check_2026-12-23.csv`, result "D2".
 - **Constraint**: test against these real files before changing the probe.
-- **History**: found 2026-12-23 while tracing 167 research rows that wrongly read as queued.
+- **History**: found 2026-12-23. `.wav` fixed by WO-2083 (`BACKLOG_DONE.md`).
 
 ### `has_owner()` gives two school boards' Castus videos to their towns
 
@@ -1514,7 +1515,7 @@ of human step they need.
 - **History**: #1363 (cloud adapter), #1951, #1956.
 
 - **[NEEDS-AUDIT] `[EASY]` Two writers still emit the dead `<id-prefix>:<id>` pin shape: `archive/db/crud.py::_multi_gov_match_for_video_url()` (Vimeo) and 1,374 committed YouTube `youtube:<id>` rows.**
-  - **Update 2026-10-16**: Partly fixed in the backlog round-2 PR (`cc51c866`): 1,117 youtube:<id> pins rewritten to the bare id and 255 exact duplicates dropped; has_owner() now misses 0 (was 1,054). Left: 2 pins that disagree with a bare pin (lNJoncQNJbM Clinton town vs village NY; s2TTtUcnzag Millinocket school district vs town), then make match_shape_problem() refuse the prefixed shape.
+  - **Update 2026-10-16**: Partly fixed in the backlog round-2 PR (`cc51c866`): 1,117 youtube:<id> pins rewritten to the bare id and 255 exact duplicates dropped; has_owner() now misses 0 (was 1,054). Left: 1 pin that disagrees with a bare pin (s2TTtUcnzag Millinocket school district vs town; the other, lNJoncQNJbM, was settled 2026-12-29 as Clinton town NY), then make match_shape_problem() refuse the prefixed shape.
   - **Issue**: (1) `_multi_gov_match_for_video_url()` (`archive/db/crud.py` line ~4053) drafts a Vimeo rule as `vimeo:<id>`, which the loader refuses since WO-924. (2) `tenant_overrides.csv` has 1,374 `youtube:<id>` rows; they match at ingest through the `external_id` hint but not in `queue_probe.has_owner()`, which passes no hints.
   - **Impact**: (1) a wrong draft that fails CI if pasted. (2) a YouTube queue line can be refused as "no owner" though a pin exists; count not measured.
   - **Next action**: (1) return the bare Vimeo id and update the docstring and its test. (2) measure how many `youtube:` rows `has_owner()` misses, rewrite them to the bare 11-character id, and make `registry.match_shape_problem()` refuse the prefixed shape.
@@ -2542,6 +2543,14 @@ actionability sections above.
   it live mid-run.
 
 ## Roadmap & strategy `[IMPROVEMENT-ROUND]`
+
+### The large sign-up box promises limits that do not exist yet (found 2026-12-29, WO-2079) `[IMPROVEMENT-ROUND]`
+
+- **Issue**: the large box on the 3rd page of a visit (`archive/templates/base.html`, `#signupBox`) uses Ryan's copy: "more meetings per week for free" and "Follow up to 3 cities". The site has no weekly transcript limit for signed-out visitors and no cap on saved searches per account.
+- **Impact**: the box describes a trade (an account for more meetings) that a reader cannot see yet. Today an account adds saved items and alert emails only.
+- **Next action**: Ryan decides whether to build a weekly limit for signed-out readers and a 3-city cap, or to change the copy. GA's `welcome_bar` event (`variant` = `signup_box`) shows how the box converts in the meantime.
+- **Constraint**: a reading limit changes what anonymous visitors and search crawlers can see; check `Standing decisions` and the "nothing existing gets gated behind login" goal in `ACCOUNTS_PLAN.md` before building one.
+- **History**: built in WO-2079 (2026-12-29) from the mockup https://claude.ai/artifact/1nrnTNpB8u98HfWxdstT3H.
 
 ### Adapters drop signals that show a person captioned the meeting (found 2026-10-09, WO-1960) `[IMPROVEMENT-ROUND]`
 

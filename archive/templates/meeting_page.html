@@ -342,35 +342,22 @@
      expression). Same filter, same value. #}
   {% set iso_date = page.date|iso_date %}
   <main class="meeting-page">
-    {#- Welcome bar for signed-out visitors who arrive on a shared moment
-       (a link with t=). Hidden until archive/static/welcome_bar.js decides
-       to show it: signed out, arrived from another site, never dismissed.
+    {#- Welcome bar for signed-out visitors (archive/static/welcome_bar.js
+       decides when: at once for arrivals from another site, after 20 s or
+       a scroll for visitors already on the site; never when signed in).
        Email -> 6-digit code -> free Clerk account -> a saved search for
-       this jurisdiction, so the existing alert email does the rest. -#}
+       this jurisdiction, so the existing alert email does the rest.
+       Copy and look: Ryan, 2026-12-29 (cream sheet, navy button). -#}
     {% if CLERK_PUBLISHABLE_KEY and not active_account and page.jurisdiction %}
-    <section id="welcomeBar" class="welcome-bar" aria-label="Get alerts" hidden
+    {%- set _wb_place = page.jurisdiction_display.rsplit(', ', 1)[0] -%}
+    <section id="welcomeBar" class="welcome-bar" aria-label="Get free updates" hidden
       data-jurisdiction="{{ page.jurisdiction }}" data-jurisdiction-display="{{ page.jurisdiction_display }}">
+      <button type="button" class="signup-close" aria-label="Close">&times;</button>
       <div class="welcome-bar-text">
-        <p class="welcome-bar-lead">You followed a link to <span class="welcome-bar-time"></span> in this {{ page.jurisdiction_display }} meeting.</p>
-        <p class="welcome-bar-offer">Get an email when {{ page.jurisdiction_display }} posts a new meeting. Free.</p>
+        <p class="welcome-bar-lead">Get FREE updates about {% if page.meeting_body %}{{ _wb_place }} {{ page.meeting_body }}{% else %}{{ page.jurisdiction_display }} meetings{% endif %}</p>
+        <p class="welcome-bar-offer">An email each time a new {{ page.jurisdiction_display }} meeting is posted.</p>
       </div>
-      <form id="welcomeBarEmailForm" class="welcome-bar-form" novalidate>
-        <label for="welcomeBarEmail" class="visually-hidden">Email address</label>
-        <input type="email" id="welcomeBarEmail" autocomplete="email" placeholder="you@example.com" required>
-        <button type="submit" class="cassette-btn welcome-bar-submit"><span class="cassette-label">Email me</span></button>
-        <button type="button" class="link-button welcome-bar-dismiss">Not now</button>
-        <p class="welcome-bar-fine">We'll send a 6-digit code to confirm. No password.</p>
-      </form>
-      <form id="welcomeBarCodeForm" class="welcome-bar-form" novalidate hidden>
-        <label for="welcomeBarCode">Enter the 6-digit code we emailed you</label>
-        <input type="text" id="welcomeBarCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
-        <button type="submit" class="cassette-btn welcome-bar-submit"><span class="cassette-label">Confirm</span></button>
-        <button type="button" class="link-button welcome-bar-dismiss">Cancel</button>
-      </form>
-      <p id="welcomeBarStatus" class="welcome-bar-status" role="status"></p>
-      {#- Clerk's bot protection renders its challenge here when it needs
-          one during a custom sign-up flow. -#}
-      <div id="clerk-captcha"></div>
+      {% with signup_id = "welcomeBar", signup_button = "Get Updates" %}{% include "_signup_forms.html" %}{% endwith %}
     </section>
     {% endif %}
     <div class="meta">
@@ -423,8 +410,9 @@
     <div id="videoColumn" class="video-column">
       {% if page.video_url %}
       <div id="videoSection" class="video-section">
-        {% if not video_embedding_disabled %}
-        {#- Hidden when the embed is dead (video_embedding_disabled):
+        {% if not (video_embedding_disabled or drive_url) %}
+        {#- Hidden when there is no working player (video_embedding_disabled,
+           or a Google Drive file):
            wireSharedControls() -- the only thing that wires this
            button's click handler and live-updates its label -- is only
            called from a real player adapter's onReady, and no player is
@@ -442,8 +430,16 @@
           </span>
         </div>
         {% endif %}
-        <div id="videoWrapper" class="video-wrapper" data-video-url="{{ player_video_url }}" data-video-format="{{ page.video_format }}" data-embed-disabled="{{ 'true' if video_embedding_disabled else 'false' }}"{% if player_video_parts %} data-video-parts="{{ player_video_parts|tojson|forceescape }}"{% endif %}>
-          {% if page.video_format == "youtube" and video_embedding_disabled %}
+        <div id="videoWrapper" class="video-wrapper" data-video-url="{{ player_video_url }}" data-video-format="{{ page.video_format }}" data-embed-disabled="{{ 'true' if video_embedding_disabled or drive_url else 'false' }}"{% if player_video_parts %} data-video-parts="{{ player_video_parts|tojson|forceescape }}"{% endif %}>
+          {% if drive_url %}
+          {#- WO-2083: a browser refuses to play a Google Drive file on our
+             page (see drive_view_url()), so link to it. The resolver's page
+             shows the same note: player.js's renderDriveFallback(). #}
+          <div id="driveLinkContainer" class="youtube-player-container">
+            <p class="youtube-embed-disabled-note">This recording only plays on Google Drive. Open it there, then go to the time you want.</p>
+            <a href="{{ drive_url }}" target="_blank" rel="noopener noreferrer" class="watch-on-youtube-link">Open on Google Drive &#8599;</a>
+          </div>
+          {% elif page.video_format == "youtube" and video_embedding_disabled %}
           {#- WO-136: this channel disabled embedding outside YouTube
              (WO-135's EMBEDDING_DISABLED_VIDEO_WARNING marker in
              page.video_warnings) -- server-rendered here rather than
@@ -495,7 +491,7 @@
           <video id="meetingVideo" controls playsinline preload="{{ 'none' if player_video_parts else 'auto' }}" src="{{ player_video_url }}"></video>
           {% endif %}
         </div>
-        {% if player_video_parts %}
+        {% if player_video_parts and not drive_url %}
         {#- A meeting recorded as several files. meeting_page.js's
            createMultiPartAdapter() plays them in order and keeps this
            list in step with the part playing. Server-rendered so the
@@ -509,6 +505,7 @@
           </ol>
         </nav>
         {% endif %}
+        {% if not drive_url %}
         <div class="video-subtoolbar">
           {% if page.agenda_items or (active_version and active_version.segments) %}
           <button id="toggleAutoScrollBtn" class="btn btn-outline-secondary column-btn" title="Toggle auto-scroll">Auto-scroll: <span id="autoScrollState">Off</span></button>
@@ -517,6 +514,7 @@
              Wired by shared_static/meeting_tools.js. #}
           <button id="theaterModeBtn" type="button" class="btn btn-outline-secondary column-btn theater-mode-btn" aria-pressed="false" title="Show the video full width, with the transcript below it">Theater mode</button>
         </div>
+        {% endif %}
       </div>
       {% else %}
       {#- Real fix, 2026-08-10 (see BACKLOG_DONE.md) -- MeetingPage now has
@@ -805,7 +803,7 @@
       {% if active_version and active_version.transcript_warnings %}
       {{ active_version.transcript_warnings|warnings_html }}
       {% endif %}
-      {% if page.video_url and not video_embedding_disabled %}
+      {% if page.video_url and not (video_embedding_disabled or drive_url) %}
       <div class="no-transcript-timestamp">
         <p class="source-note no-transcript-hint">No transcript to click through, but you can still link to any moment. We're tracking the playhead below &mdash; it updates as the video plays.</p>
         <div id="noTranscriptTime" class="no-transcript-time">0:00</div>
@@ -823,6 +821,8 @@
          (wireSharedControls(), the only thing that wires it, never runs
          without a real player adapter). #}
       <p class="source-note">No transcript available for this meeting yet &mdash; watch it on YouTube in the meantime.</p>
+      {% elif drive_url %}
+      <p class="source-note">No transcript available for this meeting yet &mdash; open it on Google Drive in the meantime.</p>
       {% else %}
       <p class="source-note">No transcript available for this meeting.</p>
       {% endif %}

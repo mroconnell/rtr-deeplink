@@ -21,6 +21,232 @@ Guilderland NY, Maury County TN and Maury County Schools TN.
 
 **Not done.** ChampDS lines the feed dropped as `reject-dead` before this fix
 are not re-queued.
+## [Done 2026-12-29] WO-2083: WAV recordings on Google Drive resolve, and Drive pages link to Drive instead of a dead player
+
+**Why.** Howard Lake-Waverly-Winsted schools, MN (`us:sd:2700123`) keep board
+recordings in a Drive folder, eight of nine as WAV. The two tried failed with
+"resolve returned no video_url". The one MP3 passed.
+
+**Cause.** Two separate gaps.
+
+1. Drive labels a WAV `application/octet-stream`, its label for "some file". An
+   MP3 gets `audio/mpeg`. Our Drive link has no file extension, so nothing said
+   "audio" and `direct_file.py` refused it. It was not the virus-scan page.
+2. `.wav` was missing from the length check's list
+   (`queue_probe._DIRECT_FILE_EXTENSIONS`), so a resolved WAV was refused next.
+
+**What changed.** When Drive gives that label, the resolver reads the first 1 KB
+and accepts only a real media signature. WAV is now one it knows. `.wav` is on
+the length check's list.
+
+**Checked live, 2026-12-29, no ingest and nothing queued.**
+
+| File | Length check | Length |
+|---|---|---|
+| Howard Lake, Sept 14 2026 (Drive, 564 MB) | accept | 1,958 s |
+| Howard Lake, Aug 10 2026 (Drive, 999 MB) | accept | 3,469 s |
+| Annex SD 29, OR (Drive) | accept | 2,054 s |
+| Harper SD 66, OR (`edl.io`) | accept | 2,744 s |
+| Republic SD, WA (`thrillshare.com`) | accept | 4,643 s |
+| Santa Paula Unified, CA (Drive PDF) | refused | n/a |
+
+The four Santa Paula Drive files that failed with the same message are all PDFs
+(policy documents and forms). Refusing them was right.
+
+**Drive files never play on our pages.** Found while checking playback. Drive's
+download link answers with `Cross-Origin-Resource-Policy: same-site`, which
+tells a browser not to load the file on another website. A WAV, an MP3 and Rush
+City MN's live MP4 page all failed, so it is not about file type. Hiding the
+Referer did not help. Servers ignore that header, so transcripts are unaffected.
+
+Ryan's decision (2026-12-29): replace the dead player with a note and a link to
+the file on Drive. Both meeting pages do this for any Drive file
+(`drive_view_url()` in `archive/utils/video_formats.py`, `driveViewUrl()` in
+`app/static/player.js`). Controls that need a player (share at a time,
+auto-scroll, theater mode) are hidden. It needs no data change, so existing
+Drive pages change with the deploy. How many there are was not counted.
+
+**Needs.** A deploy of `rtr-deeplink`, `rtr-deeplink-archive` and both
+transcription workers, and a pull of the drip worktree. No migration.
+
+## [Done 2026-12-29] WO-2082: a video's own filing rule wins over its channel's rule
+
+**Why.** Some YouTube videos have a filing rule and sit on a channel that has
+one too. The rules were tried in alphabetical order, so a video id starting with
+a letter after "c" could lose to its channel ("channel=...").
+
+**What changed.** Channel rules are now tried after video rules. The rule for a
+Baltimore Board of Estimates video now uses `us:place:2404000`, the id every
+other Baltimore page and rule uses.
+
+**Limits.** Only new or refreshed pages use the rules. No page was refiled.
+
+## [Done 2026-12-29] WO-2080: transit agencies carry their Census number; SFMTA gets an ID
+
+**Why.** rtr-upcoming covers 13 transit agencies, and their recordings are not
+searched because its roster has no `gov_id` for them. Ryan asked for an ID tied
+to a list the US government recognizes.
+
+**What was compared.** Each federal list against the 13 agencies:
+
+| Federal list | Agencies found, of 13 |
+|---|---|
+| Census of Governments 2022 (`cog_units.csv`) | 12, all but SFMTA |
+| National Transit Database 2024 (Federal Transit Administration) | 10, not CCTA, Alameda CTC or SMCTA; SFMTA is listed as City and County of San Francisco |
+
+**Decision (Ryan).** Keep our `rtr:` IDs and store the Census number in
+`cog_id`. Do not put the number inside the ID: no Census promise was found that
+the number stays the same (the reason behind decision D3).
+
+**What changed.**
+
+- VTA, CCTA, MTC, SMART and AC Transit now have a `cog_id`. The other seven
+  agencies already had one.
+- SFMTA has its own ID with a blank `cog_id`, marked `part_of` San Francisco.
+  LADWP is handled the same way.
+- AC Transit had three IDs. The Archive's three meetings and the host pin use
+  `rtr:us:ca:alameda-county-transit`, so that one stays. The other two redirect
+  to it. Its name is now Alameda-Contra Costa Transit District.
+
+**Then every other transit agency (Ryan, same day).** The list came from the
+2026-12-29 coverage registry export (governments with an Archive page) plus the
+rows of our own registry.
+
+- Added to agencies we already had: LA Metro, CapMetro, DART, VIA, Utah Transit
+  Authority, Jefferson Transit, Chicago RTA. Also three planning bodies that
+  handle transport (SANDAG, SCAG, Humboldt County) and Five County, UT.
+- New rows: Metra, Metrolink (Southern California Regional Rail Authority),
+  LOSSAN Rail Corridor Agency and Cache Valley Transit District.
+- Pins: `octa.granicus.com` was pinned to Octa village, Ohio. It is now Orange
+  County Transportation Authority, California. Metra, Metrolink, Utah Transit
+  Authority and LOSSAN hosts had no pin and now have one.
+- Seven more duplicate ids redirect to the id in use. None had an Archive page.
+- Not in the Census list, so left blank: Marin Transit, Memphis, Eagle Valley,
+  San Juan County and Grand County (UT), El Metro (Laredo), state transport
+  departments and two Florida planning organizations.
+
+**Pages to move.** The 2026-12-29 page export confirms 10 pages with no
+government or the wrong one: Metra 2, Metrolink 2, Utah Transit 3, OCTA 2,
+LOSSAN 1. Ryan approved preparing them. They are rows in
+`reports/wrong_page_worklist.csv`. The recheck found two more (Memphis transit
+2485, Caltrain 6532), which Ryan approved the same day. After the Archive deploys, run
+`scripts/repair_wrong_pages.py` from its Render shell with `--only-ids`.
+
+**Limits.** No page is moved by this change. SFMTA meetings already filed under
+San Francisco stay there.
+
+## [Done 2026-12-29] WO-2081: rtr-upcoming can add a found recording to the Archive
+
+**Why.** The daily search for recordings of Bay Area meetings runs on Ol
+McClaude. Ryan wants it on Render. rtr-upcoming will find the videos itself, and
+this gives it a way to add one to the Archive.
+
+**What was built.** `POST /admin/archive-recording` takes one meeting page and
+the government's `gov_id`. It opens that page once and answers:
+
+| Answer | What it means |
+|---|---|
+| `archived` | The page is in the Archive: tier 1 with captions, tier 3 without |
+| `link` | The video is on YouTube or Vimeo. No page is made (WO-2054) |
+| `no_video` | Nothing plays yet, or the page could not be read. Try again later |
+| `refused` | The Archive would not file it under this government |
+| `failed` | The Archive did not answer |
+
+**No YouTube or Vimeo request.** `app/platforms/external_video.py` is a switch
+for one request at a time. While it is on, both adapters return the video with no
+captions, and no channel is searched. A reader who pastes a YouTube link at the
+same moment is not affected. `scripts/youtube_fetch_guard.py` could not be used,
+because it changes the whole service.
+
+**A Granicus video is added by a person, not by the search** (Ryan, 2026-12-29).
+rtr-upcoming links to `/?add=<meeting URL>`. The home page fills in the box and
+does nothing more until someone presses Look Up.
+
+**Tested** with stand-ins for the site and the Archive
+(`tests/test_archive_recording.py`). It has not run against a live meeting page.
+
+**Known limit.** It does not notice when the Archive already holds the same
+meeting under a different address. The search on Ol McClaude does.
+## [Done 2026-12-29] WO-2079: three New York meetings filed under the wrong government
+
+**Why.** Three videos queued by WO-171 were filed under the town, village or
+city whose name the channel shares.
+
+| Page | Was filed under | Belongs to |
+|---|---|---|
+| 16356 | Eden town | Eden Central School District |
+| 16341 | New Paltz village | SUNY New Paltz (college council) |
+| 16337 | Kingston city | Kingston town |
+
+**What changed.** The video rules now name the right owner. The Eden Central and
+SUNY New Paltz channel rules moved with them. The rule tying @TheKingstonNews to
+the city is removed: it is a news channel. SUNY New Paltz is added as a
+government. Pages 16337 and 16356 are refiled. 16341 needs an Archive deploy
+first, so the new id exists.
+
+## [Done 2026-12-29] WO-2078: a school channel may use the short form of its district's name
+
+**Why.** The leads lane wanted every word of the official name in the channel's
+name. "Redondo Beach USD" was rejected for Redondo Beach Unified School
+District.
+
+**What was compared.** 596 YouTube channels the Archive already files under a US
+school district, against the district's official name:
+
+| Channel's name | Count of 596 |
+|---|---|
+| Recognised by the old rule | 317 |
+| Also recognised by the new rule | 71 |
+| Still not recognised (initials, nicknames, TV stations) | 208 |
+
+**What changed.** `channel_uses_short_school_name()` accepts the district's place
+name followed by a school word ("Gary Schools") or by the letters its own name
+gives ("USD", "ISD", "CSD"). The place name alone is not enough. When districts
+in one state share the place name, only letters that fit one of them count. The
+owner guard (WO-2063) still runs after it. For towns, accents, "St."/"Saint",
+"charter" and "parish" no longer block a match.
+
+**Check for wrong matches.** Each of the 596 channels was compared with the other
+districts in its state: the new rule matched none of them wrongly. It also
+accepted none of the leads removed on 2026-12-28 for a wrong owner.
+
+**Retries.** 233 districts with a rejected lead now match. 149 of them are added
+to `scripts/youtube_leads_retry.csv`. The rest are on that list already, on hold,
+or taken off the lead list.
+
+**Limits.** The check used channel addresses (`@RedondoBeachUSD`), since the
+display name the drip reads is not stored. Initials alone ("GUSD") still go to a
+person: Glendora and Glendale both fit. Two districts in different states can
+share a short name, as they can share a full one. No YouTube request was made.
+
+## [Done 2026-12-29] WO-2076: YouTube leads without a government name are no longer rejected for it
+
+**Why.** The leads lane had rejected 3,608 leads as "no clear name match and no
+site linkage". 728 governments among them had no page and a lead row with no
+government name.
+
+**Cause.** `process_row()` used the id when the name was blank. No channel is
+called "us:sd:0600032", so the name check could not pass.
+
+**What changed.** A blank name is now filled from the registry by `gov_id`. The
+name check and the owner guard (WO-2063) are the same as before.
+
+**The 728** (`reports/wo2076_blank_name_leads/governments.csv`):
+
+| What happens | Count of 728 |
+|---|---|
+| Read again (added to `scripts/youtube_leads_retry.csv`) | 683 |
+| Left out: on hold, listed for two or more governments | 23 |
+| Left out: taken off the lead list | 19 |
+| Left out: already on the retry list | 2 |
+| Left out: the Manitoba province's own channel | 1 |
+
+The 203 whose address contains the government's name are first.
+
+**Limits.** No YouTube request was made, so how many give a page is not known.
+Every word of the official name must still be in the channel name, so a
+channel called "Redondo Beach USD" is still sent to a person unless the
+meeting's title names the district.
 
 ## [Done 2026-12-29] WO-2075: 15 CivicMedia pages open again, and 15 checked dates stored
 
@@ -73731,3 +73957,23 @@ All 9 recordings that have a transcript and could be read (5 in an earlier pass,
 **Not done.** Existing silent pages are not marked in bulk; each is marked when it is next tried. A visitor who asked for a silent recording still gets the ordinary "ready" email with an empty excerpt, as before.
 
 **Tests.** `tests/test_silent_recording_check.py`.
+
+## [Done 2026-12-29] WO-2075: a new page missing from the backlog read waits for its gov_id instead of being judged with none
+
+Built and tested. Script-only: the drip picks it up when it self-updates from `main`. No deploy, no migration.
+
+**Why.** `scripts/fetch_youtube_transcripts.py` looks up a YouTube page's `gov_id` in a cached `/internal/transcription-backlog` read. A slug missing from the cache caused a re-read only after 15 minutes. The drip's feed lane makes a page, and its captions lane checks it about 4 minutes later. So a new slug came back as "no gov_id", a Quebec page's French track was rejected "(gov_id=None)", and the page went to Whisper (cap 6 a day). Real case: carignan-qc-2026-08-05-s-ance-du-conseil-5-ao-t-2026, fed 15:36:19 on 2026-12-28 with `ca:csd:2457010` in `fed_pages.csv`, rejected at 15:39:49.
+
+| Result, all drip logs to 2026-12-28 | Count of 41 pages |
+|---|---|
+| Whispered needlessly | 5 |
+| Sat in the audio queue (moved back to captions by hand 2026-12-28) | 36 |
+
+**What changed.**
+- A slug missing from the cache re-reads the backlog at most once a minute (`GOV_ID_MISS_REFRESH_SECONDS = 60`, was 15 minutes).
+- Still missing: use the `gov_id` the Archive gave the page when the feed lane made it. The drip keeps it in state as `fed_gov_ids` (the same value `fed_pages.csv` records, kept in memory rather than re-reading the CSV; newest 500 only).
+- Still nothing: `page_gov_id()` raises `GovIdPending`, `process_one()` returns status `deferred` before any YouTube request, and the captions lane holds the page for a later turn. No strike, no `captions_done`, no "skipped" record. The lane moves on to the next page in the same turn.
+- The wait is capped: `GOV_ID_WAIT_MAX_SECONDS` (6 hours) after the first miss, kept in drip state as `captions_gov_wait`, the page is judged with no gov_id as before.
+- A slug the backlog lists with a null `gov_id` is truly unknown, as before. The backlog read still wins over the feed lane's value.
+
+**Tests.** `tests/test_youtube_drip_wo2075.py` and the WO-2075 tests in `tests/test_fetch_youtube_transcripts.py`. Synthetic, modelled on the Carignan case.

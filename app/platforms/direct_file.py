@@ -168,6 +168,17 @@ GET also reads the first bytes and accepts a real container signature
 Only the first 1 KB is ever read, even if a host ignores `Range` and
 starts sending the whole file.
 
+Google Drive's generic label on a real recording (WO-2083, 2026-12-29)
+----------------------------------------------------------------------
+Drive answers HEAD on a `.wav` with 200 and `Content-Type:
+application/octet-stream` (Howard Lake-Waverly-Winsted schools, MN: two
+board meetings, 564 MB and 999 MB), while an `.mp3` in the same folder
+gets `audio/mpeg`. The Drive download URL has no extension, so nothing
+else said "audio" and the file was refused. Drive labels an ordinary PDF
+octet-stream too (four Santa Paula Unified, CA policy documents), so the
+label alone proves nothing: for a Drive file it now triggers the same 1 KB
+ranged GET as above, and only a real media signature is accepted.
+
 iSiLIVE files and their caption file (WO-1155, 2026-09-28)
 ----------------------------------------------------------
 iSiLIVE (ISI Live) hosts meeting video for eScribe customers and others.
@@ -634,6 +645,7 @@ def _media_format(media_url: str, content_type: Optional[str]) -> str:
             "mp4": "m4a",
             "wav": "wav",
             "x-wav": "wav",
+            "vnd.wave": "wav",
             "ogg": "ogg",
         }.get(subtype, "audio")
     return "mp4"
@@ -967,13 +979,17 @@ def _laserfiche_sibling_caption_url(url: str) -> Optional[str]:
 
 
 def _classify_laserfiche_media(chunk: bytes) -> Optional[str]:
-    """`"video"`/`"m4a"`/`"mp3"` from the first bytes of a Laserfiche
-    WebLink download, or `None` when nothing recognized matched -- see
+    """`"video"`/`"m4a"`/`"mp3"`/`"wav"` from the first bytes of a
+    download (Laserfiche WebLink first, now also Dropbox and Drive), or `None` when nothing recognized matched -- see
     module docstring's "Audio-only Laserfiche" section (WO-317) for the
     two real confirmed sources (Ramsey city, MN; Deschutes County, OR)
     this extends the original video-only check to cover."""
     if chunk.startswith(b"ID3") or chunk.startswith(_MP3_FRAME_SYNC_PREFIXES):
         return "mp3"
+    # WO-2083: a RIFF file is a WAV only when bytes 8-11 say WAVE (RIFF also
+    # holds AVI and WebP). Confirmed on two real Drive recordings.
+    if chunk[:4] == b"RIFF" and chunk[8:12] == b"WAVE":
+        return "wav"
     if any(marker in chunk for marker in _VIDEO_MAGIC_MARKERS):
         return "m4a" if _M4A_BRAND_MARKER in chunk else "video"
     return None
@@ -1064,6 +1080,10 @@ class DirectFileAssetFinder(AssetFinder):
                 source_url=url,
                 video_warnings=[f"direct_file: {DRIVE_NOT_FOUND_WARNING}"],
             )
+        if content_type == _OCTET_STREAM_CONTENT_TYPE and is_drive_file_url(media_url):
+            # WO-2083 (module docstring): Drive's generic label covers both
+            # recordings and PDFs, so look at the file's first bytes.
+            _, media_kind, _ = await self._ranged_get_probe(media_url)
         is_media_content_type = bool(
             content_type and content_type.startswith(("video/", "audio/"))
         )
@@ -1100,7 +1120,7 @@ class DirectFileAssetFinder(AssetFinder):
             video_url=media_url,
             video_format=(
                 media_kind
-                if media_kind in ("mp3", "m4a")
+                if media_kind in ("mp3", "m4a", "wav")
                 else _media_format(media_url, content_type)
             ),
         )

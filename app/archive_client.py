@@ -221,6 +221,34 @@ async def push(payload: dict[str, Any], input_url_normalized: str) -> bool:
         return False
 
 
+async def ingest(
+    payload: dict[str, Any], input_url_normalized: str
+) -> tuple[Optional[int], dict]:
+    """`push()` for a caller that needs the Archive's answer: (HTTP status,
+    JSON body). The status is None when the Archive is not configured or did
+    not answer. A 400 or 409 is an answer, not a failure: the Archive would
+    not file the page under the `gov_id` sent (see IngestRequest.gov_id)."""
+    base = _base_url()
+    if not base:
+        return None, {}
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.post(
+                f"{base}/internal/ingest",
+                json={**payload, "input_url_normalized": input_url_normalized},
+                headers=_headers(),
+                timeout=PUSH_TIMEOUT,
+            ) as response:
+                try:
+                    body = await response.json(content_type=None)
+                except ValueError:
+                    body = {}
+                return response.status, body if isinstance(body, dict) else {}
+    except Exception:
+        logger.exception("Archive ingest request failed.")
+        return None, {}
+
+
 async def request_transcription_job(
     *,
     payload: dict[str, Any],

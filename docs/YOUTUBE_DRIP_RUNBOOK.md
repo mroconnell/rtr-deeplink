@@ -605,6 +605,10 @@ edit and the drip need not stop.
   `gov_id|read_url`. Results are in `leads_results.jsonl` with `"retry": true`.
 - To read a lead again, add a line with a `read_url` not listed for that
   government yet.
+- A lead with no `government` is judged by the registry's name for its `gov_id`
+  (WO-2076).
+- A school channel may use its place name plus "USD", "ISD", "Schools" and the
+  like (WO-2078, `channel_uses_short_school_name()`).
 
 ## Leads lane: where the identity guard reads (WO-1178)
 
