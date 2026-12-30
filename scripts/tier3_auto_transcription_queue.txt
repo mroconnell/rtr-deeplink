@@ -56,3 +56,7 @@ https://4.files.edl.io/0e0f/09/14/26/160427-4073bd67-202f-4196-bcf5-f2bb3eafcd4b
 https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1440/Rsd/d2d0b748-91d1-4b5e-a7b5-afecdacfd23a/Sep-24-25_SB_Meeting.wav?disposition=inline	https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1440/Rsd/d2d0b748-91d1-4b5e-a7b5-afecdacfd23a/Sep-24-25_SB_Meeting.wav?disposition=inline	us:sd:5307260	School Board Meeting	2025-09-24	School Board
 https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
 https://drive.google.com/file/d/16_z-vibq61vUTAkkPHnLZORyBov4hAec/view	https://www.hlww.k12.mn.us/district/board/board-agendas-minutes-and-audio-files	us:sd:2700123	School Board Meeting	2026-09-14	School Board
+https://vimeo.com/1124043201	https://www.cityofsebastopol.gov/events/city-council-meeting-december-1-2026/	us:place:0670770	City Council Meeting December 1, 2026	2026-12-01	City Council
+https://vimeo.com/1124042940	https://www.cityofsebastopol.gov/events/city-council-meeting-november-17-2026/	us:place:0670770	City Council Meeting November 17, 2026	2026-11-17	City Council
+https://vimeo.com/1124041730	https://www.cityofsebastopol.gov/events/city-council-meeting-october-20-2026/	us:place:0670770	City Council Meeting October 20, 2026	2026-10-20	City Council
+https://vimeo.com/1124040358	https://www.cityofsebastopol.gov/events/city-council-meeting-october-6-2026/	us:place:0670770	City Council Meeting October 6, 2026	2026-10-06	City Council
