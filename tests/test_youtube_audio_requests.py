@@ -275,3 +275,96 @@ def test_check_feasibility_keeps_its_per_ip_rate_limit(monkeypatch):
     app.main.limiter.reset()
     assert codes[:5] == [200] * 5
     assert codes[5] == 429
+
+
+# --- WO-2091: Vimeo meetings are recorded for the drip Mac too -------------
+
+
+def _vimeo_payload(video_id: str, url: str, **kw):
+    return {
+        **_payload(video_id, url, platform="vimeo", **kw),
+        "external_id": f"vimeo:{video_id}",
+        "video_url": f"https://player.vimeo.com/video/{video_id}",
+        "video_format": "vimeo",
+    }
+
+
+async def test_vimeo_request_is_recorded_and_listed_apart_from_youtube():
+    url = "https://example.gov/meetings/vimeo-1"
+    await crud.ingest_resolution(_vimeo_payload("1223360001", url), url)
+
+    first = await crud.record_youtube_audio_request(url_normalized=url)
+    again = await crud.record_youtube_audio_request(url_normalized=url)
+    assert first == {"youtube": False, "vimeo": True, "recorded": True, "new": True}
+    assert again["recorded"] and not again["new"]
+
+    listed = archive_client.get(
+        "/internal/youtube-audio-requests?kind=vimeo", headers=AUTH
+    ).json()["pages"]
+    mine = [p for p in listed if p["source_url_normalized"].endswith("vimeo-1")]
+    assert len(mine) == 1
+    assert mine[0]["video_format"] == "vimeo" and mine[0]["request_count"] == 2
+    assert mine[0]["captions_tried"] is False
+    assert "vimeo:1223360001" not in await _open_slugs()
+
+
+async def test_vimeo_page_with_a_transcript_is_not_recorded():
+    url = "https://example.gov/meetings/vimeo-2"
+    words = "the council approved the minutes of the last regular meeting"
+    segments = [
+        {"start": i * 5.0, "end": i * 5.0 + 5, "text": f"{words} {i}"}
+        for i in range(40)
+    ]
+    await crud.ingest_resolution(
+        _vimeo_payload("1223360002", url, segments=segments), url
+    )
+    got = await crud.record_youtube_audio_request(url_normalized=url)
+    assert got["vimeo"] is True and got["reason"] == "already_transcribed"
+
+
+def test_vimeo_click_is_noted_without_a_vimeo_request(resolver):
+    client, calls, fake = resolver
+    fake.answer = {"youtube": False, "vimeo": True, "recorded": True, "new": True}
+    body = _check(client, "https://vimeo.com/1223360003").json()
+    assert body["queued"] is True and "on Vimeo" in body["message"]
+    assert calls[0][1] == "vimeo:1223360003"
+
+
+def _resolver_finds(monkeypatch, video_url, video_format):
+    from app.platforms.models import ResolvedMeeting
+
+    class _Finder:
+        async def resolve(self, url):
+            return ResolvedMeeting(
+                platform="civicplus",
+                source_url=url,
+                video_url=video_url,
+                video_format=video_format,
+            )
+
+    async def _no_probe(*a, **k):
+        raise AssertionError("probed a video this server must not fetch")
+
+    monkeypatch.setattr(app.main, "get_finder", lambda platform: _Finder())
+    monkeypatch.setattr(app.main, "_probe_meeting_duration", _no_probe)
+
+
+def test_viebit_click_is_refused_without_a_probe(resolver, monkeypatch):
+    client, _, fake = resolver
+    fake.answer = {"youtube": False, "recorded": False, "new": False}
+    _resolver_finds(monkeypatch, "https://a.viebit.com/embed/vod?v=1", "viebit")
+    body = _check(client, "https://example.granicus.com/player/clip/9990003").json()
+    assert body["ok"] is False and "Viebit" in body["message"]
+
+
+def test_submit_never_probes_or_queues_a_vimeo_video(resolver, monkeypatch):
+    client, _, _ = resolver
+    _resolver_finds(monkeypatch, "https://player.vimeo.com/video/1223360004", "vimeo")
+    r = client.post(
+        "/api/transcription/submit",
+        json={
+            "url": "https://example.granicus.com/player/clip/9990004",
+            "email": "reader@example.com",
+        },
+    )
+    assert r.status_code == 400 and r.json()["error"] == "infeasible"

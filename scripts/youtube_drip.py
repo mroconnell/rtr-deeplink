@@ -31,9 +31,9 @@ the daily launchd burst was blocked within 9-38 pages every morning):
             because YouTube blocked this office's address after three
             downloads in a row on 2026-09-09. WO-1969: readers' "Request
             Transcript from Audio" presses on YouTube meetings
-            (GET /internal/youtube-audio-requests) go first, but take at
-            most AUDIO_REQUEST_SLOTS_PER_DAY (1) of the daily downloads;
-            see pick_audio_page().
+            (GET /internal/youtube-audio-requests) go first, and since
+            WO-2091 may take every one of the daily downloads; see
+            pick_audio_page().
   resting   (WO-2048) Archive pages resting after failed Render jobs, on
             hosts no other lane owns -> local Whisper via
             transcribe_backlog_locally.process_one(), one job at a time,
@@ -398,11 +398,6 @@ AUDIO_JOB_TIMEOUT_SECONDS = 4 * 3600.0
 TURN_STALL_LIMIT_SECONDS = 90 * 60.0
 TURN_WATCHDOG_EVERY_SECONDS = 60.0
 AUDIO_DOWNLOADS_PER_DAY = 3
-# WO-1969 (Ryan, 2026-10-16): at most this many of the daily audio downloads
-# go to readers' "Request Transcript from Audio" presses
-# (GET /internal/youtube-audio-requests), taken ahead of the backlog. The
-# total stays AUDIO_DOWNLOADS_PER_DAY; this is a share of it, not extra.
-AUDIO_REQUEST_SLOTS_PER_DAY = 1
 # How long the audio lane trusts its last read of the request list.
 AUDIO_REQUESTS_CACHE_SECONDS = 900.0
 # WO-1168: how long the direct lane trusts its own cached backlog count
@@ -2027,8 +2022,14 @@ class Drip:
         self._wait_notes: Dict[str, str] = {}
         self._last_wait_line: Optional[str] = None
         self.audio_job_timeout = AUDIO_JOB_TIMEOUT_SECONDS
-        self.audio_request_slots = AUDIO_REQUEST_SLOTS_PER_DAY
+        # WO-2091 (Ryan, 2026-12-31): "reader requests ahead of our backlog".
+        # Requests (WO-1969) may take every one of the day's downloads; it
+        # was one. The day's total is unchanged.
+        self.audio_request_slots = self.audio_per_day
         self._audio_requests_cache: Optional[Tuple[float, List[dict]]] = None
+        # WO-2091: the same for Vimeo meetings, and the slugs in it.
+        self._vimeo_requests_cache: Optional[Tuple[float, List[dict]]] = None
+        self._vimeo_requested: set = set()
         # WO-2047: set when new code waits for a restart. No new Whisper job
         # starts, so the running one ends and the drip reaches a safe point.
         self.hold_new_jobs = False
@@ -2281,8 +2282,11 @@ class Drip:
         pages = [
             p for p in wanted if not self.state.is_deferred(f"vimeo|{p.get('slug')}")
         ]
+        requested = [p["slug"] for p in await self._vimeo_requests(session)]
         page = pick_caption_page(
-            pages, self.state.data["vimeo_done"], self.state.data["prefer"]
+            pages,
+            self.state.data["vimeo_done"],
+            requested + self.state.data["prefer"],
         )
         if page is None:
             self._wait_notes["vimeo"] = vimeo_wait_note(
@@ -2508,6 +2512,10 @@ class Drip:
                 f"{len(queue)} queued, daily cap of {cap} used (resets at midnight)"
             )
             return False, None
+        requests = await self._vimeo_requests(session)
+        if requests:
+            self._queue_vimeo_requests(requests)
+            queue = d["vimeo_audio_queue"]
         next_at = float(d.get("vimeo_next_turn_at") or 0)
         if queue and next_at > now:
             self._wait_notes["vimeo-audio"] = (
@@ -2993,7 +3001,7 @@ class Drip:
     def _covered_by(self, coverage: Dict[str, List[str]], gov: str, slug: str) -> str:
         # WO-2089: a depth government is never "covered"; its pages are
         # still queued one at a time (the held rule below is unchanged).
-        if gov in self._depth_gov_ids():
+        if gov in self._depth_gov_ids() or slug in self._vimeo_requested:
             return ""
         return next((s for s in coverage.get(gov, []) if s != slug), "")
 
@@ -3027,7 +3035,7 @@ class Drip:
             other = next(
                 (p["slug"] for p in queue if self._real_gov_id(p) == gov), None
             )
-            if other:
+            if other and slug not in self._vimeo_requested:
                 held.append(item)
                 return f"held: /m/{other} of the same government is queued"
         queue.append(item)
@@ -3064,7 +3072,7 @@ class Drip:
                     gov,
                     by,
                 )
-            elif gov and gov in queued_govs:
+            elif gov and gov in queued_govs and slug not in self._vimeo_requested:
                 held.append(p)
                 logger.info(
                     "vimeo-audio HELD     %s -- /m/%s of the same government is queued",
@@ -4009,20 +4017,75 @@ class Drip:
         cached = self._audio_requests_cache
         if cached is not None and now - cached[0] < AUDIO_REQUESTS_CACHE_SECONDS:
             return cached[1]
+        pages = await self._read_requests(session, "youtube")
+        self._audio_requests_cache = (now, pages)
+        return pages
+
+    async def _vimeo_requests(self, session: aiohttp.ClientSession) -> List[dict]:
+        """WO-2091: _audio_requests() for Vimeo meetings. A reader asked for
+        these, so they go before both Vimeo lanes' own pages, and the
+        "government already covered" and "one page per government" rules do
+        not apply to them (_vimeo_requested)."""
+        now = time.time()
+        cached = self._vimeo_requests_cache
+        if cached is not None and now - cached[0] < AUDIO_REQUESTS_CACHE_SECONDS:
+            return cached[1]
+        # An Archive without kind=vimeo answers with the YouTube list.
+        pages = [
+            p
+            for p in await self._read_requests(session, "vimeo")
+            if p.get("video_format") == "vimeo" and p.get("slug")
+        ]
+        self._vimeo_requests_cache = (now, pages)
+        self._vimeo_requested = {p["slug"] for p in pages}
+        return pages
+
+    def _queue_vimeo_requests(self, requests: List[dict]) -> None:
+        """Puts a requested page whose captions were already tried at the
+        front of the Vimeo Whisper queue, also when it was held or dropped
+        for its government. Whisper still gets each page once."""
+        d = self.state.data
+        queue = d.setdefault("vimeo_audio_queue", [])
+        held = d.setdefault("vimeo_audio_held", [])
+        whisper_done = d.setdefault("vimeo_audio_done", {})
+        front: List[dict] = []
+        for p in requests:
+            slug = p["slug"]
+            tried = d["vimeo_done"].get(slug)
+            if slug in whisper_done or tried in ("ingested", "robots_disallowed"):
+                continue
+            queued = next((q for q in queue + held if q.get("slug") == slug), None)
+            if queued is None:
+                if not (tried or p.get("captions_tried")):
+                    continue  # the caption lane takes it first
+                queued = vimeo_audio_item(p)
+                logger.info("vimeo-audio QUEUED   %s -- a reader asked for it", slug)
+            front.append(queued)
+        moved = {p["slug"] for p in front}
+        d["vimeo_audio_queue"] = front + [
+            p for p in queue if p.get("slug") not in moved
+        ]
+        d["vimeo_audio_held"] = [p for p in held if p.get("slug") not in moved]
+        for slug in moved:
+            (d.get("vimeo_audio_dropped") or {}).pop(slug, None)
+
+    async def _read_requests(
+        self, session: aiohttp.ClientSession, kind: str
+    ) -> List[dict]:
         pages: List[dict] = []
         try:
             from scripts import fetch_youtube_transcripts as fetch
 
             async with session.get(
                 f"{fetch._base_url()}/internal/youtube-audio-requests",
+                params={"kind": kind},
                 headers=fetch._headers(),
                 timeout=aiohttp.ClientTimeout(total=60),
             ) as r:
                 r.raise_for_status()
                 pages = (await r.json()).get("pages") or []
         except Exception as e:
-            logger.warning("audio requests: could not read the list: %s", e)
-        self._audio_requests_cache = (now, pages)
+            logger.warning("%s requests: could not read the list: %s", kind, e)
         return pages
 
     def _retry_skips(self) -> Callable[[str, str], bool]:

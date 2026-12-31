@@ -1499,8 +1499,11 @@ number of concurrent worker processes.
    It records the press in the Archive (`POST /internal/youtube-audio-requests`,
    one row per video, repeats counted) and tells the reader it is noted,
    with no date. The drip Mac's audio lane (`scripts/youtube_drip.py`)
-   reads the open requests and takes one a day ahead of its backlog; see
-   `docs/YOUTUBE_DRIP_RUNBOOK.md`.
+   reads the open requests and takes them ahead of its backlog; see
+   `docs/YOUTUBE_DRIP_RUNBOOK.md`. **A Vimeo-hosted meeting is recorded the
+   same way (WO-2091)**, for the drip Mac's Vimeo lanes.
+   `app/platforms/lanes.py` is the one list of which machine may fetch which
+   video; the click, the tier-3 feed and the Render worker all read it.
 2. **Submit** (`POST /api/transcription/submit`) — re-runs the entire
    feasibility check server-side (never trusts a client-supplied "it
    passed" flag) and asks the Archive to create a job

@@ -1143,7 +1143,12 @@ async def _probe_direct_file(
             f"{DRIVE_RETRY_MARKER}: {drive_first_bytes} but "
             "ffprobe could not read a duration"
             if drive
-            else "ffprobe could not read a duration from the media file",
+            else "ffprobe could not read a duration from the media file"
+            + (
+                f" ({probe_error})"
+                if (probe_error := media_probe.last_probe_error(video_url))
+                else ""
+            ),
         )
 
     return _finish(url, platform, method, duration, date, size_bytes, start)

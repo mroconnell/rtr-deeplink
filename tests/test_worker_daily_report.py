@@ -188,7 +188,9 @@ async def test_send_worker_daily_report_route_sends_and_advances_snapshot(monkey
 
     calls = []
 
-    async def _fake_send(to, *, summary, previous, failures=None, completions=None):
+    async def _fake_send(
+        to, *, summary, previous, failures=None, alarms=None, completions=None
+    ):
         calls.append(
             {
                 "to": to,
@@ -405,7 +407,7 @@ async def test_failed_send_leaves_the_snapshot_untouched(monkeypatch):
     before = await crud.read_worker_report_snapshot()
 
     async def _fake_send_failing(
-        to, *, summary, previous, failures=None, completions=None
+        to, *, summary, previous, failures=None, alarms=None, completions=None
     ):
         return False
 
@@ -435,7 +437,9 @@ async def test_successful_send_does_advance_the_snapshot(monkeypatch):
     )
     before = await crud.read_worker_report_snapshot()
 
-    async def _fake_send_ok(to, *, summary, previous, failures=None, completions=None):
+    async def _fake_send_ok(
+        to, *, summary, previous, failures=None, alarms=None, completions=None
+    ):
         return True
 
     monkeypatch.setattr(
@@ -464,7 +468,7 @@ async def test_the_delta_survives_a_failed_send_and_lands_on_the_next_one(monkey
     seen = []
 
     async def _fail_then_succeed(
-        to, *, summary, previous, failures=None, completions=None
+        to, *, summary, previous, failures=None, alarms=None, completions=None
     ):
         seen.append(previous)
         return len(seen) > 1  # first call fails, second succeeds

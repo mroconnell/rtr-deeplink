@@ -141,10 +141,12 @@ Standing decisions — do NOT re-raise  (25)
   `[LATER]` Prompt injection isn't a live product risk today, but the…
   `[LATER]` If a Content-Security-Policy is ever added, it must allow…
 
-Ship next — root cause known, fix settled `[JUST-DO-IT]`  (3)
+Ship next — root cause known, fix settled `[JUST-DO-IT]`  (5)
   Coverage registry: per-state view and other dashboard additions…
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
+  Site audit: check new meetings and transcripts on a schedule…
+  Remember the piece size that worked for a slow video host…
 
 Needs a human — dashboard, prod, or product call `[HUMAN]`  (47)
   [HUMAN] Meeting Finder keeps a find when its owner check says "cannot…
@@ -964,6 +966,22 @@ sync. History: `BACKLOG_DONE.md` `[Done 2026-08-22]`.
 - **Next action**: **Claimed 2026-10-16** (office Mac, WO-1965 / PR #2083): the probe runs from the office Mac after the deploy. Run `scripts/probe_granicus_view_ids.py` from the Mac (the cloud gets a 403 from granicus.com): first a dry run on the 274 no-feed hosts from the 2026-10-07 check, then again with `--write`, and commit the new rows.
 - **Constraint**: ids 1-6 are not enough (11 of 25 feeds only at 44-50; Alexandria at 29 and 57), so the script probes 1-60. `ViewPublisher.php` without a view_id is gated on purpose. A row proves the host serves the feed, not who owns the host: confirm an owner by hand before pinning or subscribing.
 - **History**: WO-1965 (stored map, loader, probe script); `meeting_finder/listing.py` WO-1030 comment; `~/Documents/rtr-findmeeting/data/granicus_norss_rss_check_2026-10-07/`; findmeeting PR 73.
+
+### Site audit: check new meetings and transcripts on a schedule `[IMPROVEMENT-ROUND]`
+
+- **Issue**: nothing looks back at what was published. A finished job can leave a poor transcript, and a video that is not a public meeting can be listed. These are separate from failed jobs (WO-2091).
+- **Impact**: readers and search engines see them. About 7 finished pages had a poor transcript with no recorded cause on 2026-12-31; off-mission videos are not counted.
+- **Next action**: a periodic report (weekly was suggested) that lists pages for a person to look at. Ryan's checks: transcript very short; garbled; language wrongly identified; unusual characters; transcript length does not roughly match the meeting length. Also: off mission (not a public meeting), and one retry with a larger model on a sample before calling a recording bad.
+- **Constraint**: the report flags, a person decides. For a doubtful video a visitor adds, Ryan's rule is to show it to them right away but keep it out of search and the public lists until someone approves it. Meeting pages have no such hide setting today.
+- **History**: Ryan, 2026-12-31, thread "Unclog stuck transcription queues".
+
+### Remember the piece size that worked for a slow video host `[JUST-DO-IT]`
+
+- **Issue**: the worker splits a timed-out piece of audio down to 60 seconds, but starts again at full size on the next piece and the next meeting.
+- **Impact**: slow hosts (Sandown NH, Northbridge MA, Peabody MA, measured 2026-12-31) spend most of their time on timeouts. They are the "Too slow" label in WO-2091.
+- **Next action**: keep the last size that worked, per host, and start there.
+- **Constraint**: change `worker/main.py` and `scripts/transcribe_backlog_locally.py` together (shared code in `media_probe.py`).
+- **History**: left out of WO-2091 on purpose.
 
 ## Needs a human — dashboard, prod, or product call `[HUMAN]`
 

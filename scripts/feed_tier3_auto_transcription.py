@@ -139,6 +139,16 @@ from app.platforms.direct_file import (  # noqa: E402
     DRIVE_NOT_FOUND_WARNING,
     is_drive_file_url,
 )
+from app.platforms.failure_labels import (  # noqa: E402
+    NOT_POSTED,
+    TOO_SLOW,
+    TRY_LATER,
+    UNKNOWN,
+    VIDEO_GONE,
+    label_of,
+    retry_wait,
+    tries_used_up,
+)
 from app.platforms.media_probe import transcription_media_url  # noqa: E402
 from app.utils.url_normalize import normalize_url  # noqa: E402
 from scripts.bulk_ingest import (  # noqa: E402
@@ -610,8 +620,62 @@ async def _push_if_has_video(
     return f"[OK] {url} -> {page_url or '(no url in response)'}{override_note}"
 
 
+# WO-2091: tags of a line that stayed in the queue because it may work later.
+# A run of them in the feed log is that line's list of failed tries.
+TRY_AGAIN_TAG = "TRY-AGAIN"
+_KEPT_TAGS = frozenset({TRY_AGAIN_TAG, "NOT-REACHABLE-FROM-GITHUB", "RETRY-LATER"})
+_COULD_NOT_READ = "could not read a duration"
+
+
+def read_tries(log_path: Path) -> dict[str, tuple[int, datetime, str]]:
+    """{url: (failed tries in a row, time of the last one, its label)} for
+    every URL whose newest feed-log row kept it in the queue."""
+    tries: dict[str, tuple[int, datetime, str]] = {}
+    if not log_path.exists():
+        return tries
+    with log_path.open(newline="", encoding="utf-8") as f:
+        # Two branches' rows can merge out of order (merge=union).
+        rows = sorted(csv.DictReader(f), key=lambda row: row.get("timestamp") or "")
+    for row in rows:
+        url = row.get("url") or ""
+        if row.get("tag") not in _KEPT_TAGS:
+            tries.pop(url, None)
+            continue
+        try:
+            at = datetime.fromisoformat(row["timestamp"])
+        except ValueError:
+            continue
+        n = tries[url][0] if url in tries else 0
+        tries[url] = (n + 1, at, label_of(row.get("detail")))
+    return tries
+
+
+def is_due(tried: Optional[tuple[int, datetime, str]], now: datetime) -> bool:
+    """False while a line waits out its label's days (failure_labels.py)."""
+    return tried is None or now >= tried[1] + retry_wait(tried[2], tried[0])
+
+
+def try_again_label(result: str, meeting_date: Optional[str]) -> Optional[str]:
+    """The label of a [SKIP]/[FAIL] result that is worth another try, or
+    None when the line should drop as it always has. An answer about the
+    line itself (no owner, two different gov_ids, a clip of seconds, a page
+    with no video for an old meeting) does not change by asking again."""
+    if not result.startswith(("[SKIP]", "[FAIL]")):
+        return None
+    detail = result.split("]", 1)[1].strip()
+    label = label_of(detail, meeting_date=meeting_date)
+    if label in (TRY_LATER, TOO_SLOW, NOT_POSTED, VIDEO_GONE):
+        return label
+    if label == UNKNOWN and _COULD_NOT_READ in detail:
+        return label
+    return None
+
+
 def select_batch(
-    lines: list[str], claimed_by_drip: Callable[[str], bool], size: int = BATCH_SIZE
+    lines: list[str],
+    claimed_by_drip: Callable[[str], bool],
+    size: int = BATCH_SIZE,
+    due: Callable[[str], bool] = lambda url: True,
 ) -> tuple[list[str], list[str]]:
     """(batch, remainder): the first `size` lines the YouTube drip does
     NOT claim, and everything else in its original order.
@@ -623,12 +687,14 @@ def select_batch(
     answered "Sign in to confirm you're not a bot", the line was logged
     `reject-dead` and dropped: 148 real meetings between 2026-09-22 and
     2026-09-25, none of them dead. A claimed line now stays exactly where
-    it is for the drip's feed lane."""
+    it is for the drip's feed lane.
+
+    WO-2091: so does a line that is not `due` yet after a failed try."""
     batch: list[str] = []
     remainder: list[str] = []
     for line in lines:
         url, _src, _gov_id = _parse_queue_line(line)
-        if len(batch) < size and not claimed_by_drip(url):
+        if len(batch) < size and not claimed_by_drip(url) and due(url):
             batch.append(line)
         else:
             remainder.append(line)
@@ -698,9 +764,21 @@ async def main() -> None:
 
     youtube_fetch_guard.install()
 
+    now = datetime.now(timezone.utc)
+    tries = read_tries(FEED_LOG_CSV)
     batch, remainder = select_batch(
-        lines, lambda url: _classify_queue_url(url)[0], BATCH_SIZE
+        lines,
+        lambda url: _classify_queue_url(url)[0],
+        BATCH_SIZE,
+        due=lambda url: is_due(tries.get(url), now),
     )
+    waiting = sum(
+        1
+        for line in remainder
+        if not is_due(tries.get(_parse_queue_line(line)[0]), now)
+    )
+    if waiting:
+        print(f"{waiting} line(s) are waiting for their next try.")
     print(
         f"Feeding {len(batch)} URL(s), {len(remainder)} remaining after this run "
         "(YouTube lines are left for the drip Mac; a line this runner can't "
@@ -724,6 +802,8 @@ async def main() -> None:
     # it goes back into the ordinary queue rotation instead of a
     # dedicated lane.
     not_reachable_lines: list[str] = []
+    # WO-2091: failures worth another try on another day.
+    try_again_lines: list[str] = []
     # WO-2090: hosts whose meeting page answered 403 this run. Their other
     # lines are kept without asking again until the next run.
     refusing_hosts: set[str] = set()
@@ -771,6 +851,18 @@ async def main() -> None:
                     not_reachable_lines.append(line)
                     if PAGE_403_TAG in result.split(":", 1)[0]:
                         refusing_hosts.add(host)
+                elif label := try_again_label(result, entry.date):
+                    n = (tries[url][0] if url in tries else 0) + 1
+                    if tries_used_up(label, n):
+                        # The whole line goes in the log, so its gov_id,
+                        # title and date survive for a person to put back.
+                        result = (
+                            f"[GAVE-UP] [{label}] after {n} tries: {result} "
+                            f"| queue line: {' | '.join(line.split(chr(9)))}"
+                        )
+                    else:
+                        result = f"[{TRY_AGAIN_TAG}] [{label}] try {n}: {result}"
+                        try_again_lines.append(line)
             print(result)
             _append_feed_log_row(url, result)
             if result.startswith("[NO-OWNER]"):
@@ -818,12 +910,18 @@ async def main() -> None:
         )
         remainder = remainder + not_reachable_lines
 
+    if try_again_lines:
+        print(
+            f"[{TRY_AGAIN_TAG}] {len(try_again_lines)} line(s) failed in a way that "
+            "may pass and were left in the queue for another day."
+        )
+        remainder = remainder + try_again_lines
+
     # Advance the queue regardless of individual outcomes -- same "don't
     # retry failing commands in a loop" reasoning as
-    # feed_granicus_auto_transcription.py. The one exception is a
-    # [NO-OWNER] line (folded back into `remainder` above): that's a
-    # fixable gap, not a dead link, so it stays in the queue instead of
-    # being lost the way a genuine failure is.
+    # feed_granicus_auto_transcription.py. The exceptions are the lines
+    # folded back into `remainder` above: a fixable gap, or a failure that
+    # may pass, is not a dead link.
     QUEUE_FILE.write_text("\n".join(remainder) + ("\n" if remainder else ""))
 
     # Report the new depth to the Archive so its own

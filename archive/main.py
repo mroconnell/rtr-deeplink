@@ -866,14 +866,19 @@ async def internal_record_youtube_audio_request(
 
 @app.get("/internal/youtube-audio-requests")
 async def internal_list_youtube_audio_requests(
-    limit: int = 50, authorization: Optional[str] = Header(None)
+    limit: int = 50,
+    kind: str = "youtube",
+    authorization: Optional[str] = Header(None),
 ):
     """WO-1969: open reader requests, oldest first, read by the drip Mac's
-    audio lane (scripts/youtube_drip.py), which takes at most one a day.
-    See crud.list_open_youtube_audio_requests()."""
+    audio lane (scripts/youtube_drip.py), which takes them before its own
+    backlog. See crud.list_open_youtube_audio_requests(). WO-2091:
+    `kind=vimeo` lists the Vimeo ones, for the Vimeo lanes."""
     if not _token_ok(authorization):
         return JSONResponse({"detail": "Not Found"}, status_code=404)
     limit = max(1, min(limit, 200))
+    if kind == "vimeo":
+        return {"pages": await crud.list_open_vimeo_requests(limit=limit)}
     return {"pages": await crud.list_open_youtube_audio_requests(limit=limit)}
 
 
@@ -1088,6 +1093,8 @@ async def internal_send_worker_daily_report(
         # "none" line rather than silently dropping the section -- see
         # send_worker_daily_report()'s own note on the None/[] distinction.
         failures=await crud.list_recent_transcription_failures(hours=24),
+        # WO-2091: several pages of one platform failing the same way.
+        alarms=await crud.list_failure_alarms(),
         # WO-1979: the day's finished jobs, replacing the per-job
         # "Your transcript's ready" email for self-generated jobs.
         completions=await crud.list_recent_transcription_completions(hours=24),

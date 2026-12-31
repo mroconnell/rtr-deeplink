@@ -633,6 +633,30 @@ async def send_youtube_transcript_failure(to: str, *, error_message: str) -> boo
 MAX_FAILURES_LISTED = 40
 
 
+def _render_failure_alarms(alarms: list) -> str:
+    """WO-2091: platforms failing the same way on several pages. For the
+    conductor to diagnose. Nothing is paused. Left out when there are none."""
+    base_url = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
+    parts = [
+        "<h2>Needs a diagnosis</h2>",
+        "<p>Three or more meetings on one platform failed the same way in the "
+        "last 7 days. Nothing is paused. Conductor: find the cause and "
+        "propose a fix.</p><ul>",
+    ]
+    for a in alarms:
+        links = ", ".join(
+            f'<a href="{base_url}/m/{html.escape(slug)}">{html.escape(slug)}</a>'
+            for slug in a["examples"]
+        )
+        parts.append(
+            f"<li><strong>{html.escape(a['platform'])}: {html.escape(a['label'])}"
+            f"</strong> ({a['pages']} meetings). Latest reason: "
+            f"{html.escape(a['error_message'][:300])}<br>Examples: {links}</li>"
+        )
+    parts.append("</ul>")
+    return "".join(parts)
+
+
 def _render_failure_digest(failures: list) -> str:
     """The failure section of the daily worker report: every job that hit
     "failed" in the last 24h, grouped by reason, each row linking both the
@@ -820,6 +844,7 @@ async def send_worker_daily_report(
     previous: Optional[dict],
     failures: Optional[list] = None,
     completions: Optional[list] = None,
+    alarms: Optional[list] = None,
 ) -> bool:
     """Daily activity digest for the transcription worker(s) -- see
     archive/main.py's GET /internal/send-worker-daily-report, triggered by
@@ -914,6 +939,8 @@ async def send_worker_daily_report(
         f"{summary['cumulative_jobs_completed_all_time']:,} jobs completed.</p>"
     )
     body += _render_stuck_jobs_section(stuck_jobs)
+    if alarms:
+        body += _render_failure_alarms(alarms)
     if failures is not None:
         body += _render_failure_digest(failures)
     # WO-1979: same None-vs-[] rule as `failures` above.

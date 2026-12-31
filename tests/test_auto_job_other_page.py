@@ -175,18 +175,16 @@ def test_cooldown_active_survives_a_long_failure_streak():
     for streak in (30, 31, 32, 40, 200):
         recent = [("failed", now - timedelta(days=1))] * streak
         assert crud._cooldown_active(recent, now) is True, streak
-        # The cap still holds: past the 30-day maximum, the page is free.
-        old = [
-            ("failed", now - crud.AUTO_TRANSCRIPTION_MAX_COOLDOWN - timedelta(hours=1))
-        ] * streak
+        # WO-2091: past its last listed try, a page waits 180 days.
+        old = [("failed", now - timedelta(days=181))] * streak
         assert crud._cooldown_active(old, now) is False, streak
 
 
-def test_cooldown_active_still_doubles_below_the_cap():
+def test_cooldown_active_waits_longer_after_each_failure():
     now = datetime.now(timezone.utc)
-    # 3 failures: 4 days. Inside it blocks, just past it does not.
-    assert crud._cooldown_active([("failed", now - timedelta(days=3.9))] * 3, now)
-    assert not crud._cooldown_active([("failed", now - timedelta(days=4.1))] * 3, now)
+    # 3 failures: 7 days (WO-2091). Inside it blocks, just past it does not.
+    assert crud._cooldown_active([("failed", now - timedelta(days=6.9))] * 3, now)
+    assert not crud._cooldown_active([("failed", now - timedelta(days=7.1))] * 3, now)
 
 
 async def test_long_failure_streak_on_other_page_cools_candidate_down():
