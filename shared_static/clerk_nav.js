@@ -108,10 +108,15 @@
   // GA "sign_up" event (2026-11-24). Nothing recorded account creation
   // before, so a funnel from "saw the free-account box" to "made an
   // account" could not be measured. Clerk's sign-up form runs on Clerk's
-  // own code, so rather than hook it, this checks on the first signed-in
-  // page load: an account created in the last 30 minutes that this
-  // browser has not reported yet counts once. GA's own recommended event
-  // name, so its built-in reports pick it up.
+  // own code, so rather than hook it, this checks on every page load and
+  // every Clerk state change: an account created in the last 30 minutes
+  // that this browser has not reported yet counts once. GA's own
+  // recommended event name, so its built-in reports pick it up.
+  //
+  // The state-change half was added 2026-12-30: with page loads alone,
+  // someone who signed up inside a prompt and then left was never counted.
+  // welcome_bar.js sets window.rtrSignUpSource ({variant, page_type}) just
+  // before it signs the new account in, so the event says which prompt.
   const SIGNUP_TRACKED_KEY = "rtrSignUpTracked";
   const SIGNUP_WINDOW_MS = 30 * 60 * 1000;
 
@@ -124,7 +129,10 @@
       if (localStorage.getItem(SIGNUP_TRACKED_KEY) === user.id) return;
       localStorage.setItem(SIGNUP_TRACKED_KEY, user.id);
       if (typeof window.trackEvent === "function") {
-        window.trackEvent("sign_up", { method: "clerk" });
+        window.trackEvent(
+          "sign_up",
+          Object.assign({ method: "clerk" }, window.rtrSignUpSource || {})
+        );
       }
     } catch (e) {
       // Storage blocked or an unexpected user shape: skip the event.
@@ -295,7 +303,11 @@
     trackNewSignUp();
     renderNavAuthState();
     if (typeof window.Clerk.addListener === "function") {
-      window.Clerk.addListener(renderNavAuthState);
+      window.Clerk.addListener(() => {
+        // Before the nav update: that one can navigate away.
+        trackNewSignUp();
+        renderNavAuthState();
+      });
     }
     markReady();
   }

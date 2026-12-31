@@ -1,5 +1,22 @@
 # Backlog — done
 
+## [Done 2026-12-30] WO-2088: GA counts a new account at once, and says which prompt it came from
+
+**Problem.** GA's `sign_up` event was checked only when a page loaded. Someone
+who made an account inside a sign-up prompt and then left was never counted.
+From Dec 15 to 30, GA had no `sign_up` events. (Clerk also had no new accounts
+in that time, so this did not hide a real sign-up.)
+
+**What changed.** `shared_static/clerk_nav.js` now also checks each time Clerk
+reports a change of the signed-in user. The event still fires once per account
+per browser, and only for an account made in the last 30 minutes. A sign-up
+through one of the prompts carries `variant` and `page_type`, the same names as
+the `welcome_bar` event, so GA's existing "Prompt variant" and "Page type"
+settings cover it.
+
+**Verified.** The site's live scripts sent the right `welcome_bar` events for
+all four prompts (Clerk faked, nothing sent to GA). New tests in
+`tests_js/clerk_nav_signup.test.js`. Not yet seen with a real sign-up in GA.
 ## [Done 2026-12-30] WO-2087 and WO-2085: fewer YouTube pushbacks from the drip
 
 **Problem.** Ryan asked why YouTube was pushing back. The drip's logs from

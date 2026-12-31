@@ -131,6 +131,8 @@ describe('welcome_bar.js: meeting-page bar', () => {
     assert.deepEqual(events.map((e) => e.step), ['shown', 'email_submitted', 'code_sent', 'verified', 'saved']);
     assert.ok(events.every((e) => e.variant === 'arrival' && e.page_type === 'meeting'));
     assert.equal(window.localStorage.getItem('rtrWelcomeBarDone'), 'verified');
+    // clerk_nav.js adds this to GA's sign_up event.
+    assert.deepEqual({ ...window.rtrSignUpSource }, { variant: 'arrival', page_type: 'meeting' });
     assert.match(window.document.querySelector('#welcomeBar .signup-status').textContent, /all set/);
   });
 
@@ -139,6 +141,7 @@ describe('welcome_bar.js: meeting-page bar', () => {
     await submitEmailThenCode(window, window.document.getElementById('welcomeBar'));
     assert.deepEqual(calls.slice(1, 3), [['signIn.create', 'reader@example.com'], ['signIn.prepare', 'email_code', 'idn_1']]);
     assert.equal(events.find((e) => e.step === 'verified').path, 'sign_in');
+    assert.equal(window.rtrSignUpSource, undefined);
   });
 
   test('"Not now" hides it for good and records a dismiss', () => {
