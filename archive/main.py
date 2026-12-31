@@ -2046,6 +2046,22 @@ async def internal_ingest(
             },
             status_code=409,
         )
+    except crud.SharedListingConflict as e:
+        # Two recordings on one listing page, and no two dates to tell them
+        # apart. The first page is left as it is; a person decides.
+        return JSONResponse(
+            {
+                "detail": (
+                    "different recording from the same listing page, with the "
+                    "same date or no date"
+                ),
+                "slug": e.slug,
+                "existing_date": e.existing_date,
+                "supplied_date": e.supplied_date,
+                "page_id": e.page_id,
+            },
+            status_code=409,
+        )
     except crud.SchoolIdCouncilMeeting as e:
         return JSONResponse(
             {

@@ -148,7 +148,9 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (5)
   Site audit: check new meetings and transcripts on a schedule…
   Remember the piece size that worked for a slow video host…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (47)
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (49)
+  [HUMAN] Repair the three pages where a second recording overwrote the…
+  [HUMAN] Look for other pages a second recording overwrote (WO-2092,…
   [HUMAN] Meeting Finder keeps a find when its owner check says "cannot…
   [HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056,…
   [WAIT] YouTube pages get a CivicClerk agenda only by hand (WO-2056,…
@@ -989,6 +991,18 @@ Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
 
+- **[HUMAN] Repair the three pages where a second recording overwrote the first (WO-2092, 2026-12-31).**
+  - **Issue**: each page mixes two recordings from one listing page. Read live 2026-12-31: Wildwood MO (page 9052) has the title, date and video of June 11, 2026 with the transcript of September 2. Tippecanoe County IN (page 9014) has the title, date and video of September 10 with the transcript of September 9. Howard Lake-Waverly-Winsted MN (page 16566) has the June 8 recording and transcript, but the date September 14.
+  - **Impact**: on the Wildwood and Tippecanoe pages the transcript does not match the video. Three meetings have no page of their own.
+  - **Next action**: deploy `rtr-archive` and the transcription workers (all import `archive/db/crud.py`). Then, with Ryan's OK per page: Howard Lake, set the date back to 2026-06-08 rather than deleting the page, because its June transcript is good. Wildwood and Tippecanoe, put the first video, title and date back. Remove the second link's alias from each page, then queue the second recording.
+  - **Constraint**: production writes. Re-sending a second recording before its alias is removed overwrites the page again, even after the deploy. No endpoint removes one alias today; `/internal/admin/delete-pages` removes the page and all of them. The four YouTube links go through the drip Mac only.
+  - **History**: `BACKLOG_DONE.md`, WO-2092.
+- **[HUMAN] Look for other pages a second recording overwrote (WO-2092, 2026-12-31).**
+  - **Issue**: WO-2092 checked only the 11 listing pages in this repo's queue history. Links added through the YouTube drip's own lists were not counted.
+  - **Impact**: unknown count of pages whose transcript does not match their video.
+  - **Next action**: a read-only sweep of `GET /internal/export/pages`: list each YouTube or Vimeo page whose `external_id` names a different video from its `video_url`. Both known YouTube cases have that mark, because a re-ingest never changes `external_id`.
+  - **Constraint**: some hits will be deliberate repoints (`scripts/repoint_page.py`); read each before calling it wrong. Direct files have no `external_id`, so this cannot find them.
+  - **History**: `BACKLOG_DONE.md`, WO-2092.
 - **[HUMAN] Meeting Finder keeps a find when its owner check says "cannot tell" (WO-2060, 2026-12-28).**
   - **Issue**: only "different government" holds a find. In the 2026-10-05 district run, 411 of 436 finds were "cannot tell", so holding them all is not practical.
   - **Impact**: a council meeting with a vague title ("Regular Meeting") under a school district's id still gets through the Archive's new check.

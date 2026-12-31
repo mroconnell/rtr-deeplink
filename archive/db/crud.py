@@ -9,7 +9,7 @@ import secrets
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable, Optional, Sequence, Set
-from urllib.parse import urlparse
+from urllib.parse import parse_qsl, urlparse
 
 from sqlalchemy import (
     Text,
@@ -654,7 +654,10 @@ async def _find_existing_page(
     external_id: Optional[str],
     source_url_normalized: str,
     input_url_normalized: str,
-) -> Optional[MeetingPage]:
+) -> tuple[Optional[MeetingPage], bool]:
+    """(page, by_source_only). `by_source_only` is True when nothing tied the
+    push to the page except a shared `source_url`: no alias for the submitted
+    link and no matching external_id. See _shared_listing_split() (WO-2092)."""
     alias = (
         (
             await session.execute(
@@ -669,7 +672,7 @@ async def _find_existing_page(
     if alias:
         page = await session.get(MeetingPage, alias.meeting_page_id)
         if page:
-            return page
+            return page, False
 
     if external_id:
         # NOTE: external_id is trusted as-is for this match -- it must
@@ -709,9 +712,9 @@ async def _find_existing_page(
             .first()
         )
         if page:
-            return page
+            return page, False
 
-    return (
+    page = (
         (
             await session.execute(
                 select(MeetingPage).where(
@@ -722,6 +725,126 @@ async def _find_existing_page(
         .scalars()
         .first()
     )
+    return page, page is not None
+
+
+# Query parameters that sign or time-limit a link without naming the file.
+_LINK_SIGNATURE_PARAM_RE = re.compile(
+    r"^(x-(amz|goog|ms)-.*|signature|sig|se|sp|sv|sr|st|expires?|exp|policy"
+    r"|key-pair-id|awsaccesskeyid|token|hdnts|hdnea|confirm)$",
+    re.I,
+)
+
+
+def _media_file_key(url: str) -> tuple:
+    """What names the file in a media address. Unlike _media_address_changed()
+    this keeps the query, minus signatures: every Google Drive file has the
+    same host and path, and only `?id=` tells two of them apart."""
+    parts = urlparse(url)
+    params = sorted(
+        (k, v)
+        for k, v in parse_qsl(parts.query, keep_blank_values=True)
+        if not _LINK_SIGNATURE_PARAM_RE.match(k)
+    )
+    return parts.netloc.lower(), parts.path, tuple(params)
+
+
+def _is_different_recording(page: MeetingPage, payload: dict[str, Any]) -> bool:
+    """True when the push names a recording other than the page's own. A page
+    or push with no video names none, so it is never "different"."""
+    external_id = payload.get("external_id")
+    if external_id and page.external_id and page.platform == payload["platform"]:
+        return page.external_id != external_id
+    old, new = page.video_url, payload.get("video_url")
+    if not old or not new:
+        return False
+    old_yt, new_yt = _extract_youtube_video_id(old), _extract_youtube_video_id(new)
+    if old_yt and new_yt:
+        return old_yt != new_yt
+    return _media_file_key(old) != _media_file_key(new)
+
+
+async def _shared_listing_split(
+    session,
+    page: MeetingPage,
+    payload: dict[str, Any],
+    *,
+    source_url_normalized: str,
+    input_url_normalized: str,
+) -> tuple[Optional[MeetingPage], bool]:
+    """WO-2092: two recordings listed on one page of a government's site.
+
+    The feeder sends a bare video link with that listing page as its
+    `source_url`, so the second recording used to match the first one's page
+    and overwrite it (Howard Lake-Waverly-Winsted schools, MN, 2026-12-30).
+
+    Called only for a source_url-only match. Returns (page, split): the page
+    unchanged when this is not that case, or (None, True) when the recording
+    needs a page of its own. That page must store the recording's OWN link as
+    its source_url: worker/main.py starts a job by sending the stored
+    source_url back through this lookup, so a second page holding the listing
+    address would have its job land on the first page.
+
+    Raises SharedListingConflict when the dates cannot tell the two apart.
+    """
+    # Imported here, not at module level: both pull in adapter code that no
+    # Archive page view needs.
+    from app.platforms.base import detect_platform
+    from app.platforms.queue_probe import BARE_VIDEO_LINK_PLATFORMS
+
+    if (
+        input_url_normalized == source_url_normalized
+        or payload["platform"] not in BARE_VIDEO_LINK_PLATFORMS
+        # The submitted link itself, too: a CivicClerk or PrimeGov page that
+        # embeds YouTube also has platform "youtube", and a re-ingest of it
+        # must keep refreshing its own page.
+        or detect_platform(input_url_normalized) not in BARE_VIDEO_LINK_PLATFORMS
+        or not _is_different_recording(page, payload)
+    ):
+        return page, False
+
+    # The same file under another spelling of its link (Drive has three) may
+    # already have its own page, which the listing address cannot find.
+    if payload.get("video_url"):
+        own = (
+            (
+                await session.execute(
+                    select(MeetingPage).where(
+                        MeetingPage.platform == payload["platform"],
+                        MeetingPage.video_url == payload["video_url"],
+                    )
+                )
+            )
+            .scalars()
+            .first()
+        )
+        if own is not None:
+            return own, False
+
+    old_date = iso_meeting_date(page.date)
+    new_date = iso_meeting_date(
+        best_meeting_date(
+            platform=payload["platform"],
+            found=payload.get("date"),
+            title=payload.get("title"),
+            source_url=payload.get("source_url"),
+            video_url=payload.get("video_url"),
+            segments=payload.get("segments") or [],
+        )
+    )
+    if old_date and new_date and old_date != new_date:
+        return None, True
+    logging.getLogger(__name__).warning(
+        "Refused %s: page %s (%s) has a different recording from the same "
+        "listing page %s, and the dates do not tell them apart (%s, %s)",
+        input_url_normalized,
+        page.id,
+        page.slug,
+        source_url_normalized,
+        old_date,
+        new_date,
+    )
+    raise SharedListingConflict(page.id, page.slug, old_date, new_date)
 
 
 async def _ensure_alias(session, url_normalized: str, meeting_page_id: int) -> None:
@@ -1051,6 +1174,43 @@ class SchoolIdCouncilMeeting(ValueError):
         self.title = title
 
 
+def _refuse_other_government(
+    page: Optional[MeetingPage], caller_gov_id: Optional[str]
+) -> None:
+    """Raise GovernmentMismatch when `page` already carries a different real
+    government from the caller's."""
+    if (
+        page is not None
+        and caller_gov_id
+        and page.gov_id
+        and not page.gov_id.startswith("rtr:unknown:")
+        and page.gov_id != caller_gov_id
+    ):
+        raise GovernmentMismatch(page.id, page.slug, page.gov_id, caller_gov_id)
+
+
+class SharedListingConflict(ValueError):
+    """A second recording from one listing page, whose date is the same as the
+    first one's or is missing on either side. Refused (HTTP 409) rather than
+    overwriting the first (WO-2092; see _shared_listing_split())."""
+
+    def __init__(
+        self,
+        page_id: int,
+        slug: str,
+        existing_date: Optional[str],
+        supplied_date: Optional[str],
+    ):
+        super().__init__(
+            f"page {page_id} ({slug}, {existing_date}) has another recording "
+            f"from the same listing page; push says {supplied_date}"
+        )
+        self.page_id = page_id
+        self.slug = slug
+        self.existing_date = existing_date
+        self.supplied_date = supplied_date
+
+
 def _canonical_gov_id(gov_id: Optional[str]) -> Optional[str]:
     """A caller-supplied gov_id, redirected through
     `consolidated_governments.csv` when it names the second Census row of a
@@ -1278,21 +1438,29 @@ async def _find_or_create_page(
     # neither, can never wipe or rewrite an identity).
     identity_supplied = bool(jurisdiction) or bool(caller_gov_id)
 
-    page = await _find_existing_page(
+    page, by_source_only = await _find_existing_page(
         session,
         platform=platform,
         external_id=external_id,
         source_url_normalized=source_url_normalized,
         input_url_normalized=input_url_normalized,
     )
-    if (
-        page is not None
-        and caller_gov_id
-        and page.gov_id
-        and not page.gov_id.startswith("rtr:unknown:")
-        and page.gov_id != caller_gov_id
-    ):
-        raise GovernmentMismatch(page.id, page.slug, page.gov_id, caller_gov_id)
+    _refuse_other_government(page, caller_gov_id)
+
+    # After the government check on purpose: two governments on one listing
+    # page is still refused, whatever the dates say.
+    if by_source_only:
+        page, split = await _shared_listing_split(
+            session,
+            page,
+            payload,
+            source_url_normalized=source_url_normalized,
+            input_url_normalized=input_url_normalized,
+        )
+        if split:
+            source_url_normalized = input_url_normalized
+        # The split can land on another existing page (same file, other link).
+        _refuse_other_government(page, caller_gov_id)
 
     # WO-2060: a school district's id on a council's meeting. Not checked on
     # a page that already carries this id, so a caption run or a re-ingest
