@@ -1,5 +1,51 @@
 # Backlog — done
 
+## [Done 2026-12-31] WO-2092: two recordings from one listing page get two meeting pages
+
+**Problem.** Howard Lake-Waverly-Winsted schools, MN list every board
+recording on one district page. The feeder sends a bare video link with that
+listing page as its `source_url`. The September 14 recording matched the June 8
+page on that address alone and overwrote it (2026-12-31 07:25 UTC).
+
+**What changed.** `archive/db/crud.py`, `_shared_listing_split()`, called from
+`_find_or_create_page()`. It acts only when the page matched on `source_url`
+alone, the submitted link is itself a bare YouTube, Vimeo or direct-file link,
+and the page holds a different recording. Two known, different dates: a new
+page, which stores the recording's own link as its `source_url`. The same date,
+or a missing one: refused with HTTP 409 (`SharedListingConflict`), and the
+first page is untouched. The feeder logs it as `[FAIL]` and drops the line; the
+drip records it and does not try again.
+
+**Why the new page stores its own link.** `worker/main.py` starts a job by
+sending the stored `source_url` back through the same lookup. A second page
+holding the listing address would have its job land on the first page.
+
+**Two traps found while building it.** Every Google Drive file has the same
+host and path; only `?id=` differs. `_media_address_changed()` ignores the
+query, so it would have called June and September the same file;
+`_media_file_key()` keeps the query, minus signatures. And a CivicClerk or
+PrimeGov page that embeds YouTube also has platform "youtube", so the check
+reads the submitted link, not only the platform.
+
+**Not changed.** Two governments on one listing page are still refused
+(`GovernmentMismatch`), whatever the dates. A page with no video is still
+filled in. A recording with no page of its own whose link is already an alias
+of another page still lands there.
+
+**Read-only check of the 11 listing pages** in the queue files' history
+(Archive lookups and page export, no YouTube request):
+
+| Finding | Count of 11 |
+|---|---|
+| Second recording overwrote the first | 3 (Howard Lake MN, Wildwood MO, Tippecanoe County IN) |
+| Each recording has its own page | 4 (Cass County MO, Sheridan County WY, Geneva IL, Morehead City NC) |
+| Only one of the two links has a page | 3 (Tazewell County VA, St. Louis County MN, Brandon MB) |
+| Both links are the same video | 1 (Clayton OH) |
+
+The repairs and a wider sweep are open in `BACKLOG.md`.
+
+**Verified.** `tests/test_wo2092_shared_listing_page.py`. Seven of its tests
+fail on the old code. Not deployed, so not yet seen on a live ingest.
 ## [Done 2026-12-30] WO-2088: GA counts a new account at once, and says which prompt it came from
 
 **Problem.** GA's `sign_up` event was checked only when a page loaded. Someone
