@@ -74074,3 +74074,21 @@ Built and tested. Script-only: the drip picks it up when it self-updates from `m
 - A slug the backlog lists with a null `gov_id` is truly unknown, as before. The backlog read still wins over the feed lane's value.
 
 **Tests.** `tests/test_youtube_drip_wo2075.py` and the WO-2075 tests in `tests/test_fetch_youtube_transcripts.py`. Synthetic, modelled on the Carignan case.
+
+## [Done 2026-12-30] WO-2089: Vimeo depth governments go straight to Whisper
+
+**Why.** Four Sebastopol CA council meetings (Vimeo) were queued on
+2026-12-30 (PR #2432). The Vimeo lane met Vimeo's human check on each one's
+captions. Then the Vimeo Whisper lane dropped them, because Sebastopol
+already had one good transcript (WO-2035's covered rule). That rule spreads
+coverage; it works against adding a government in depth. Ryan: "let's
+assume the vimeo page will human check and skip straight to vimeo audio".
+
+**What.** A `gov_id` listed in `~/.rtr/vimeo_drip/depth_gov_ids.txt` skips
+the caption read (no Vimeo request in that lane) and is never "covered" for
+the Vimeo Whisper lane. Its pages still run one at a time, and each gets
+Whisper once. Every other government keeps the covered rule. Runbook:
+"Depth governments skip the caption read and the covered rule".
+
+**Verified.** `tests/test_youtube_drip_wo2089.py` (5 tests, real Sebastopol
+slugs and gov_id); all 326 drip tests pass.

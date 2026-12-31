@@ -535,6 +535,22 @@ work it spent running a job or waiting out the gap after a start.
 
 **The feed lane skips Vimeo queue lines when the `vimeo` lane is off (WO-1961).** Fed Vimeo pages can only get captions from the `vimeo` lane, so without it the feed lane leaves those queue lines alone instead of creating pages that sit waiting. Add `vimeo` to `--lanes` and the feed lane takes them again.
 
+**Depth governments skip the caption read and the covered rule (WO-2089,
+Ryan 2026-12-30).** A `gov_id` listed in `depth_gov_ids.txt` in the Vimeo
+drip's state directory (`~/.rtr/vimeo_drip/`, one per line, `#` comments
+allowed; read on every turn, so no restart is needed) is taken in depth:
+
+- the Vimeo lane does not read its captions (Ryan: "assume the vimeo page
+  will human check and skip straight to vimeo audio"), so no Vimeo request
+  is made for it there; it goes to the Whisper queue marked `whisper_only`,
+  and the log says `GATED ... depth government, captions not tried`;
+- the Vimeo Whisper lane never drops its pages as "covered";
+- its pages still go to Whisper one at a time (held behind each other), and
+  each page still gets Whisper once.
+
+Every other government keeps the covered rule above. The file is local to
+the drip Mac and is not in the repo.
+
 ## When to tell Ryan
 
 - Any new line in `alerts.log` that you cannot explain.
