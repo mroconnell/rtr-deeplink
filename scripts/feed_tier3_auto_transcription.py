@@ -91,6 +91,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Optional, Tuple
+from urllib.parse import urlsplit
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
@@ -227,6 +228,10 @@ def blocked_from_github_reason(probe) -> Optional[str]:
     if "403" in reason and probe.probe_method in _GITHUB_BLOCKABLE_403_PROBE_METHODS:
         return "hls-403"
     return None
+
+
+# WO-2090: the tag for a meeting page (not its media file) answering 403.
+PAGE_403_TAG = "page-403"
 
 
 def retry_later_reason(probe) -> Optional[str]:
@@ -374,6 +379,11 @@ async def _push_if_has_video(
                 f"[RETRY-LATER] drive-not-served: {DRIVE_RETRY_MARKER} "
                 f"(resolve raised: {e}) ({url})"
             )
+        if getattr(e, "status", None) == 403:
+            # WO-2090: the meeting PAGE refused this runner. eScribe served 21
+            # pages to the 2026-12-30 run and refused 4 of the same three
+            # cities' pages (HTTP 403) ten hours later; those 4 were dropped.
+            return f"[NOT-REACHABLE-FROM-GITHUB] {PAGE_403_TAG}: {e} ({url})"
         return f"[SKIP] resolve raised: {url} ({e})"
 
     # WO-1045: a server-only stream (ChampDS VOD2) is transcribable too.
@@ -714,6 +724,9 @@ async def main() -> None:
     # it goes back into the ordinary queue rotation instead of a
     # dedicated lane.
     not_reachable_lines: list[str] = []
+    # WO-2090: hosts whose meeting page answered 403 this run. Their other
+    # lines are kept without asking again until the next run.
+    refusing_hosts: set[str] = set()
     async with aiohttp.ClientSession() as session:
         for i, line in enumerate(batch):
             entry = parse_queue_entry(line)
@@ -722,6 +735,11 @@ async def main() -> None:
                 entry.source_url,
                 entry.gov_id,
             )
+            host = urlsplit(url).netloc.lower()
+            if host in refusing_hosts:
+                print(f"[KEPT] {host} refused this run already: {url}")
+                not_reachable_lines.append(line)
+                continue
             refused_before = len(youtube_fetch_guard.REFUSED)
             result = await _push_if_has_video(
                 session,
@@ -751,6 +769,8 @@ async def main() -> None:
                     youtube_lines.append(line)
                 elif bucket == "not-reachable":
                     not_reachable_lines.append(line)
+                    if PAGE_403_TAG in result.split(":", 1)[0]:
+                        refusing_hosts.add(host)
             print(result)
             _append_feed_log_row(url, result)
             if result.startswith("[NO-OWNER]"):

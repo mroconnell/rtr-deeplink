@@ -74092,3 +74092,12 @@ Whisper once. Every other government keeps the covered rule. Runbook:
 
 **Verified.** `tests/test_youtube_drip_wo2089.py` (5 tests, real Sebastopol
 slugs and gov_id); all 326 drip tests pass.
+
+## [Done 2026-12-31] WO-2090: the tier-3 feed keeps a meeting whose page answers HTTP 403
+
+Found while checking why meetings get lost between the queue and the site. WO-1143 keeps a line when the video file answers 403 to GitHub's runner. It did not cover the step before it, when the meeting page itself answers 403: that line was logged `[SKIP] resolve raised` and dropped.
+
+- **What happened**: the 2026-12-30 21:36 UTC run added 21 eScribe meetings. The next run (52922936721, 2026-12-31 07:22 UTC) got HTTP 403 on 4 eScribe pages (Brentwood CA twice, Richmond CA, Campbell CA) and dropped all 4. PR #2437 then queued 69 more eScribe meetings.
+- **Fix**: a 403 while reading the page is tagged `[NOT-REACHABLE-FROM-GITHUB] page-403` and the line goes to the end of the queue. After one such refusal the run asks that host nothing more and keeps its other lines. A 404, a 500 and a timeout still drop the line.
+- **Data**: the 4 dropped lines are back in the queue, copied from the commit before the run (`bab70b1`).
+- **Not known**: why eScribe refused that run. No request was repeated to find out.
