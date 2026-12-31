@@ -38,24 +38,6 @@ https://www.youtube.com/watch?v=YtigLIBjbGU		ca:csd:2402028		2026-12-01
 https://www.youtube.com/watch?v=PqYYVReTF_U		ca:csd:2476025		2026-12-07
 https://www.youtube.com/watch?v=-gp_erVPiv4		ca:csd:2483060		2026-11-04
 https://vimeo.com/1252507753		us:county:08091
-https://sanramonca.portal.civicclerk.com/event/31/media	https://sanramonca.portal.civicclerk.com/event/31/media	us:place:0668378	City Council Meeting and Closed Session	2026-10-27	City Council
-https://pub-brentwood.escribemeetings.com/Meeting.aspx?Id=ef47d4c1-4db0-4edb-97c7-6b32aea66d89	https://pub-brentwood.escribemeetings.com/Meeting.aspx?Id=ef47d4c1-4db0-4edb-97c7-6b32aea66d89	us:place:0608142	City Council	2026-10-13	City Council
-https://gilroyca.portal.civicclerk.com/event/200/media	https://gilroyca.portal.civicclerk.com/event/200/media	us:place:0629504	City Council Meeting	2026-10-05	City Council
-https://pittsburgca.portal.civicclerk.com/event/1349/media	https://pittsburgca.portal.civicclerk.com/event/1349/media	us:place:0657456	City Council Meeting	2026-10-19	City Council
-https://pub-richmond.escribemeetings.com/Meeting.aspx?Id=8fc4af08-63a0-4b3d-9c3d-11c64b0e2d30	https://pub-richmond.escribemeetings.com/Meeting.aspx?Id=8fc4af08-63a0-4b3d-9c3d-11c64b0e2d30	us:place:0660620	City Council	2026-10-06	City Council
-https://vallejoca.portal.civicclerk.com/event/7664/media	https://vallejoca.portal.civicclerk.com/event/7664/media	us:place:0681666	City Council Regular Meeting	2026-10-27	City Council
-https://milpitasca.portal.civicclerk.com/event/2944/media	https://milpitasca.portal.civicclerk.com/event/2944/media	us:place:0647766	City Council Meeting	2026-10-20	City Council
-https://dalycityca.portal.civicclerk.com/event/2504/media	https://dalycityca.portal.civicclerk.com/event/2504/media	us:place:0617918	City Council Meeting - 2nd Monday	2026-10-12	City Council
-https://pub-campbell.escribemeetings.com/Meeting.aspx?Id=39edefb9-445d-4941-9401-e4d460a04abc	https://pub-campbell.escribemeetings.com/Meeting.aspx?Id=39edefb9-445d-4941-9401-e4d460a04abc	us:place:0610345	City Council Regular Session Meeting	2026-10-06	City Council
-https://pub-brentwood.escribemeetings.com/Meeting.aspx?Id=dad8fc26-e8bd-4122-aadf-bce53409beef	https://pub-brentwood.escribemeetings.com/Meeting.aspx?Id=dad8fc26-e8bd-4122-aadf-bce53409beef	us:place:0608142	City Council - Special Meeting	2026-10-05	City Council
-https://vallejoca.portal.civicclerk.com/event/7663/media	https://vallejoca.portal.civicclerk.com/event/7663/media	us:place:0681666	City Council Regular Meeting	2026-10-13	City Council
-https://milpitasca.portal.civicclerk.com/event/2955/media	https://milpitasca.portal.civicclerk.com/event/2955/media	us:place:0647766	City Council Meeting	2026-10-06	City Council
-https://sanramonca.portal.civicclerk.com/event/16/media	https://sanramonca.portal.civicclerk.com/event/16/media	us:place:0668378	City Council Meeting	2026-10-13	City Council
-https://drive.google.com/file/d/1XZZeFbTkNXnFjkp1wVq0esVm_jxssKkI/view?usp=sharing	https://drive.google.com/file/d/1XZZeFbTkNXnFjkp1wVq0esVm_jxssKkI/view?usp=sharing	us:sd:4101350	January 2026 Board Meeting		School Board
-https://4.files.edl.io/0e0f/09/14/26/160427-4073bd67-202f-4196-bcf5-f2bb3eafcd4b.wav	https://4.files.edl.io/0e0f/09/14/26/160427-4073bd67-202f-4196-bcf5-f2bb3eafcd4b.wav	us:sd:4106120	Regular Board Meeting	2026-09-09	School Board
-https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1440/Rsd/d2d0b748-91d1-4b5e-a7b5-afecdacfd23a/Sep-24-25_SB_Meeting.wav?disposition=inline	https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1440/Rsd/d2d0b748-91d1-4b5e-a7b5-afecdacfd23a/Sep-24-25_SB_Meeting.wav?disposition=inline	us:sd:5307260	School Board Meeting	2025-09-24	School Board
-https://hamden.org/boe-meeting-agendas-minutes-2020	https://hamden.org/boe-meeting-agendas-minutes-2020	us:sd:0901860
-https://drive.google.com/file/d/16_z-vibq61vUTAkkPHnLZORyBov4hAec/view	https://www.hlww.k12.mn.us/district/board/board-agendas-minutes-and-audio-files	us:sd:2700123	School Board Meeting	2026-09-14	School Board
 https://vimeo.com/1124043201	https://www.cityofsebastopol.gov/events/city-council-meeting-december-1-2026/	us:place:0670770	City Council Meeting December 1, 2026	2026-12-01	City Council
 https://vimeo.com/1124042940	https://www.cityofsebastopol.gov/events/city-council-meeting-november-17-2026/	us:place:0670770	City Council Meeting November 17, 2026	2026-11-17	City Council
 https://vimeo.com/1124041730	https://www.cityofsebastopol.gov/events/city-council-meeting-october-20-2026/	us:place:0670770	City Council Meeting October 20, 2026	2026-10-20	City Council
