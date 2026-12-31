@@ -2290,6 +2290,11 @@ class Drip:
             )
             return False, None
         slug = page["slug"]
+        if self._real_gov_id(page) in self._depth_gov_ids():
+            # WO-2089 (Ryan, 2026-12-30): "assume the vimeo page will human
+            # check and skip straight to vimeo audio". No Vimeo request is
+            # made here, so the Vimeo gate is not used.
+            return True, await self._vimeo_depth_to_audio(session, page)
         self.current_item = f"vimeo|{slug}"
         self._vimeo_turn_started(now)
         with record_vimeo_requests() as requests:
@@ -2398,6 +2403,37 @@ class Drip:
         self.state.data["vimeo_block_level"] = 0
         logger.info("vimeo    %-8s %s -- %s", label, slug, detail[:140])
         return True, None
+
+    async def _vimeo_depth_to_audio(
+        self, session: aiohttp.ClientSession, page: dict
+    ) -> None:
+        """WO-2089: a depth government's page goes to the Vimeo Whisper
+        queue without a caption read. Whisper still gets each page once."""
+        d = self.state.data
+        slug = page["slug"]
+        whisper_done = d.setdefault("vimeo_audio_done", {})
+        if slug in whisper_done:
+            detail = f"already tried on the Vimeo Whisper path ({whisper_done[slug]})"
+        else:
+            item = vimeo_audio_item(page)
+            item["whisper_only"] = True
+            why = await self._vimeo_audio_admit(session, item)
+            detail = (
+                f"not sent to the Vimeo Whisper path ({why})"
+                if why
+                else "sent to the Vimeo Whisper path"
+            )
+        d["vimeo_done"][slug] = "needs_audio"
+        if slug in d["prefer"]:
+            d["prefer"].remove(slug)
+        self.state.bump("vimeo_gated")
+        logger.info(
+            "vimeo    %-8s %s -- depth government, captions not tried; %s",
+            "GATED",
+            slug,
+            detail,
+        )
+        return None
 
     def _vimeo_try_later(self, slug: str) -> None:
         """WO-1997's "skip this item, try later": defer `vimeo|slug` (4 h,
@@ -2954,9 +2990,18 @@ class Drip:
             )
         return True
 
-    @staticmethod
-    def _covered_by(coverage: Dict[str, List[str]], gov: str, slug: str) -> str:
+    def _covered_by(self, coverage: Dict[str, List[str]], gov: str, slug: str) -> str:
+        # WO-2089: a depth government is never "covered"; its pages are
+        # still queued one at a time (the held rule below is unchanged).
+        if gov in self._depth_gov_ids():
+            return ""
         return next((s for s in coverage.get(gov, []) if s != slug), "")
+
+    def _depth_gov_ids(self) -> set:
+        """WO-2089 (Ryan, 2026-12-30): governments the Vimeo lanes take in
+        depth, read from DEPTH_GOV_IDS_FILENAME in this drip's state
+        directory on every call (no restart needed to change it)."""
+        return load_depth_gov_ids(self.state.path.parent / DEPTH_GOV_IDS_FILENAME)
 
     async def _vimeo_audio_admit(
         self, session: aiohttp.ClientSession, item: dict
@@ -4660,6 +4705,24 @@ def _vimeo_video_key(page: dict) -> str:
         if parsed:
             return parsed[0]
     return f"slug:{page.get('slug')}"
+
+
+DEPTH_GOV_IDS_FILENAME = "depth_gov_ids.txt"
+
+
+def load_depth_gov_ids(path: Path) -> set:
+    """WO-2089: one gov_id per line; blank lines and '#' comments ignored.
+    A missing or unreadable file means no depth governments."""
+    try:
+        text = path.read_text()
+    except OSError:
+        return set()
+    out = set()
+    for line in text.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            out.add(line)
+    return out
 
 
 def vimeo_audio_item(page: dict) -> dict:
