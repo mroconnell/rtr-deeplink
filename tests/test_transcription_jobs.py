@@ -2766,24 +2766,15 @@ def test_cooldown_active_still_ignores_failures_older_than_a_completed_job():
 
 
 def test_cooldown_active_still_escalates_on_consecutive_failures():
-    """Negative control: the failure path this function existed for is
-    untouched -- 2 consecutive failures is a 2-day cooldown."""
+    """Negative control: consecutive failures still wait longer each time.
+    WO-2091: an unlabelled failure waits 1, 3, then 7 days."""
     from datetime import datetime, timedelta, timezone
 
     from archive.db import crud as _crud
 
     now = datetime.now(timezone.utc)
-    jobs = [
-        ("failed", now - timedelta(hours=36)),
-        ("failed", now - timedelta(hours=48)),
-    ]
-    assert _crud._cooldown_active(jobs, now) is True
-
-    jobs_past = [
-        ("failed", now - timedelta(hours=60)),
-        ("failed", now - timedelta(hours=72)),
-    ]
-    assert _crud._cooldown_active(jobs_past, now) is False
+    assert _crud._cooldown_active([("failed", now - timedelta(days=2.9))] * 2, now)
+    assert not _crud._cooldown_active([("failed", now - timedelta(days=3.1))] * 2, now)
 
 
 @pytest.mark.parametrize(

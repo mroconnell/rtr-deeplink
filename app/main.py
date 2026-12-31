@@ -67,6 +67,7 @@ from .platforms.base import (
     UnsupportedPlatformError,
 )
 from .platforms.headless_browser import warm_up as warm_up_headless_browser
+from .platforms.lanes import wrong_lane_reason
 from .platforms.media_probe import (
     chunk_size_seconds_for_platform,
     is_plausible_meeting_duration,
@@ -74,6 +75,7 @@ from .platforms.media_probe import (
     transcription_media_url,
 )
 from .platforms.models import ResolvedMeeting
+from .platforms.vimeo import parse_vimeo_video
 from .platforms.youtube import YouTubeAssetFinder
 from .platforms.youtube_ids import extract_video_id as extract_youtube_video_id
 from .utils.cache_static import RevalidatingStaticFiles
@@ -1742,12 +1744,21 @@ async def _probe_meeting_duration(
 
 
 # WO-1969 (Ryan approved 2026-10-16): a YouTube meeting's request is
-# recorded for the drip Mac, which transcribes at most one reader request a
-# day. No date is promised on purpose.
+# recorded for the drip Mac, which takes reader requests before its own
+# backlog (WO-2091). No date is promised on purpose.
 _YOUTUBE_AUDIO_REQUEST_NOTED_MESSAGE = (
     "Your request is noted. This meeting's video is on YouTube, so our office "
     "computer will transcribe it from the audio when it gets to it. We can't "
     "promise a date. Until then, you can turn on captions in the video player above."
+)
+# WO-2091: Vimeo refuses this server too, so its requests go the same way.
+_VIMEO_REQUEST_NOTED_MESSAGE = (
+    "Your request is noted. This meeting's video is on Vimeo, so our office "
+    "computer will get its transcript when it gets to it. We can't promise a "
+    "date. Until then, you can jump to specific timestamps with the player above."
+)
+_VIMEO_ALREADY_TRANSCRIBED_MESSAGE = (
+    "This meeting already has a transcript. Reload the page to see it."
 )
 _YOUTUBE_ALREADY_TRANSCRIBED_MESSAGE = (
     "This meeting already has a transcript from its audio. Reload the page to see it."
@@ -1757,20 +1768,34 @@ _YOUTUBE_AUDIO_REQUEST_FAILED_MESSAGE = (
 )
 
 
+def _vimeo_request_id(url: str) -> Optional[str]:
+    """The key the Archive stores a Vimeo request under: "vimeo:<id>"."""
+    parsed = parse_vimeo_video(url)
+    return f"vimeo:{parsed[0]}" if parsed else None
+
+
 def _youtube_audio_request_response(recorded: Optional[dict]) -> Optional[dict]:
     """The check-feasibility answer for an Archive reply to
-    record_youtube_audio_request(), or None when the meeting is not on
-    YouTube (or the Archive could not say)."""
-    if not recorded or not recorded.get("youtube"):
+    record_youtube_audio_request(), or None when the meeting is on neither
+    YouTube nor Vimeo (or the Archive could not say)."""
+    is_vimeo = bool(recorded and recorded.get("vimeo"))
+    if not recorded or not (recorded.get("youtube") or is_vimeo):
         return None
     if recorded.get("reason") == "already_transcribed":
-        return {"ok": False, "message": _YOUTUBE_ALREADY_TRANSCRIBED_MESSAGE}
+        return {
+            "ok": False,
+            "message": _VIMEO_ALREADY_TRANSCRIBED_MESSAGE
+            if is_vimeo
+            else _YOUTUBE_ALREADY_TRANSCRIBED_MESSAGE,
+        }
     if not recorded.get("recorded"):
         return {"ok": False, "message": _YOUTUBE_AUDIO_REQUEST_FAILED_MESSAGE}
     return {
         "ok": False,
         "queued": True,
-        "message": _YOUTUBE_AUDIO_REQUEST_NOTED_MESSAGE,
+        "message": _VIMEO_REQUEST_NOTED_MESSAGE
+        if is_vimeo
+        else _YOUTUBE_AUDIO_REQUEST_NOTED_MESSAGE,
     }
 
 
@@ -1793,12 +1818,18 @@ async def transcription_check_feasibility(
     against the Archive's own page, so a meeting the Archive already knows
     is on YouTube is never resolved or probed here. A direct YouTube URL is
     never resolved here even if the Archive is down.
+
+    WO-2091: a Vimeo meeting is recorded the same way, for the drip Mac's
+    Vimeo lanes. After a resolve, app/platforms/lanes.py decides whether
+    this server may read the video at all, before anything probes it.
     """
     platform = detect_platform(req.url)
     normalized = normalize_url(req.url)
-    direct_video_id = (
-        extract_youtube_video_id(req.url) if platform == "youtube" else None
-    )
+    direct_video_id = None
+    if platform == "youtube":
+        direct_video_id = extract_youtube_video_id(req.url)
+    elif platform == "vimeo":
+        direct_video_id = _vimeo_request_id(req.url)
     answer = _youtube_audio_request_response(
         await archive_client.record_youtube_audio_request(
             normalized, video_id=direct_video_id
@@ -1806,9 +1837,9 @@ async def transcription_check_feasibility(
     )
     if answer is not None:
         return answer
-    if platform == "youtube":
+    if platform == "youtube" or (platform == "vimeo" and direct_video_id):
         # The Archive is down, or the URL has no video id. Either way,
-        # resolving would mean a YouTube request from this server.
+        # resolving would mean a YouTube (or Vimeo) request from this server.
         return {"ok": False, "message": _YOUTUBE_AUDIO_REQUEST_FAILED_MESSAGE}
 
     try:
@@ -1824,15 +1855,19 @@ async def transcription_check_feasibility(
     except Exception as e:
         return {"ok": False, "message": f"Couldn't resolve this meeting: {e}"}
 
-    if result.video_format == "youtube":
+    if wrong_lane_reason(result):
         # A wrapper page (PrimeGov, LIMS) the Archive has no page for yet.
         # Its video_url is a youtube.com embed page: probing it would be a
         # YouTube request, and could never succeed anyway. Record the
         # request instead; the drip links it to the page once one exists.
+        # WO-2091: the same for Vimeo. Viebit has no lane, so its reader
+        # gets the plain "can't read it" message, without a probe.
+        video_url = result.video_url or ""
         answer = _youtube_audio_request_response(
             await archive_client.record_youtube_audio_request(
                 normalized,
-                video_id=extract_youtube_video_id(result.video_url or ""),
+                video_id=extract_youtube_video_id(video_url)
+                or _vimeo_request_id(video_url),
             )
         )
         if answer is not None:
@@ -1923,6 +1958,17 @@ async def transcription_submit(request: Request, req: TranscriptionSubmitRequest
             {
                 "error": "no_media",
                 "message": "No usable audio or video source was found for this meeting.",
+            },
+            status_code=400,
+        )
+
+    if wrong_lane_reason(result):
+        # WO-2091: check-feasibility records these for the drip Mac, so only
+        # a hand-made request gets this far. Never probe or queue them.
+        return JSONResponse(
+            {
+                "error": "infeasible",
+                "message": _unreadable_media_message(result, platform),
             },
             status_code=400,
         )

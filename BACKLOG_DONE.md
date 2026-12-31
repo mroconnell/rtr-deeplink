@@ -74101,3 +74101,54 @@ Found while checking why meetings get lost between the queue and the site. WO-11
 - **Fix**: a 403 while reading the page is tagged `[NOT-REACHABLE-FROM-GITHUB] page-403` and the line goes to the end of the queue. After one such refusal the run asks that host nothing more and keeps its other lines. A 404, a 500 and a timeout still drop the line.
 - **Data**: the 4 dropped lines are back in the queue, copied from the commit before the run (`bab70b1`).
 - **Not known**: why eScribe refused that run. No request was repeated to find out.
+
+## [Done 2026-12-31] WO-2091: failed transcriptions are handled by cause, and reader requests go first
+
+**Why.** Ryan asked to unclog the transcription lanes. Every failure got the
+same wait (1 day, doubling to 30, then monthly forever), whatever had gone
+wrong. The tier-3 feed dropped a line after one bad answer. A Vimeo "Request
+Transcript" click was refused and not recorded. He chose the design in the
+"Unclog stuck transcription queues" thread and approved the build by card.
+
+**Labels** (`app/platforms/failure_labels.py`). Text in, label out: no new
+column, so old failures get a label too. The worker writes the label at the
+front of the reason.
+
+| Label | Meaning | Next try |
+|---|---|---|
+| Try later | Site was down or limiting our requests | 1, 3, 7 days |
+| Too slow | Video works but downloads slower than we allow | 1, 3, 7 days |
+| Wrong lane | A different machine of ours can read it | That machine |
+| Robots.txt | Site's robots.txt forbids automated access to its video | None |
+| Human check | Site asks visitors to prove they're human | None |
+| Not posted | Recent meeting, and no video is up yet | Weekly, 4 times |
+| Video gone | Site said the video was not found | 3 days |
+| Bad recording | Silent, cut off, or only seconds long | 3 days |
+| Unknown | None of the other labels fit | 1, 3, 7 days |
+
+When the listed tries run out, the page is looked at again in 180 days.
+
+**Lane list** (`app/platforms/lanes.py`). YouTube and Vimeo belong to the
+drip Mac, Viebit's video to nobody. It is the rule `render_may_fetch()`
+already had, now in one place. New: it is also read at the reader's click
+and after the worker's fresh resolve. The worker used to check only the video
+stored on the page, so a newly found Vimeo video could still be tried.
+
+**Real causes.** The worker and the queue probe now record what ffprobe said
+(links removed), not only "couldn't read it".
+
+**Reader requests.** They may take every YouTube audio download of the day (it
+was one). Vimeo clicks are stored in the same table (`vimeo:<id>`, no
+migration) and go to the front of both Vimeo lanes.
+
+**Tier-3 feed.** A brief failure stays in the queue and waits its days,
+counted from the feed log. When its tries run out it is logged `GAVE-UP` with
+the whole queue line.
+
+**Alarm.** The daily worker report gets a "Needs a diagnosis" section when 3
+or more meetings on one platform fail with the same label in 7 days, at least
+one of them in the last day. It pauses nothing.
+
+**Tests.** `tests/test_failure_labels.py`, `tests/test_youtube_drip_wo2091.py`
+and the WO-2091 tests in `tests/test_youtube_audio_requests.py`. Meetings are
+synthetic; the reasons are real texts from the feed log and the workers.

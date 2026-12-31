@@ -326,11 +326,31 @@ async def binary_versions() -> dict[str, Optional[str]]:
     return out
 
 
+# WO-2091: why the last probe of a URL failed, so a caller that got None can
+# record the site's real answer instead of "couldn't read it". In memory
+# only, newest 200 kept. Links are cut out: a media URL can carry a token.
+_PROBE_ERRORS: dict[str, str] = {}
+_URL_RE = re.compile(r"https?://\S+")
+
+
+def _note_probe_error(media_url: str, reason: str) -> None:
+    _PROBE_ERRORS.pop(media_url, None)
+    _PROBE_ERRORS[media_url] = _URL_RE.sub("(link)", reason).strip()[:300]
+    while len(_PROBE_ERRORS) > 200:
+        _PROBE_ERRORS.pop(next(iter(_PROBE_ERRORS)))
+
+
+def last_probe_error(media_url: str) -> Optional[str]:
+    """Why probe_duration() last returned None for `media_url`, or None."""
+    return _PROBE_ERRORS.get(media_url)
+
+
 async def probe_duration(media_url: str, *, source_page_url: str) -> Optional[float]:
     """Real duration of the source media in seconds, or None on any
     failure (unreachable, not real media, ffprobe not installed, etc) --
     callers treat None as "feasibility check failed," never raise past
     this function into a user-facing request."""
+    _PROBE_ERRORS.pop(media_url, None)
     try:
         returncode, stdout, stderr = await _run(
             "ffprobe",
@@ -344,8 +364,14 @@ async def probe_duration(media_url: str, *, source_page_url: str) -> Optional[fl
             "-i",
             media_url,
         )
-    except (FileNotFoundError, asyncio.TimeoutError):
+    except (FileNotFoundError, asyncio.TimeoutError) as e:
         logger.exception("ffprobe unavailable or timed out for %s", media_url)
+        _note_probe_error(
+            media_url,
+            f"ffprobe timed out after {_SUBPROCESS_TIMEOUT_SECONDS}s"
+            if isinstance(e, asyncio.TimeoutError)
+            else "ffprobe is not installed",
+        )
         return None
 
     if returncode != 0:
@@ -355,12 +381,16 @@ async def probe_duration(media_url: str, *, source_page_url: str) -> Optional[fl
             media_url,
             stderr.decode(errors="replace")[:500],
         )
+        _note_probe_error(
+            media_url, _classify_nonzero_exit(returncode, stderr, prefix="ffprobe")
+        )
         return None
 
     try:
         duration = json.loads(stdout)["format"]["duration"]
         return float(duration)
     except (KeyError, ValueError, json.JSONDecodeError):
+        _note_probe_error(media_url, "ffprobe opened the file but found no length")
         return None
 
 

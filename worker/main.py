@@ -61,12 +61,15 @@ from app.platforms.coverage_check import (
     recording_is_silent,
 )
 from app.platforms.embedded_captions import EMBEDDED_CAPTIONS_MARKER
+from app.platforms.failure_labels import with_label
+from app.platforms.lanes import wrong_lane_reason
 from app.platforms.media_probe import (
     chunk_size_seconds_for_platform,
     extract_chunk_audio,
     extract_chunk_audio_splitting_on_timeout,
     extract_full_audio,
     is_plausible_meeting_duration,
+    last_probe_error,
     probe_duration,
     probe_multi_clip_chunk_plan,
     should_cache_whole_audio,
@@ -242,7 +245,9 @@ async def _generate_one_candidate(candidate: dict) -> str:
     platform = candidate["platform"]
     video_url = candidate.get("video_url")
 
-    async def _fail(reason: str) -> None:
+    async def _fail(reason: str, *, meeting_date=None) -> None:
+        # WO-2091: the label goes in front; it decides the next try.
+        reason = with_label(reason, meeting_date=meeting_date)
         logger.info("Auto-generation: %s not feasible (%s)", slug, reason)
         await crud.create_failed_auto_transcription_job(
             meeting_page_id=candidate["meeting_page_id"],
@@ -371,7 +376,30 @@ async def _generate_one_candidate(candidate: dict) -> str:
         # A resolve that succeeded and found no media is a real answer
         # about this page, not a transient failure -- recorded immediately,
         # no retry, exactly as before.
-        await _fail("No usable audio or video source was found.")
+        await _fail(
+            "No usable audio or video source was found.", meeting_date=result.date
+        )
+        return _RESULT_FAILED
+
+    # WO-2091: the pick only knew the video stored on the page. This fresh
+    # resolve may have found one on YouTube, Vimeo or Viebit, which Render
+    # must not fetch. Store it, so the lane that can read it sees the page.
+    lane_reason = wrong_lane_reason(result)
+    if lane_reason:
+        try:
+            payload = {**result.model_dump(), "source": "sourced"}
+            if candidate.get("gov_id"):
+                payload["gov_id"] = candidate["gov_id"]
+            await crud.ingest_resolution(
+                payload=payload, input_url_normalized=source_url
+            )
+        except Exception:
+            logger.warning(
+                "Auto-generation: %s: could not store the new video address",
+                slug,
+                exc_info=True,
+            )
+        await _fail(lane_reason)
         return _RESULT_FAILED
 
     # WO-79: a meeting split into several real per-clip files with no
@@ -421,7 +449,11 @@ async def _generate_one_candidate(candidate: dict) -> str:
             ),
         )
     if duration is None:
-        await _fail("Found a media source but couldn't read it.")
+        detail = last_probe_error(media_url)
+        await _fail(
+            "Found a media source but couldn't read it."
+            + (f" ({detail})" if detail else "")
+        )
         return _RESULT_FAILED
     if not is_plausible_meeting_duration(duration):
         await _fail("Media duration doesn't look like a full meeting recording.")

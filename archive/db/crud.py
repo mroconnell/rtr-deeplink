@@ -61,6 +61,17 @@ from app.platforms.youtube_ids import extract_video_id as _extract_youtube_video
 # invoked by worker/main.py, so importing this name doesn't pull any heavy
 # per-request work into the Archive process.
 from app.platforms.embedded_captions import EMBEDDED_CAPTIONS_MARKER
+from app.platforms.failure_labels import (
+    HUMAN_CHECK,
+    ROBOTS_TXT,
+    TOO_SLOW,
+    TRY_LATER,
+    UNKNOWN,
+    WRONG_LANE,
+    label_of,
+    retry_wait,
+)
+from app.platforms.lanes import RENDER, lane_for
 from app.utils.vtt_parser import caption_text_is_sparse
 
 from ..utils.date_status import (
@@ -2772,6 +2783,23 @@ async def _has_transcribed_default(session, meeting_page_id: int) -> bool:
     return bool(version and version.source == "transcribed" and version.segments)
 
 
+# WO-2091: a Vimeo meeting's request shares the youtube_audio_requests
+# table, keyed "vimeo:<video id>". The colon never appears in a YouTube id.
+_VIMEO_REQUEST_PREFIX = "vimeo:"
+_VIMEO_ID_RE = re.compile(r"vimeo\.com/(?:video/)?(\d{5,})")
+_AUDIO_REQUEST_ID_MAX = 16  # YoutubeAudioRequest.video_id's column width
+
+
+def _request_kind(is_vimeo: bool) -> dict:
+    return {"youtube": False, "vimeo": True} if is_vimeo else {"youtube": True}
+
+
+def _vimeo_request_key(video_url: Optional[str]) -> Optional[str]:
+    match = _VIMEO_ID_RE.search(video_url or "")
+    key = _VIMEO_REQUEST_PREFIX + match.group(1) if match else ""
+    return key if key and len(key) <= _AUDIO_REQUEST_ID_MAX else None
+
+
 async def record_youtube_audio_request(
     *, url_normalized: str, video_id: Optional[str] = None
 ) -> dict:
@@ -2785,24 +2813,34 @@ async def record_youtube_audio_request(
     is used, and the row is linked to a page later by
     list_open_youtube_audio_requests().
 
+    WO-2091: a Vimeo page is recorded too, for the drip Mac's Vimeo lanes,
+    and its answer adds "vimeo": True (with "youtube": False). For a Vimeo
+    page, any good transcript answers the request, not only an audio one.
+
     Returns {"youtube": bool, "recorded": bool, "new": bool, "reason": str?}.
     A repeat request for the same video only bumps request_count.
     """
     async with async_session() as session:
         page = await _page_for_url(session, url_normalized)
         if page is not None:
-            if page.video_format != "youtube":
+            if page.video_format == "vimeo":
+                video_id = _vimeo_request_key(page.video_url) or video_id
+                answered = await _has_good_transcript(session, page.id)
+            elif page.video_format == "youtube":
+                video_id = _youtube_video_id_of_page(page) or video_id
+                answered = await _has_transcribed_default(session, page.id)
+            else:
                 return {"youtube": False, "recorded": False, "new": False}
-            video_id = _youtube_video_id_of_page(page) or video_id
-            if await _has_transcribed_default(session, page.id):
+            if answered:
                 return {
-                    "youtube": True,
+                    **_request_kind(page.video_format == "vimeo"),
                     "recorded": False,
                     "new": False,
                     "reason": "already_transcribed",
                 }
-        if not video_id:
+        if not video_id or len(video_id) > _AUDIO_REQUEST_ID_MAX:
             return {"youtube": False, "recorded": False, "new": False}
+        kind = _request_kind(video_id.startswith(_VIMEO_REQUEST_PREFIX))
 
         for _attempt in range(2):
             row = (
@@ -2823,7 +2861,7 @@ async def record_youtube_audio_request(
                 if row.meeting_page_id is None and page is not None:
                     row.meeting_page_id = page.id
                 await session.commit()
-                return {"youtube": True, "recorded": True, "new": False}
+                return {**kind, "recorded": True, "new": False}
             session.add(
                 YoutubeAudioRequest(
                     video_id=video_id,
@@ -2836,13 +2874,68 @@ async def record_youtube_audio_request(
             )
             try:
                 await session.commit()
-                return {"youtube": True, "recorded": True, "new": True}
+                return {**kind, "recorded": True, "new": True}
             except IntegrityError:
                 # Two presses for the same video at the same moment: the
                 # other one inserted first. Loop once and count this one
                 # as a repeat.
                 await session.rollback()
-        return {"youtube": True, "recorded": False, "new": False, "reason": "race"}
+        return {**kind, "recorded": False, "new": False, "reason": "race"}
+
+
+async def list_open_vimeo_requests(limit: int = 50) -> list[dict]:
+    """WO-2091: readers' open requests for Vimeo meetings, oldest first, for
+    the drip Mac's Vimeo lanes. Open while the page exists and has no good
+    transcript. `captions_tried` is True when a caption read already found
+    none for good, so the lane goes straight to the audio."""
+    async with async_session() as session:
+        rows = (
+            (
+                await session.execute(
+                    select(YoutubeAudioRequest)
+                    .where(
+                        YoutubeAudioRequest.video_id.startswith(_VIMEO_REQUEST_PREFIX)
+                    )
+                    .order_by(
+                        YoutubeAudioRequest.first_requested_at.asc(),
+                        YoutubeAudioRequest.id.asc(),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        out: list[dict] = []
+        for row in rows:
+            page = None
+            if row.meeting_page_id is not None:
+                page = await session.get(MeetingPage, row.meeting_page_id)
+            if page is None and row.url_normalized:
+                page = await _page_for_url(session, row.url_normalized)
+            if page is None or page.video_format != "vimeo":
+                continue
+            if await _has_good_transcript(session, page.id):
+                continue
+            out.append(
+                {
+                    "slug": page.slug,
+                    "title": page.title,
+                    "platform": page.platform,
+                    "external_id": page.external_id,
+                    "source_url_normalized": page.source_url_normalized,
+                    "video_url": page.video_url,
+                    "video_format": "vimeo",
+                    "gov_id": page.gov_id,
+                    "date": page.date,
+                    "request_count": row.request_count,
+                    "captions_tried": await _has_vimeo_permanent_transcript_failure(
+                        session, page.id
+                    ),
+                }
+            )
+            if len(out) >= limit:
+                break
+        return out
 
 
 async def list_open_youtube_audio_requests(limit: int = 50) -> list[dict]:
@@ -2862,7 +2955,11 @@ async def list_open_youtube_audio_requests(limit: int = 50) -> list[dict]:
         rows = (
             (
                 await session.execute(
-                    select(YoutubeAudioRequest).order_by(
+                    select(YoutubeAudioRequest)
+                    .where(
+                        ~YoutubeAudioRequest.video_id.startswith(_VIMEO_REQUEST_PREFIX)
+                    )
+                    .order_by(
                         YoutubeAudioRequest.first_requested_at.asc(),
                         YoutubeAudioRequest.id.asc(),
                     )
@@ -3737,6 +3834,7 @@ async def list_recent_transcription_failures(hours: int = 24) -> list[dict]:
         {
             "job_id": r[0],
             "error_message": r[2] or "(no reason recorded)",
+            "label": label_of(r[2]),
             "chunks_completed": r[3],
             "total_chunks": r[4],
             "failed_at": r[5],
@@ -3747,6 +3845,47 @@ async def list_recent_transcription_failures(hours: int = 24) -> list[dict]:
         }
         for r in rows
     ]
+
+
+# WO-2091 (Ryan, 2026-12-31): an alarm only asks for a diagnosis. It never
+# pauses a platform.
+FAILURE_ALARM_DAYS = 7
+FAILURE_ALARM_PAGES = 3
+# Only these say something is wrong with our side or the whole platform. A
+# dead or silent video is a fact about one meeting.
+_ALARM_LABELS = frozenset(
+    {TRY_LATER, TOO_SLOW, WRONG_LANE, ROBOTS_TXT, HUMAN_CHECK, UNKNOWN}
+)
+
+
+async def list_failure_alarms() -> list[dict]:
+    """Platforms where FAILURE_ALARM_PAGES or more different pages failed
+    with the same label in the last FAILURE_ALARM_DAYS days, and at least
+    one of them in the last 24 hours (so an old problem goes quiet)."""
+    rows = await list_recent_transcription_failures(hours=24 * FAILURE_ALARM_DAYS)
+    fresh = datetime.now(timezone.utc) - timedelta(hours=24)
+    groups: dict[tuple, list[dict]] = {}
+    for row in rows:
+        if row["label"] in _ALARM_LABELS:
+            key = (row["platform"] or "unknown", row["label"])
+            groups.setdefault(key, []).append(row)
+    out = []
+    for (platform, label), items in groups.items():
+        slugs = list(dict.fromkeys(i["slug"] for i in items))
+        if len(slugs) < FAILURE_ALARM_PAGES:
+            continue
+        if not any(_aware(i["failed_at"]) >= fresh for i in items):
+            continue
+        out.append(
+            {
+                "platform": platform,
+                "label": label,
+                "pages": len(slugs),
+                "examples": slugs[:3],
+                "error_message": items[0]["error_message"],
+            }
+        )
+    return sorted(out, key=lambda a: -a["pages"])
 
 
 async def list_recent_transcription_completions(hours: int = 24) -> list[dict]:
@@ -11196,7 +11335,11 @@ async def create_transcription_job(
         if auto_candidate_page_id is not None and page.id != auto_candidate_page_id:
             history = (
                 await session.execute(
-                    select(TranscriptionJob.status, TranscriptionJob.updated_at)
+                    select(
+                        TranscriptionJob.status,
+                        TranscriptionJob.updated_at,
+                        TranscriptionJob.error_message,
+                    )
                     .where(TranscriptionJob.meeting_page_id == page.id)
                     .order_by(TranscriptionJob.created_at.desc())
                 )
@@ -11316,9 +11459,10 @@ _LIVE_JOB_STATUSES = frozenset(
 
 def _cooldown_active(jobs_newest_first: list[tuple], now: datetime) -> bool:
     """The escalating-backoff decision on a page's TranscriptionJob history
-    -- `jobs_newest_first` is [(status, updated_at), ...] ordered by
-    created_at DESC. Counts *consecutive* failures walking back from the
-    most recent job, stopping at the first non-"failed" one (an older
+    -- `jobs_newest_first` is [(status, updated_at, error_message), ...]
+    ordered by created_at DESC (the error is optional: without it the
+    failure counts as "Unknown"). Counts *consecutive* failures walking
+    back from the most recent job, stopping at the first non-"failed" one (an older
     failure before a completed one is stale history, not part of the
     current streak). Pure so find_auto_transcription_candidate() can
     evaluate it over a batch it fetched in one query, and
@@ -11363,28 +11507,23 @@ def _cooldown_active(jobs_newest_first: list[tuple], now: datetime) -> bool:
 
     consecutive_failures = 0
     most_recent_failed_at = None
-    for status, updated_at in jobs_newest_first:
+    newest_error = None
+    for status, updated_at, *rest in jobs_newest_first:
         if status != "failed":
             break
         consecutive_failures += 1
         if most_recent_failed_at is None:
             most_recent_failed_at = updated_at
+            newest_error = rest[0] if rest else None
 
     if consecutive_failures == 0:
         return False
 
-    # WO-2036: double only until the cap. Computing the full
-    # BASE * 2 ** (failures - 1) first and clamping after overflows
-    # timedelta at 31 or more consecutive failures (from 32 on, the error
-    # reads "Python int too large to convert to C int"). Portage MI's
-    # duplicate page carried that many from the WO-1981 crash loop, so
-    # every try that landed on it raised.
-    cooldown = AUTO_TRANSCRIPTION_BASE_COOLDOWN
-    for _ in range(consecutive_failures - 1):
-        if cooldown >= AUTO_TRANSCRIPTION_MAX_COOLDOWN:
-            break
-        cooldown *= 2
-    cooldown = min(cooldown, AUTO_TRANSCRIPTION_MAX_COOLDOWN)
+    # WO-2091: the newest failure's label decides the wait
+    # (app/platforms/failure_labels.py). It used to double from 1 day to 30
+    # and then retry monthly forever, whatever had gone wrong.
+    label = label_of(newest_error)
+    cooldown = retry_wait(label, consecutive_failures)
     return now < _aware(most_recent_failed_at) + cooldown
 
 
@@ -11480,7 +11619,11 @@ async def _in_auto_transcription_cooldown(session, meeting_page_id: int) -> bool
     dragged along for every job of every page checked."""
     jobs = (
         await session.execute(
-            select(TranscriptionJob.status, TranscriptionJob.updated_at)
+            select(
+                TranscriptionJob.status,
+                TranscriptionJob.updated_at,
+                TranscriptionJob.error_message,
+            )
             .where(TranscriptionJob.meeting_page_id == meeting_page_id)
             .order_by(TranscriptionJob.created_at.desc())
         )
@@ -11516,7 +11659,7 @@ async def _resting_detail(session, meeting_page_id: int) -> Optional[dict]:
         )
     ).all()
     now = datetime.now(timezone.utc)
-    pairs = [(j[0], j[1]) for j in jobs]
+    pairs = [tuple(j) for j in jobs]
     local_made = (
         await session.execute(_jobless_own_transcripts_newest_query([meeting_page_id]))
     ).first()
@@ -11527,7 +11670,7 @@ async def _resting_detail(session, meeting_page_id: int) -> Optional[dict]:
     if not (by_jobs or by_local or by_source):
         return None
     failures = 0
-    for status, _ in pairs:
+    for status, *_rest in pairs:
         if status != "failed":
             break
         failures += 1
@@ -11539,6 +11682,8 @@ async def _resting_detail(session, meeting_page_id: int) -> Optional[dict]:
         "newest_job_status": newest[0] if newest else None,
         "newest_job_at": _aware(newest[1]).isoformat() if newest else None,
         "newest_job_error": (newest[2] or "")[:300] if newest else None,
+        # WO-2091: why it failed, in one label.
+        "label": label_of(newest[2]) if newest and newest[0] == "failed" else None,
         "consecutive_failures": failures,
         "job_count": len(jobs),
         "local_transcript_at": _aware(local_at).isoformat() if local_at else None,
@@ -11633,6 +11778,7 @@ async def find_auto_transcription_candidate() -> Optional[dict]:
                     TranscriptionJob.meeting_page_id,
                     TranscriptionJob.status,
                     TranscriptionJob.updated_at,
+                    TranscriptionJob.error_message,
                 )
                 .where(TranscriptionJob.meeting_page_id.in_([c[0] for c in candidates]))
                 .order_by(TranscriptionJob.created_at.desc())
@@ -11646,8 +11792,8 @@ async def find_auto_transcription_candidate() -> Optional[dict]:
             ).all()
         )
     jobs_by_page: dict[int, list[tuple]] = {}
-    for page_id, status, updated_at in job_rows:
-        jobs_by_page.setdefault(page_id, []).append((status, updated_at))
+    for page_id, status, updated_at, error in job_rows:
+        jobs_by_page.setdefault(page_id, []).append((status, updated_at, error))
 
     now = datetime.now(timezone.utc)
     for (
@@ -11695,27 +11841,20 @@ async def find_auto_transcription_candidate() -> Optional[dict]:
 # eligible by a failed try be offered again on every pass until then.
 SECOND_CHANCE_CUTOFF = datetime(2026, 12, 24, tzinfo=timezone.utc)
 
+
 # Media the Render workers must never pick or fetch (WO-2028, widened to
-# every worker pick path by WO-2041): only the drip Mac fetches YouTube
-# (CLAUDE.md), Vimeo challenges Render's IP (the Mac's Vimeo lane owns
+# every worker pick path by WO-2041; the list moved to app/platforms/lanes.py
+# in WO-2091, so every entry point reads the same one): only the drip Mac
+# fetches YouTube (CLAUDE.md), Vimeo challenges Render's IP (the Mac's Vimeo lane owns
 # it), and Viebit's robots.txt forbids us. Checked against video_format,
 # platform and the stored video_url's host, because a page can carry the
 # embed under any one of the three. These pages stay listed for the drip
 # lanes; only the cloud worker skips them.
-_RENDER_SKIP_KINDS = frozenset({"youtube", "vimeo", "viebit"})
-_RENDER_SKIP_HOSTS = ("youtube.com", "youtu.be", "vimeo.com", "viebit.com")
-
-
 def render_may_fetch(platform, video_format, video_url) -> bool:
     """False when the page's stored media is one the Render workers can
-    never read (see _RENDER_SKIP_KINDS). A page with no stored video_url
+    never read (see app/platforms/lanes.py). A page with no stored video_url
     passes: its re-resolve may still find a readable file."""
-    if (video_format or "").lower() in _RENDER_SKIP_KINDS:
-        return False
-    if (platform or "").lower() in _RENDER_SKIP_KINDS:
-        return False
-    host = (urlparse(video_url or "").hostname or "").lower()
-    return not any(host == h or host.endswith("." + h) for h in _RENDER_SKIP_HOSTS)
+    return lane_for(platform, video_format, video_url) == RENDER
 
 
 def _second_chance_media_ok(platform, video_format, video_url) -> bool:

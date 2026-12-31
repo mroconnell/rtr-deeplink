@@ -1431,8 +1431,9 @@ def test_lane_audio_works_a_request_then_returns_to_the_backlog(tmp_path, monkey
     assert done == ["req", "back"]
     assert drip.state.data["today"]["audio_request_downloads"] == 1
     assert drip.state.data["today"]["audio_downloads"] == 2
-    # Once the day's request slot is used, the list is not read again.
-    assert len(reads) == 1
+    # WO-2091: a request may take any of the day's slots, so every turn reads
+    # the list (_audio_requests() itself keeps it for 15 minutes).
+    assert len(reads) == 3
 
 
 def test_audio_requests_read_failure_means_no_requests(tmp_path):

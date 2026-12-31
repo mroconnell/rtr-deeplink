@@ -1288,8 +1288,12 @@ class YoutubeAudioRequest(Base):
     The server cannot download YouTube audio: YouTube blocks Render, and
     CLAUDE.md allows YouTube requests only from the drip Mac. So the
     resolver only records the request here, and the drip Mac's audio lane
-    reads the open ones (GET /internal/youtube-audio-requests) and takes at
-    most one a day, ahead of its own backlog (scripts/youtube_drip.py).
+    reads the open ones (GET /internal/youtube-audio-requests) and takes them
+    ahead of its own backlog (scripts/youtube_drip.py; up to all of the
+    day's downloads since WO-2091).
+
+    WO-2091: a Vimeo meeting's request is stored here too, with `video_id`
+    "vimeo:<id>", for the drip Mac's Vimeo lanes.
 
     One row per YouTube video id. A repeat request for the same video bumps
     `request_count` instead of adding a row. No reader data is stored: no
