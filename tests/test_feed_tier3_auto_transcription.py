@@ -1404,3 +1404,75 @@ async def test_accepted_drive_probe_is_handed_to_ingest(monkeypatch):
 
     assert outcome.startswith("[OK]"), outcome
     assert handed == [accepted]
+
+
+class _Refused(Exception):
+    """Same shape as aiohttp.ClientResponseError: a numeric `status`."""
+
+    def __init__(self, status):
+        super().__init__(f"{status}, message='Forbidden'")
+        self.status = status
+
+
+class _RefusingFinder:
+    def __init__(self, error):
+        self.error = error
+
+    async def resolve(self, url):
+        raise self.error
+
+
+@pytest.mark.parametrize(
+    "status, tag, bucket",
+    [
+        (403, "[NOT-REACHABLE-FROM-GITHUB] page-403", "not-reachable"),
+        (404, "[SKIP] resolve raised", None),
+    ],
+)
+async def test_push_if_has_video_keeps_a_line_whose_page_403s(
+    monkeypatch, status, tag, bucket
+):
+    """WO-2090: run 52922936721 (2026-12-31) dropped 4 eScribe council
+    meetings because the page itself answered 403. A 404 still drops."""
+    url = "https://pub-campbell.escribemeetings.com/Meeting.aspx?Id=39edefb9"
+    monkeypatch.setattr(
+        _feed_tier3_mod,
+        "get_finder",
+        lambda platform: _RefusingFinder(_Refused(status)),
+    )
+    outcome = await _push_if_has_video(session=None, url=url)
+    assert outcome.startswith(tag)
+    assert route_kept_line(outcome) == bucket
+
+
+async def test_main_asks_a_refusing_host_once_and_keeps_all_its_lines(
+    tmp_path, monkeypatch
+):
+    """WO-2090: after one page-403 the host's other lines are kept without
+    another request; other hosts still get their turn."""
+    refused = [
+        f"https://pub-campbell.escribemeetings.com/Meeting.aspx?Id={i}"
+        for i in range(3)
+    ]
+    other = "https://example.gov/meeting.mp3"
+    queue = tmp_path / "queue.txt"
+    queue.write_text("\n".join([refused[0], other, *refused[1:]]) + "\n")
+    asked = []
+
+    async def _push(session, url, *args, **kwargs):
+        asked.append(url)
+        if "escribemeetings" in url:
+            return f"[NOT-REACHABLE-FROM-GITHUB] page-403: 403 ({url})"
+        return f"[OK] {url} -> /m/x"
+
+    monkeypatch.setattr(_feed_tier3_mod, "QUEUE_FILE", queue)
+    monkeypatch.setattr(_feed_tier3_mod, "FEED_LOG_CSV", tmp_path / "log.csv")
+    monkeypatch.setattr(_feed_tier3_mod, "REQUEST_DELAY_SECONDS", 0)
+    monkeypatch.setattr(_feed_tier3_mod.shutil, "which", lambda name: "/bin/true")
+    monkeypatch.setattr(_feed_tier3_mod, "_push_if_has_video", _push)
+    # The depth report is best-effort; no address means it warns and moves on.
+    monkeypatch.setattr(_feed_tier3_mod, "_base_url", lambda: "not-a-url")
+    await _feed_tier3_mod.main()
+
+    assert asked == [refused[0], other]
+    assert queue.read_text().splitlines() == refused
