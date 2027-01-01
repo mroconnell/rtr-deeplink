@@ -9,7 +9,7 @@ seven page repairs all failed. Nothing was changed by them. Fixed live at
 00:52 UTC. In those 28 minutes twelve other save attempts also failed.
 They fit two meetings tried six times each, not twelve meetings; one is
 Urbana School District 116 (`meeting-5049ed`). See the open entry in
-`BACKLOG.md`.md`.
+`BACKLOG.md`.
 
 **Cause.** The new guard runs on every save to an existing page. It imported
 a constant from `queue_probe.py`, and called `detect_platform()`, which
