@@ -1447,7 +1447,7 @@ of human step they need.
 - **[NEEDS-AUDIT] A test run wrote three pages to the production Archive on 2026-10-08 (found 2026-12-15, WO-2024).**
   - Issue: three pages from `tests/test_resolve_hints.py` (fake ids `hintTest001` to `hintTest003`) were created on production within one second. They were deleted 2026-12-15 (`BACKLOG_DONE.md`, WO-2024). How the test reached production is not known.
   - Impact: any test that pushes to the Archive could write fake pages to the live site again.
-  - Next action: check the likely gap: `tests/conftest.py` defaults `ARCHIVE_INGEST_TOKEN` to a test value but does not blank `ARCHIVE_BASE_URL`, so a shell that exports both real values lets a test write to production. Not confirmed that this is what happened. If it is, have conftest blank `ARCHIVE_BASE_URL` for every test.
+  - Next action: check the likely gap: `tests/conftest.py` defaults `ARCHIVE_INGEST_TOKEN` to a test value but does not blank `ARCHIVE_BASE_URL`, so a shell that exports both real values lets a test write to production. Confirmed 2026-12-31 (WO-2095): a normal suite run from a worktree sent the same `hintTest001`-`003` saves to production, because `load_dotenv()` finds the shared `.env`. The fake token got them refused (404). Have conftest blank `ARCHIVE_BASE_URL` for every test.
   - History: BACKLOG_DONE.md, WO-2024.
 - **[NEEDS-AUDIT] A YouTube lookup that returns no caption list is recorded as "captions disabled" (found 2026-12-10, WO-1991).**
   - Issue: `youtube.py` treats empty `subtitles` and `automatic_captions` as a channel that turned captions off. yt-dlp 2026.12.6 with its default clients returned both empty for a captioned meeting (EDH4SCFRzqA).
