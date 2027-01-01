@@ -219,7 +219,8 @@ def test_youtube_request_is_noted_without_resolving(resolver):
     body = r.json()
     assert body["ok"] is False and body["queued"] is True
     assert "noted" in body["message"]
-    assert "can't promise a date" in body["message"]
+    assert "YouTube" in body["note"] and "extra time" in body["note"]
+    assert "office computer" not in body["message"]
     assert calls and calls[0][1] == "AReqAAAAAA8"
 
 
@@ -247,8 +248,13 @@ def test_non_youtube_meeting_goes_on_to_the_normal_check(resolver):
         _check(client, "https://example.granicus.com/player/clip/9990002")
 
 
-def test_submit_refuses_youtube_without_resolving(resolver):
+def test_submit_with_archive_down_never_resolves_youtube(resolver, monkeypatch):
     client, _, _ = resolver
+
+    async def down(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(app.main.archive_client, "add_transcript_notice", down)
     r = client.post(
         "/api/transcription/submit",
         json={
@@ -256,7 +262,60 @@ def test_submit_refuses_youtube_without_resolving(resolver):
             "email": "reader@example.com",
         },
     )
-    assert r.status_code == 400
+    assert r.status_code == 503
+
+
+@pytest.mark.parametrize(
+    "url,answer,expected_id",
+    [
+        (
+            "https://www.youtube.com/watch?v=AReqAAAAAB1",
+            {"youtube": True, "status": "pending_confirmation"},
+            "AReqAAAAAB1",
+        ),
+        (
+            "https://vimeo.com/1212025580",
+            {"youtube": False, "vimeo": True, "status": "queued"},
+            "vimeo:1212025580",
+        ),
+    ],
+)
+def test_submit_hands_the_email_to_the_archive_without_resolving(
+    resolver, monkeypatch, url, answer, expected_id
+):
+    client, _, _ = resolver
+    seen = []
+
+    async def fake(url_normalized, email, video_id=None, clerk_verified=False):
+        seen.append((email, video_id, clerk_verified))
+        return answer
+
+    monkeypatch.setattr(app.main.archive_client, "add_transcript_notice", fake)
+    r = client.post(
+        "/api/transcription/submit", json={"url": url, "email": " reader@example.com "}
+    )
+    assert r.status_code == 200
+    assert r.json() == {"status": answer["status"]}
+    assert seen == [("reader@example.com", expected_id, False)]
+
+
+def test_submit_for_an_ordinary_meeting_goes_on_to_the_normal_path(
+    resolver, monkeypatch
+):
+    client, _, _ = resolver
+
+    async def fake(*args, **kwargs):
+        return {"youtube": False}
+
+    monkeypatch.setattr(app.main.archive_client, "add_transcript_notice", fake)
+    with pytest.raises(AssertionError, match="resolved"):
+        client.post(
+            "/api/transcription/submit",
+            json={
+                "url": "https://example.granicus.com/player/clip/9990003",
+                "email": "reader@example.com",
+            },
+        )
 
 
 def test_check_feasibility_keeps_its_per_ip_rate_limit(monkeypatch):
@@ -326,7 +385,7 @@ def test_vimeo_click_is_noted_without_a_vimeo_request(resolver):
     client, calls, fake = resolver
     fake.answer = {"youtube": False, "vimeo": True, "recorded": True, "new": True}
     body = _check(client, "https://vimeo.com/1223360003").json()
-    assert body["queued"] is True and "on Vimeo" in body["message"]
+    assert body["queued"] is True and "Vimeo" in body["note"]
     assert calls[0][1] == "vimeo:1223360003"
 
 

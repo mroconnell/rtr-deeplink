@@ -1296,8 +1296,9 @@ class YoutubeAudioRequest(Base):
     "vimeo:<id>", for the drip Mac's Vimeo lanes.
 
     One row per YouTube video id. A repeat request for the same video bumps
-    `request_count` instead of adding a row. No reader data is stored: no
-    IP address, no email.
+    `request_count` instead of adding a row. No reader data is stored in this
+    table. A reader who wants an email when the transcript is ready is in
+    TranscriptNotice below (WO-2093).
 
     `meeting_page_id` is NULL when the request came in before the Archive
     had a page for the meeting. The read side links it later, by
@@ -1320,4 +1321,43 @@ class YoutubeAudioRequest(Base):
     )
     last_requested_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class TranscriptNotice(Base):
+    """A reader's email address, waiting for the transcript of a YouTube or
+    Vimeo meeting they asked for (WO-2093, Ryan approved 2026-12-31).
+
+    These meetings have no TranscriptionJob: the drip Mac makes their
+    transcripts and sends them to POST /internal/ingest. So the Archive
+    itself emails the reader, once, when the meeting's request counts as
+    answered (crud.claim_ready_transcript_notices()).
+
+    One row per request and address. `confirmation_token` is set only while
+    a first-time address still has to click the link in its confirmation
+    email, the same rule TranscriptionJob uses. No email about the
+    transcript is sent before `confirmed_at` is set.
+    """
+
+    __tablename__ = "transcript_notices"
+    __table_args__ = (
+        UniqueConstraint("request_id", "email", name="uq_transcript_notice"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    request_id: Mapped[int] = mapped_column(
+        ForeignKey("youtube_audio_requests.id"), nullable=False, index=True
+    )
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
+    confirmation_token: Mapped[Optional[str]] = mapped_column(
+        String(64), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    confirmed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    notified_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )

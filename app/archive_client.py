@@ -348,6 +348,40 @@ async def record_youtube_audio_request(
         return None
 
 
+async def add_transcript_notice(
+    url_normalized: str,
+    email: str,
+    video_id: Optional[str] = None,
+    clerk_verified: bool = False,
+) -> Optional[dict]:
+    """WO-2093: ask the Archive to email this reader when the YouTube or
+    Vimeo meeting they asked for has its transcript. Returns the Archive's
+    {"youtube"/"vimeo", "status"} answer, or None if it can't be reached."""
+    base = _base_url()
+    if not base:
+        return None
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.post(
+                f"{base}/internal/transcript-notices",
+                json={
+                    "url_normalized": url_normalized,
+                    "email": email,
+                    "video_id": video_id,
+                    "clerk_verified": clerk_verified,
+                },
+                headers=_headers(),
+                timeout=TRANSCRIPTION_TIMEOUT,
+            ) as response:
+                if response.status == 200:
+                    return await response.json()
+                logger.error("Archive transcript-notice failed (%s)", response.status)
+                return None
+    except Exception:
+        logger.exception("Archive transcript-notice call failed.")
+        return None
+
+
 async def confirm_transcription_job(token: str) -> Optional[dict]:
     base = _base_url()
     if not base:
