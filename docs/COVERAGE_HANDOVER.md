@@ -376,6 +376,9 @@ reasons. That is how every sweep below was scoped.
   does a vague title. A second recording from one listing page is refused too
   (`SharedListingConflict`, HTTP 409, WO-2092) when its date is missing or the
   same as the first one's; with two different dates it gets its own page.
+  Re-sending a listing page's own address is refused the same way when the
+  list now gives another meeting (WO-2094); a deliberate swap must send
+  `repoint: true`, as `scripts/repoint_page.py` does.
   Nothing else checks that the source really is that government
   (`archive/utils/suspicious_source.py` only flags vendor demo/staging
   tenants). So for a sweep that sends its row's id, **the research-file
