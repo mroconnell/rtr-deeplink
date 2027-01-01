@@ -149,8 +149,7 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (5)
   Remember the piece size that worked for a slow video host…  (1)
     [JUST-DO-IT] Nothing can move one link from a page to another…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (49)
-  [HUMAN] [EASY] The Urbana school board page has no government…
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (48)
   [HUMAN] Six or seven more pages show a later meeting than the one in…
   [HUMAN] Meeting Finder keeps a find when its owner check says "cannot…
   [HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056,…
@@ -1001,12 +1000,6 @@ Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
 
-- **[HUMAN] [EASY] The Urbana school board page has no government (WO-2095, 2026-12-31).**
-  - **Issue**: `/m/meeting-5049ed` (page 13759) is stored as `rtr:unknown:www.youtube.com`. Its title and its roll call ("this study session of Urbana School District 116"; speakers from the Illinois Association of School Boards) name Urbana School District 116, IL, `us:sd:1739960`.
-  - **Impact**: the page is missing from the district's hub. The YouTube drip's coverage rule also never drops a page with no government, so it may transcribe this one again (one audio download).
-  - **Next action**: set `us:sd:1739960` on the page, once Ryan agrees.
-  - **Constraint**: production write. No YouTube request.
-  - **History**: `BACKLOG_DONE.md`, WO-2095.
 - **[HUMAN] Six or seven more pages show a later meeting than the one in their address (WO-2094, 2026-12-31).**
   - **Issue**: 3008 Cooperstown NY, 9103 Hope Mills NC, 9378 Golden Beach FL, 9478 Lapeer County MI, 9502 Alger County MI and 9543 Stevens County MN were overwritten, then transcribed again, so video and transcript appear to agree. The page address (slug) still names the first meeting, which has no page. 7430 Boyne City MI could not be judged.
   - **Impact**: a wrong date in six addresses, and up to six meetings missing. 9103 now shows a promotional video ("Hope Mills Viewpoint"), not a meeting.

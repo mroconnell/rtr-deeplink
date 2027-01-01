@@ -13,7 +13,9 @@ and Strasburg VA (page 16535, from a local Whisper run). Both saved copies
 were sent again from Ol McClaude at 07:07 UTC and accepted. Checked live:
 Urbana shows its 1,734 segments. Strasburg already had a transcript saved at
 00:35 UTC (1,404 segments), which stays the one shown; the resent one is a
-second version.
+second version. The Urbana page had no government; with Ryan's OK it was
+set to `us:sd:1739960` through `/internal/jurisdiction/override`
+(`manual_override`), and it now appears on `/j/urbana-school-district-116-il`.
 
 **Cause.** The new guard runs on every save to an existing page. It imported
 a constant from `queue_probe.py`, and called `detect_platform()`, which
