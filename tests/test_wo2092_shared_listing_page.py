@@ -248,11 +248,18 @@ async def test_worker_job_for_the_second_page_stays_on_it(monkeypatch):
 
 
 async def test_repoint_still_updates_its_page_in_place():
-    """scripts/repoint_page.py sends the OLD address with a new recording."""
+    """scripts/repoint_page.py sends the OLD address with a new recording, and
+    says so (WO-2094)."""
     old = _listing("repoint")
     first, new = _drive("wo2092repointA"), _youtube("wo2092repo1")
     slug = _push(first, old, "2026-06-08").json()["slug"]
-    r = _push(new, new["link"], "2026-09-14", input_url_normalized=normalize_url(old))
+    r = _push(
+        new,
+        new["link"],
+        "2026-09-14",
+        input_url_normalized=normalize_url(old),
+        repoint=True,
+    )
     assert (r.json()["slug"], r.json()["created"]) == (slug, False)
     assert (await _row(slug))["video_url"] == new["video_url"]
 

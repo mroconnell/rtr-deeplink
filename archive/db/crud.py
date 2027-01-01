@@ -757,12 +757,111 @@ def _is_different_recording(page: MeetingPage, payload: dict[str, Any]) -> bool:
     if external_id and page.external_id and page.platform == payload["platform"]:
         return page.external_id != external_id
     old, new = page.video_url, payload.get("video_url")
+    return bool(old and new) and not _shows_the_same_video(old, new)
+
+
+def _shows_the_same_video(old: Optional[str], new: Optional[str]) -> bool:
+    """True when two stored video addresses name one video. False when either
+    is missing."""
     if not old or not new:
         return False
     old_yt, new_yt = _extract_youtube_video_id(old), _extract_youtube_video_id(new)
     if old_yt and new_yt:
-        return old_yt != new_yt
-    return _media_file_key(old) != _media_file_key(new)
+        return old_yt == new_yt
+    return _media_file_key(old) == _media_file_key(new)
+
+
+def _pushed_date(payload: dict[str, Any]) -> Optional[str]:
+    """The meeting date a push states, by the same rule that stores it."""
+    return iso_meeting_date(
+        best_meeting_date(
+            platform=payload["platform"],
+            found=payload.get("date"),
+            title=payload.get("title"),
+            source_url=payload.get("source_url"),
+            video_url=payload.get("video_url"),
+            segments=payload.get("segments") or [],
+        )
+    )
+
+
+# An address detect_platform() gives one of these is usually a list of
+# meetings or a plain web page, not one meeting. On it, a different recording
+# with no date is not trusted to be the same meeting. "unknown" is the generic
+# fallback: a government's home page, or its own list of videos.
+_LISTING_ADDRESS_PLATFORMS = frozenset({"civicplus", "unknown"})
+
+
+def _refuse_moved_on_listing(
+    page: MeetingPage, payload: dict[str, Any], *, input_url_normalized: str
+) -> None:
+    """WO-2094: a page saved under the address of a LIST of meetings.
+
+    Sending that address again resolves to whichever video the list shows
+    now, and the push used to overwrite the page with it. The first
+    transcript stayed, so the page mixed two meetings (Sussex County NJ,
+    Orange County NY and Yamhill County OR, all on 2026-09-01, when a bulk
+    import re-sent their AgendaCenter addresses).
+
+    Raises SharedListingConflict, and changes nothing, when all of these hold:
+
+    - the sender did not say `repoint` (scripts/repoint_page.py does). The
+      addresses alone cannot tell: CivicPlus and Legistar results carry the
+      VIDEO's address as `source_url`, exactly like a repoint;
+    - the submitted address is not a meeting page on the platform that hosts
+      the video (a Granicus clip, a Swagit video). That names one recording,
+      so a re-ingest of it is a refresh;
+    - the recording is neither the page's first one (`external_id`, which a
+      re-ingest never changes) nor the one it shows now (`video_url`);
+    - the two dates differ. On a list address a missing date counts too: the
+      Jackson County NC page kept its old date when it was overwritten.
+
+    Two recordings with the SAME date are let through: that is what a
+    re-uploaded video looks like.
+    """
+    from app.platforms.base import detect_platform
+    from app.platforms.queue_probe import BARE_VIDEO_LINK_PLATFORMS
+
+    if payload.get("repoint"):
+        return
+    address_platform = detect_platform(input_url_normalized)
+    if (
+        address_platform == payload["platform"]
+        and address_platform != "unknown"
+        # A bare video link that is an alias of another recording's page, left
+        # there by an overwrite before WO-2092.
+        and address_platform not in BARE_VIDEO_LINK_PLATFORMS
+    ):
+        return
+    external_id = payload.get("external_id")
+    if (
+        (external_id and external_id == page.external_id)
+        or _shows_the_same_video(page.video_url, payload.get("video_url"))
+        or not _is_different_recording(page, payload)
+    ):
+        return
+    old_date, new_date = iso_meeting_date(page.date), _pushed_date(payload)
+    if old_date and new_date:
+        if old_date == new_date:
+            return
+    elif address_platform not in _LISTING_ADDRESS_PLATFORMS:
+        return
+    logging.getLogger(__name__).warning(
+        "Refused %s: it gives a different recording (%s) from the one on "
+        "page %s (%s, %s)",
+        input_url_normalized,
+        new_date,
+        page.id,
+        page.slug,
+        old_date,
+    )
+    raise SharedListingConflict(
+        page.id,
+        page.slug,
+        old_date,
+        new_date,
+        detail="this address gives a different recording from the page's own",
+    )
 
 
 async def _shared_listing_split(
@@ -822,17 +921,7 @@ async def _shared_listing_split(
         if own is not None:
             return own, False
 
-    old_date = iso_meeting_date(page.date)
-    new_date = iso_meeting_date(
-        best_meeting_date(
-            platform=payload["platform"],
-            found=payload.get("date"),
-            title=payload.get("title"),
-            source_url=payload.get("source_url"),
-            video_url=payload.get("video_url"),
-            segments=payload.get("segments") or [],
-        )
-    )
+    old_date, new_date = iso_meeting_date(page.date), _pushed_date(payload)
     if old_date and new_date and old_date != new_date:
         return None, True
     logging.getLogger(__name__).warning(
@@ -1191,9 +1280,11 @@ def _refuse_other_government(
 
 
 class SharedListingConflict(ValueError):
-    """A second recording from one listing page, whose date is the same as the
-    first one's or is missing on either side. Refused (HTTP 409) rather than
-    overwriting the first (WO-2092; see _shared_listing_split())."""
+    """A second recording from one listing page, refused (HTTP 409) rather than
+    overwriting the first. Either its own link was sent and the dates cannot
+    tell the two apart (WO-2092, _shared_listing_split()), or the list's
+    address was sent again and now gives another recording (WO-2094,
+    _refuse_moved_on_listing()). `detail` says which."""
 
     def __init__(
         self,
@@ -1201,11 +1292,15 @@ class SharedListingConflict(ValueError):
         slug: str,
         existing_date: Optional[str],
         supplied_date: Optional[str],
+        detail: str = (
+            "different recording from the same listing page, with the same "
+            "date or no date"
+        ),
     ):
         super().__init__(
-            f"page {page_id} ({slug}, {existing_date}) has another recording "
-            f"from the same listing page; push says {supplied_date}"
+            f"{detail} (page {page_id}, {slug}: {existing_date}; push: {supplied_date})"
         )
+        self.detail = detail
         self.page_id = page_id
         self.slug = slug
         self.existing_date = existing_date
@@ -1462,6 +1557,10 @@ async def _find_or_create_page(
             source_url_normalized = input_url_normalized
         # The split can land on another existing page (same file, other link).
         _refuse_other_government(page, caller_gov_id)
+    if page is not None:
+        _refuse_moved_on_listing(
+            page, payload, input_url_normalized=input_url_normalized
+        )
 
     # WO-2060: a school district's id on a council's meeting. Not checked on
     # a page that already carries this id, so a caption run or a re-ingest

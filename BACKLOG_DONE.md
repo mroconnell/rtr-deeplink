@@ -1,5 +1,60 @@
 # Backlog — done
 
+## [Done 2026-12-31] WO-2094: re-sending a listing page's address no longer overwrites its meeting page
+
+**Problem.** Some pages are saved under the address of a LIST of meetings (an
+AgendaCenter page, a home page). Sending that address again resolves to
+whichever video the list shows now. The Archive matched the address and
+replaced the page's video, title and date; the first transcript stayed.
+
+**How it was found.** A read-only sweep of all 15,883 pages on 2026-12-31: on
+16, `external_id` (never changed by a re-ingest) named a different video from
+`video_url`.
+
+| Finding | Count of 16 |
+|---|---|
+| Transcript from a different meeting; repaired the same day | 2 (Wildwood MO, Tippecanoe County IN) |
+| Transcript from a different meeting; not yet repaired | 7 |
+| Overwritten, then transcribed again, so video and transcript appear to agree | 6 |
+| Could not tell | 1 (Boyne City MI) |
+
+**What sent the seven again.**
+
+| Page | Sender | Evidence |
+|---|---|---|
+| Sussex County NJ, Orange County NY, Yamhill County OR | the 2026-09-01 tier 1/2 batch | its results file in rtr-business |
+| Wayne MI | a 2026-09-09 batch | its results file |
+| Jackson County NC | a batch around 2026-09-07 | its results file, which does not name the video |
+| Superior WI | the video's own link with the list as `source_url` | the queue line; WO-2092 covers it |
+| Cumberland RI | not found | the ClerkBase address always opens the newest agenda |
+
+**What changed.** `archive/db/crud.py`, `_refuse_moved_on_listing()`, called for
+every push that matches an existing page. It raises `SharedListingConflict`
+(HTTP 409) and changes nothing when the recording is neither the page's first
+one nor the one it shows now, and the two dates differ. On a CivicPlus or
+unrecognised address a missing date counts as different. Not checked: a meeting
+page on the platform that hosts the video, where a re-ingest is a refresh.
+
+**Also.** A bare video link that is still an alias of another recording's page
+is refused the same way. `worker/main.py` records a refusal as a failed job, so
+the page cools down instead of being picked on every poll.
+`/internal/transcription/create-job` answers 409, not 500.
+
+**Trap found while building it.** CivicPlus and Legistar results carry the
+video's address as `source_url`, exactly like `scripts/repoint_page.py`. The
+addresses cannot tell an accident from a repoint, so that script now sends
+`repoint: true`. A hand-made repoint must do the same.
+
+**Repaired the same day** (production writes, Ryan's OK): Howard
+Lake-Waverly-Winsted MN's date (16566), and the first video, title and date on
+Wildwood MO (9052) and Tippecanoe County IN (9014), which was also filed under
+us:county:18157. All three checked live.
+
+**Correction.** WO-2092's backlog entry named the service `rtr-archive`. The
+live one is `rtr-deeplink-archive`; `rtr-archive` is unused.
+
+**Verified.** `tests/test_wo2094_moved_on_listing.py`: 8 of its 13 tests fail
+with the guard switched off. Not deployed, so not yet seen on a live push.
 ## [Done 2026-12-31] WO-2092: two recordings from one listing page get two meeting pages
 
 **Problem.** Howard Lake-Waverly-Winsted schools, MN list every board

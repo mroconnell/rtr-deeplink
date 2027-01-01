@@ -146,11 +146,12 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (5)
   iQM2's meeting body is only on the calendar listing page; fetch it…
   Granicus: discover a tenant's `view_id` so a bare tenant hub lists…
   Site audit: check new meetings and transcripts on a schedule…
-  Remember the piece size that worked for a slow video host…
+  Remember the piece size that worked for a slow video host…  (1)
+    [JUST-DO-IT] Nothing can move one link from a page to another…
 
 Needs a human — dashboard, prod, or product call `[HUMAN]`  (49)
-  [HUMAN] Repair the three pages where a second recording overwrote the…
-  [HUMAN] Look for other pages a second recording overwrote (WO-2092,…
+  [HUMAN] Put the first meeting back on seven overwritten pages…
+  [HUMAN] Six or seven more pages show a later meeting than the one in…
   [HUMAN] Meeting Finder keeps a find when its owner check says "cannot…
   [HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056,…
   [WAIT] YouTube pages get a CivicClerk agenda only by hand (WO-2056,…
@@ -200,11 +201,12 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (49)
   `[IMPROVEMENT-ROUND]` Full Context entries on YouTube-backed meetings…
   [IMPROVEMENT-ROUND] Lifecycle-triggered transactional emails (Resend)…
 
-Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (88)
+Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (89)
   A reader is not told when their YouTube or Vimeo transcript can't be…
   Deleting a page that a reader asked about may fail
   The queue probe calls two playable audio files dead (one `.m4a`, one…
-  `has_owner()` gives two school boards' Castus videos to their towns  (20)
+  `has_owner()` gives two school boards' Castus videos to their towns  (21)
+    [NEEDS-AUDIT] A page saved under a listing address cannot be…
     [NEEDS-AUDIT] A name ending in a spelled-out state ("..., Utah") is…
     [NEEDS-AUDIT] A test run wrote three pages to the production Archive…
     [NEEDS-AUDIT] A YouTube lookup that returns no caption list is…
@@ -986,6 +988,12 @@ sync. History: `BACKLOG_DONE.md` `[Done 2026-08-22]`.
 - **Next action**: keep the last size that worked, per host, and start there.
 - **Constraint**: change `worker/main.py` and `scripts/transcribe_backlog_locally.py` together (shared code in `media_probe.py`).
 - **History**: left out of WO-2091 on purpose.
+- **[JUST-DO-IT] Nothing can move one link from a page to another (WO-2092, 2026-12-31).**
+  - **Issue**: the second recording's own link still points at the first one's page for Howard Lake-Waverly-Winsted MN (16566), Wildwood MO (9052) and Tippecanoe County IN (9014). Since WO-2094 sending it is refused instead of overwriting the page, but it still cannot get a page of its own.
+  - **Impact**: three meetings have no page: Howard Lake 2026-09-14, Wildwood 2026-06-11, Tippecanoe 2026-09-10.
+  - **Next action**: build a token-gated endpoint that removes one alias, `dry_run` by default; then queue the three recordings with Ryan's OK.
+  - **Constraint**: `/internal/admin/delete-pages` removes the page and every alias, so it is not a substitute. The two YouTube links go through the drip Mac only.
+  - **History**: `BACKLOG_DONE.md`, WO-2092 and WO-2094.
 
 ## Needs a human — dashboard, prod, or product call `[HUMAN]`
 
@@ -993,18 +1001,18 @@ Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
 
-- **[HUMAN] Repair the three pages where a second recording overwrote the first (WO-2092, 2026-12-31).**
-  - **Issue**: each page mixes two recordings from one listing page. Read live 2026-12-31: Wildwood MO (page 9052) has the title, date and video of June 11, 2026 with the transcript of September 2. Tippecanoe County IN (page 9014) has the title, date and video of September 10 with the transcript of September 9. Howard Lake-Waverly-Winsted MN (page 16566) has the June 8 recording and transcript, but the date September 14.
-  - **Impact**: on the Wildwood and Tippecanoe pages the transcript does not match the video. Three meetings have no page of their own.
-  - **Next action**: deploy `rtr-archive` and the transcription workers (all import `archive/db/crud.py`). Then, with Ryan's OK per page: Howard Lake, set the date back to 2026-06-08 rather than deleting the page, because its June transcript is good. Wildwood and Tippecanoe, put the first video, title and date back. Remove the second link's alias from each page, then queue the second recording.
-  - **Constraint**: production writes. Re-sending a second recording before its alias is removed overwrites the page again, even after the deploy. No endpoint removes one alias today; `/internal/admin/delete-pages` removes the page and all of them. The four YouTube links go through the drip Mac only.
-  - **History**: `BACKLOG_DONE.md`, WO-2092.
-- **[HUMAN] Look for other pages a second recording overwrote (WO-2092, 2026-12-31).**
-  - **Issue**: WO-2092 checked only the 11 listing pages in this repo's queue history. Links added through the YouTube drip's own lists were not counted.
-  - **Impact**: unknown count of pages whose transcript does not match their video.
-  - **Next action**: a read-only sweep of `GET /internal/export/pages`: list each YouTube or Vimeo page whose `external_id` names a different video from its `video_url`. Both known YouTube cases have that mark, because a re-ingest never changes `external_id`.
-  - **Constraint**: some hits will be deliberate repoints (`scripts/repoint_page.py`); read each before calling it wrong. Direct files have no `external_id`, so this cannot find them.
-  - **History**: `BACKLOG_DONE.md`, WO-2092.
+- **[HUMAN] Put the first meeting back on seven overwritten pages (WO-2094, 2026-12-31).**
+  - **Issue**: re-sending a listing page's address replaced the video, title and date; the transcript is still the first meeting's. Pages: 2779 Cumberland RI, 2850 Jackson County NC, 2859 Wayne MI, 3054 Superior WI, 3081 Sussex County NJ, 3086 Orange County NY, 3098 Yamhill County OR.
+  - **Impact**: on each page the transcript does not match the video.
+  - **Next action**: after `rtr-deeplink-archive` and `rtr-transcription-worker` are deployed, push to `/internal/ingest` with the page's stored address as both `source_url` and `input_url_normalized`, its own `external_id`, that video, the first title and date, no segments, and the page's current `gov_id`. Check each page live. Ryan chose this order on 2026-12-31.
+  - **Constraint**: production write, no YouTube request. Save each page's export first. Done this way for Wildwood MO and Tippecanoe County IN on 2026-12-31.
+  - **History**: `BACKLOG_DONE.md`, WO-2094.
+- **[HUMAN] Six or seven more pages show a later meeting than the one in their address (WO-2094, 2026-12-31).**
+  - **Issue**: 3008 Cooperstown NY, 9103 Hope Mills NC, 9378 Golden Beach FL, 9478 Lapeer County MI, 9502 Alger County MI and 9543 Stevens County MN were overwritten, then transcribed again, so video and transcript appear to agree. The page address (slug) still names the first meeting, which has no page. 7430 Boyne City MI could not be judged.
+  - **Impact**: a wrong date in six addresses, and up to six meetings missing. 9103 now shows a promotional video ("Hope Mills Viewpoint"), not a meeting.
+  - **Next action**: Ryan decides per page: keep the later meeting and fix the address (`/internal/admin/reslug-page`), or put the first one back.
+  - **Constraint**: production writes. The first recordings are on YouTube, so new captions come from the drip Mac only.
+  - **History**: `BACKLOG_DONE.md`, WO-2094.
 - **[HUMAN] Meeting Finder keeps a find when its owner check says "cannot tell" (WO-2060, 2026-12-28).**
   - **Issue**: only "different government" holds a find. In the 2026-10-05 district run, 411 of 436 finds were "cannot tell", so holding them all is not practical.
   - **Impact**: a council meeting with a vague title ("Regular Meeting") under a school district's id still gets through the Archive's new check.
@@ -1024,7 +1032,7 @@ of human step they need.
   - **Constraint**: never match on date alone; 12 of the 62 have several events that day with at least one name fitting. Some agendas carry a raw template code (`[AGENDA_CUSTOM_TEXT_5]`, Crook County OR) that `_agenda_title()` does not strip yet.
   - **History**: `BACKLOG_DONE.md`, WO-2056.
 - **[HUMAN] Deploy the Archive and worker, then post the WO-2042 bodies for 40 pages (WO-2042, 2026-12-18).**
-  - **Issue**: WO-2042's PR changes three things. A short Whisper loop is collapsed instead of flagging the whole transcript. A file that ends before its stated length finishes the job. A page marked "no sound" or "source no longer available" is tried once every 180 days, not every 30. None of it runs until `rtr-archive` and both transcription workers are deployed. The 40 existing pages also need one admin write each.
+  - **Issue**: WO-2042's PR changes three things. A short Whisper loop is collapsed instead of flagging the whole transcript. A file that ends before its stated length finishes the job. A page marked "no sound" or "source no longer available" is tried once every 180 days, not every 30. None of it runs until `rtr-deeplink-archive` and the transcription workers are deployed. The 40 existing pages also need one admin write each.
   - **Impact**: 10 pages flagged "hallucinated" over one short loop, 13 silent recordings, 9 iQM2 pages and 8 other dead sources. All 40 are re-run every 30 days and say nothing useful to readers.
   - **Next action**: deploy; then post, in this order, the 10 `correct-warnings` bodies and the 30 `video-status` bodies listed in the WO-2042 PR. Optional, not yet approved: the 10 `drop-segments` bodies that also remove the loop text (post them before `correct-warnings`, then drop `version_id` from those bodies).
   - **Constraint**: post only after the deploy. Before it, the notes show, but the retries keep going.
@@ -1425,6 +1433,12 @@ of human step they need.
 - **Constraint**: keep the disagreement check; it stops wrong-government pages.
 - **History**: WO-1148; found again 2026-12-23.
 
+- **[NEEDS-AUDIT] A page saved under a listing address cannot be refreshed once the list moves on (WO-2094, 2026-12-31).**
+  - **Issue**: 261 pages have an AgendaCenter list as their address and 121 a site's home page. When the list gives another meeting, the push is now refused. A page with no transcript then fails each time the cloud worker tries it, and each refusal is logged. Two different meetings on the SAME date are still let through, because a re-uploaded video looks the same.
+  - **Impact**: unknown count. Those pages keep what they have; they gain no transcript from the cloud.
+  - **Next action**: count refused worker jobs ("gives a different recording") two weeks after the deploy. If it matters, have the worker use the page's stored `video_url` when the address is a list.
+  - **Constraint**: do not rewrite the stored addresses in bulk; pages are matched by them (CLAUDE.md, the delegation note).
+  - **History**: `BACKLOG_DONE.md`, WO-2094.
 - **[NEEDS-AUDIT] A name ending in a spelled-out state ("..., Utah") is not read as that state, and two such names mint in another state (found 2026-12-16, WO-2031; re-checked 2026-12-17, WO-2034).**
   - Issue: `resolve_government("Lake Mountain School District, Utah")` mints `rtr:us:ms:lake-mountain-school-district-utah` (evidence "minted from 'Lake, MS'"), and "Aspen Peaks School District, Utah" mints `rtr:us:co:...` ("minted from 'Aspen, CO'"). "Timpanogos School District, Utah", "Alpine School District, Utah" and "Provo City, Utah" come back unresolved ("no state"). With "UT" in place of "Utah" all of them read as Utah. Which rung turns "Lake" into Mississippi is not yet found.
   - Impact: any adapter or sweep that writes a full state name gets either no state or a wrong-state mint. A wrong-state mint is worse than a blank.
