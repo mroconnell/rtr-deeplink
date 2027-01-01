@@ -7,9 +7,13 @@ save to an existing page answered 500: `No module named 'yt_dlp'`. New pages
 and page views were not affected. Found within two minutes, when the first
 seven page repairs all failed. Nothing was changed by them. Fixed live at
 00:52 UTC. In those 28 minutes twelve other save attempts also failed.
-They fit two meetings tried six times each, not twelve meetings; one is
-Urbana School District 116 (`meeting-5049ed`). See the open entry in
-`BACKLOG.md`.
+They were two meetings tried six times each, both finished Whisper
+transcripts: Urbana School District 116 (page 13759, from the YouTube drip)
+and Strasburg VA (page 16535, from a local Whisper run). Both saved copies
+were sent again from Ol McClaude at 07:07 UTC and accepted. Checked live:
+Urbana shows its 1,734 segments. Strasburg already had a transcript saved at
+00:35 UTC (1,404 segments), which stays the one shown; the resent one is a
+second version.
 
 **Cause.** The new guard runs on every save to an existing page. It imported
 a constant from `queue_probe.py`, and called `detect_platform()`, which
