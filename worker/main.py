@@ -351,9 +351,13 @@ async def _generate_one_candidate(candidate: dict) -> str:
             # identity for an already-keyed page.
             if candidate.get("gov_id"):
                 payload["gov_id"] = candidate["gov_id"]
-            await crud.ingest_resolution(
-                payload=payload, input_url_normalized=source_url
-            )
+            try:
+                await crud.ingest_resolution(
+                    payload=payload, input_url_normalized=source_url
+                )
+            except crud.SharedListingConflict as e:
+                await _fail(str(e))
+                return _RESULT_FAILED
             logger.info(
                 "Auto-generation: %s ingested %d embedded-caption segments",
                 slug,
@@ -459,19 +463,26 @@ async def _generate_one_candidate(candidate: dict) -> str:
         await _fail("Media duration doesn't look like a full meeting recording.")
         return _RESULT_FAILED
 
-    job = await crud.create_transcription_job(
-        payload=result.model_dump(),
-        input_url_normalized=source_url,
-        requester_email=AUTO_TRANSCRIPTION_REQUESTER_EMAIL,
-        media_url=media_url,
-        media_kind=_auto_media_kind(result.video_format),
-        probed_duration_seconds=duration,
-        chunk_size_seconds=chunk_size_seconds_for_platform(result.platform),
-        skip_confirmation=True,
-        priority=crud.PRIORITY_LOW,
-        chunk_plan=chunk_plan,
-        auto_candidate_page_id=candidate.get("meeting_page_id"),
-    )
+    try:
+        job = await crud.create_transcription_job(
+            payload=result.model_dump(),
+            input_url_normalized=source_url,
+            requester_email=AUTO_TRANSCRIPTION_REQUESTER_EMAIL,
+            media_url=media_url,
+            media_kind=_auto_media_kind(result.video_format),
+            probed_duration_seconds=duration,
+            chunk_size_seconds=chunk_size_seconds_for_platform(result.platform),
+            skip_confirmation=True,
+            priority=crud.PRIORITY_LOW,
+            chunk_plan=chunk_plan,
+            auto_candidate_page_id=candidate.get("meeting_page_id"),
+        )
+    except crud.SharedListingConflict as e:
+        # WO-2094: the page's address is a list, and it now gives another
+        # meeting. Recorded, so the page cools down instead of being picked
+        # again on every poll.
+        await _fail(str(e))
+        return _RESULT_FAILED
     if job.get("error") == "resolved_page_cooling_down":
         # WO-1981: the re-resolve landed on a different page that is busy
         # or cooling down. crud recorded a failure on the candidate page,

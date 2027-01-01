@@ -2013,6 +2013,25 @@ class IngestRequest(BaseModel):
     # real problem (losing the AI-transcript disclaimer), not a cosmetic
     # one.
     source: Optional[str] = None
+    # Archive-only, WO-2094: the sender means to put a different recording on
+    # an existing page (scripts/repoint_page.py). Without it, a listing
+    # address that now gives another meeting is refused (409).
+    repoint: bool = False
+
+
+def _shared_listing_conflict(e: crud.SharedListingConflict) -> JSONResponse:
+    """Another recording from the page's own listing address (WO-2092,
+    WO-2094). The page is left as it is; a person decides."""
+    return JSONResponse(
+        {
+            "detail": e.detail,
+            "slug": e.slug,
+            "existing_date": e.existing_date,
+            "supplied_date": e.supplied_date,
+            "page_id": e.page_id,
+        },
+        status_code=409,
+    )
 
 
 @app.post("/internal/ingest")
@@ -2047,21 +2066,7 @@ async def internal_ingest(
             status_code=409,
         )
     except crud.SharedListingConflict as e:
-        # Two recordings on one listing page, and no two dates to tell them
-        # apart. The first page is left as it is; a person decides.
-        return JSONResponse(
-            {
-                "detail": (
-                    "different recording from the same listing page, with the "
-                    "same date or no date"
-                ),
-                "slug": e.slug,
-                "existing_date": e.existing_date,
-                "supplied_date": e.supplied_date,
-                "page_id": e.page_id,
-            },
-            status_code=409,
-        )
+        return _shared_listing_conflict(e)
     except crud.SchoolIdCouncilMeeting as e:
         return JSONResponse(
             {
@@ -2355,18 +2360,23 @@ async def internal_transcription_create_job(
         or await email_utils.check_audience_membership(req.requester_email)
     )
 
-    job = await crud.create_transcription_job(
-        payload=req.payload.model_dump(),
-        input_url_normalized=req.input_url_normalized,
-        requester_email=req.requester_email,
-        media_url=req.media_url,
-        media_kind=req.media_kind,
-        probed_duration_seconds=req.probed_duration_seconds,
-        chunk_size_seconds=req.chunk_size_seconds,
-        skip_confirmation=skip_confirmation,
-        chunk_plan=[e.model_dump() for e in req.chunk_plan] if req.chunk_plan else None,
-        **({"priority": req.priority} if req.priority is not None else {}),
-    )
+    try:
+        job = await crud.create_transcription_job(
+            payload=req.payload.model_dump(),
+            input_url_normalized=req.input_url_normalized,
+            requester_email=req.requester_email,
+            media_url=req.media_url,
+            media_kind=req.media_kind,
+            probed_duration_seconds=req.probed_duration_seconds,
+            chunk_size_seconds=req.chunk_size_seconds,
+            skip_confirmation=skip_confirmation,
+            chunk_plan=[e.model_dump() for e in req.chunk_plan]
+            if req.chunk_plan
+            else None,
+            **({"priority": req.priority} if req.priority is not None else {}),
+        )
+    except crud.SharedListingConflict as e:
+        return _shared_listing_conflict(e)
 
     if job.get("status") == "pending_confirmation":
         # The token itself lives server-side only (crud never returns it in

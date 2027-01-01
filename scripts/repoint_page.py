@@ -147,7 +147,9 @@ async def repoint(old_url: str, new_url: str, *, dry_run: bool) -> dict:
 
     async with aiohttp.ClientSession() as session:
         try:
-            response = await _ingest(session, result.model_dump(), old_normalized)
+            # WO-2094: says the different recording is meant.
+            payload = {**result.model_dump(), "repoint": True}
+            response = await _ingest(session, payload, old_normalized)
         except Exception as e:
             return {"status": "failed", "detail": f"ingest failed: {e}", **summary}
 
