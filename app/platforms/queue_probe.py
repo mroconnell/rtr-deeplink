@@ -100,6 +100,7 @@ from .direct_file import (
     is_laserfiche_url,
     is_sharepoint_share_url,
 )
+from .lanes import BARE_VIDEO_LINK_PLATFORMS  # noqa: F401 -- re-exported
 from .suiteone import SuiteOneAssetFinder
 from .telvue import TelvueAssetFinder
 from .viebit import ViebitAssetFinder
@@ -2004,7 +2005,7 @@ def _first_field_urls(path: Path) -> set[str]:
 # page. Applied to a real meeting-page platform it would discard the one
 # URL that platform's own adapter can re-resolve. Shared (WO-1176) by the
 # feed and the local Whisper script.
-BARE_VIDEO_LINK_PLATFORMS = frozenset({"youtube", "vimeo", "direct_file"})
+# Lives in lanes.py (WO-2095) so the Archive, which has no yt_dlp, can read it.
 
 
 class QueueLine(NamedTuple):

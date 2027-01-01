@@ -8,6 +8,7 @@ import aiohttp
 
 from .base import AssetFinder
 from .boxcast import find_channel_match
+from .detection_hosts import PROUDCITY_KNOWN_DOMAINS  # noqa: F401 -- re-exported
 from .models import ResolvedMeeting, TranscriptSegment
 from .youtube import YouTubeAssetFinder
 from ..utils import jurisdiction_enrich
@@ -48,38 +49,7 @@ logger = logging.getLogger("rtr_deeplink.proudcity")
 # own module docstring) when the link matches that shape; falls back to a
 # `video_link` pointer, never `video_url`, for anything else, per this
 # repo's convention that `video_url` must always be directly playable.
-PROUDCITY_KNOWN_DOMAINS = frozenset(
-    {
-        # Live-verified 2026-08-26 with a real, current `meeting` post
-        # type and a real resolved video -- see BACKLOG_DONE.md.
-        "townoffairfaxca.gov",
-        "www.cityofbelvedere.org",
-        "www.cityofsanrafael.org",
-        "www.somervillenj.org",
-        "www.holyoke.org",
-        "cityofmiamisburg.com",
-        "santa-ana.gov",
-        "www.colma.ca.gov",
-        # Added the same day, second enumeration/push round -- real video
-        # confirmed and pushed:
-        "delawarecounty.in.gov",
-        "www.cityofmontclair.org",
-        "elatownship.gov",
-        "cityofpalmview.gov",
-        "www.westhamptonbeach.gov",
-        # Confirmed real (agenda content pushed) but no video found on the
-        # meeting checked -- included so a re-resolve gets the reliable
-        # jurisdiction/agenda_items treatment rather than generic_fallback's
-        # best-effort one, not because video is expected here.
-        "www.johnsoncitytx.org",
-        "wilmingtonohio.gov",
-        "www.hellamtownship.gov",
-        "mckenziecountynd.gov",
-        "alvordtx.gov",
-        "cherrytownship.com",
-        "franklin-twp.org",
-    }
-)
+# (PROUDCITY_KNOWN_DOMAINS itself lives in detection_hosts.py, WO-2095.)
 
 _MEETING_TITLE_RE = re.compile(
     r'<h1 class="entry-title">\s*([^<]+?)\s*</h1>', re.IGNORECASE

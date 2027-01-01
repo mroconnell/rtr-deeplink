@@ -1,5 +1,34 @@
 # Backlog — done
 
+## [Done 2026-12-31] WO-2095: saves to existing pages failed on the Archive after WO-2094 was deployed
+
+**Problem.** WO-2094 went live at 2027-01-01 00:24 UTC. From then on every
+save to an existing page answered 500: `No module named 'yt_dlp'`. New pages
+and page views were not affected. Found within two minutes, when the first
+seven page repairs all failed. Nothing was changed by them.
+
+**Cause.** The new guard runs on every save to an existing page. It imported
+a constant from `queue_probe.py`, and called `detect_platform()`, which
+imported `proudcity.py` and `boarddocs.py`. All three load `yt_dlp`, which
+`archive/requirements.txt` does not install. WO-2092's split had the same
+import, on a path no live save had reached yet.
+
+**Why the tests missed it.** The test environment has `yt_dlp`; the Archive
+server does not.
+
+**Fix.** The constant moved to `lanes.py`. The ProudCity host list and the
+BoardDocs address check moved to `detection_hosts.py`, which imports no
+adapter. The old names still work.
+
+**Side effect, also fixed.** `platform_by_url()` in
+`archive/utils/meeting_inventory.py` hides any error, so on the server it had
+been returning a blank for the same reason.
+
+**Verification.** Run in an environment built from `archive/requirements.txt`:
+the live code crashes, the fixed code refreshes, refuses and splits correctly.
+`tests/test_wo2095_archive_without_yt_dlp.py` runs the same steps with
+`yt_dlp` blocked. Full suite: 12,029 passed.
+
 ## [Done 2026-12-31] WO-2094: re-sending a listing page's address no longer overwrites its meeting page
 
 **Problem.** Some pages are saved under the address of a LIST of meetings (an

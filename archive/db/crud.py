@@ -71,7 +71,7 @@ from app.platforms.failure_labels import (
     label_of,
     retry_wait,
 )
-from app.platforms.lanes import RENDER, lane_for
+from app.platforms.lanes import BARE_VIDEO_LINK_PLATFORMS, RENDER, lane_for
 from app.utils.vtt_parser import caption_text_is_sparse
 
 from ..utils.date_status import (
@@ -820,7 +820,6 @@ def _refuse_moved_on_listing(
     re-uploaded video looks like.
     """
     from app.platforms.base import detect_platform
-    from app.platforms.queue_probe import BARE_VIDEO_LINK_PLATFORMS
 
     if payload.get("repoint"):
         return
@@ -887,10 +886,8 @@ async def _shared_listing_split(
 
     Raises SharedListingConflict when the dates cannot tell the two apart.
     """
-    # Imported here, not at module level: both pull in adapter code that no
-    # Archive page view needs.
+    # Imported here, not at module level: no Archive page view needs it.
     from app.platforms.base import detect_platform
-    from app.platforms.queue_probe import BARE_VIDEO_LINK_PLATFORMS
 
     if (
         input_url_normalized == source_url_normalized

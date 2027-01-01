@@ -18,6 +18,11 @@ YOUTUBE_DRIP = "youtube-drip"
 VIMEO_DRIP = "vimeo-drip"
 NOBODY = "nobody"
 
+# Platforms whose link is the video itself, with no meeting page around it.
+# Here, not in queue_probe.py, because the Archive reads it while saving a page
+# and that module imports yt_dlp, which the Archive does not install (WO-2095).
+BARE_VIDEO_LINK_PLATFORMS = frozenset({"youtube", "vimeo", "direct_file"})
+
 # kind -> (lane, hosts, why)
 _LANES = {
     # CLAUDE.md: only the drip Mac makes YouTube requests.
