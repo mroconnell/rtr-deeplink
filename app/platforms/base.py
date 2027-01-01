@@ -354,13 +354,12 @@ def detect_platform(url: str) -> str:
     # adapter, not copy-pasted here.
     from .vimeo import is_vimeo_host, is_vimeo_listing, parse_vimeo_video
     from .civicmedia import is_civicmedia_category_url, is_civicmedia_page_url
-    from .proudcity import PROUDCITY_KNOWN_DOMAINS
+    from .detection_hosts import PROUDCITY_KNOWN_DOMAINS, is_boarddocs_tenant_url
     from .invintus import is_invintus_meeting_url
     from .az_legislature import is_az_legislature_video_url
     from .wistia import parse_wistia_account_url
     from .boxcast import parse_boxcast_id
     from .direct_file import is_asf_direct_media_url, is_direct_file_url
-    from .boarddocs import is_boarddocs_tenant_url
     from .sliq_harmony import is_sliq_harmony_url
     from .tvw import is_tvw_video_url
     from .cvtv import is_cvtv_video_url

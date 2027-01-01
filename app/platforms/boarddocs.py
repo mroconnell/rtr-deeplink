@@ -8,6 +8,11 @@ import aiohttp
 from bs4 import BeautifulSoup
 
 from .base import AssetFinder
+from .detection_hosts import (  # noqa: F401 -- re-exported
+    BOARDDOCS_HOST as _HOST,
+    BOARDDOCS_TENANT_PATH_RE as _TENANT_PATH_RE,
+    is_boarddocs_tenant_url,
+)
 from .models import ResolvedMeeting, TranscriptSegment
 from .vimeo import VimeoAssetFinder
 from .youtube import YouTubeAssetFinder
@@ -72,13 +77,6 @@ logger = logging.getLogger("rtr_deeplink.boarddocs")
 # built and tested against.
 # ---------------------------------------------------------------------
 
-_HOST = "go.boarddocs.com"
-
-# Tenant path shape confirmed live on all 6 tenants checked:
-# `/{st}/{slug}/Board.nsf/...` -- `st`/`slug` are lowercase in every real
-# example seen, but this doesn't assume that (lowered explicitly below).
-_TENANT_PATH_RE = re.compile(r"^/([A-Za-z0-9]+)/([A-Za-z0-9_-]+)/Board\.nsf(?:/|$)")
-
 _VIDEOSERVICE_RE = re.compile(r'bd\.videoservice\s*=\s*"(\d)"')
 _VIDEO_ID_RE = re.compile(r'input\[name=video_id\]"\)\.val\("([^"]*)"\)', re.IGNORECASE)
 
@@ -115,16 +113,6 @@ _USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
 )
-
-
-def is_boarddocs_tenant_url(url: str) -> bool:
-    """True for any `go.boarddocs.com/{st}/{slug}/Board.nsf/...` URL --
-    tenant-level (`Public`, `vpublic?open`) or meeting-level
-    (`goto?open&id=...`) alike. Used by `detect_platform()`."""
-    parsed = urlparse(url)
-    if parsed.netloc.lower() != _HOST:
-        return False
-    return _TENANT_PATH_RE.match(parsed.path) is not None
 
 
 def _parse_tenant(url: str) -> Optional[Tuple[str, str]]:
