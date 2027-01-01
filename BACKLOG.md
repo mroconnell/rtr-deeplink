@@ -201,7 +201,9 @@ Needs a human — dashboard, prod, or product call `[HUMAN]`  (49)
   `[IMPROVEMENT-ROUND]` Full Context entries on YouTube-backed meetings…
   [IMPROVEMENT-ROUND] Lifecycle-triggered transactional emails (Resend)…
 
-Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (87)
+Open bugs — real, root cause not settled `[NEEDS-AUDIT]`  (89)
+  A reader is not told when their YouTube or Vimeo transcript can't be…
+  Deleting a page that a reader asked about may fail
   The queue probe calls two playable audio files dead (one `.m4a`, one…
   `has_owner()` gives two school boards' Castus videos to their towns  (21)
     [NEEDS-AUDIT] A page saved under a listing address cannot be…
@@ -1399,6 +1401,21 @@ of human step they need.
   copy/voice, reusing/extending existing Resend infrastructure.
 
 ## Open bugs — real, root cause not settled `[NEEDS-AUDIT]`
+
+### A reader is not told when their YouTube or Vimeo transcript can't be made
+
+- **Issue**: WO-2093 emails a reader when the transcript is ready. Nothing emails them when it never will be (video removed, no sound). Render's jobs do send that email.
+- **Impact**: such a reader waits with no answer. Count unknown: no email was collected before WO-2093.
+- **Next action**: let the drip Mac report a requested page it has given up on, then send the existing "couldn't complete it" email once.
+- **Constraint**: only for a final failure, not one that will be tried again.
+- **History**: `BACKLOG_DONE.md`, WO-2093.
+
+### Deleting a page that a reader asked about may fail
+
+- **Issue**: `crud.delete_meeting_pages_by_slug()` does not clear `youtube_audio_requests.meeting_page_id`, a foreign key with no delete rule.
+- **Impact**: on Postgres, deleting a page with a YouTube or Vimeo request should be refused. Read from the code, not reproduced.
+- **Next action**: set that column to NULL before the delete, with a test.
+- **History**: found 2026-12-31 while building WO-2093; the table is from WO-1969.
 
 ### The queue probe calls two playable audio files dead (one `.m4a`, one `.mp3`) `[NEEDS-AUDIT]`
 

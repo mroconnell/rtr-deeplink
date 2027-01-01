@@ -254,11 +254,20 @@ def _signoff_html(base_url: str = "") -> str:
     )
 
 
-async def send_confirmation_email(to: str, confirm_url: str) -> bool:
+async def send_confirmation_email(
+    to: str, confirm_url: str, *, starts_job: bool = True
+) -> bool:
+    # WO-2093: a YouTube or Vimeo request is already recorded when this goes
+    # out, so its click only turns the "it's ready" email on.
+    what_happens = (
+        "to start the transcription."
+        if starts_job
+        else "and we'll email you when the transcript is complete."
+    )
     body_html = (
         "<p>Someone (hopefully you) asked Red Tape Recordings to transcribe a public "
         "meeting from its audio, and used this email address for the first time.</p>"
-        f'<p><a href="{confirm_url}">Confirm this request</a> to start the transcription.</p>'
+        f'<p><a href="{confirm_url}">Confirm this request</a> {what_happens}</p>'
         "<p>If you didn't request this, you can ignore this email.</p>"
     )
     return await _send(to, "Confirm your transcription request", body_html)
@@ -271,13 +280,14 @@ async def send_completion_email(
     excerpt: str,
     page_url: str,
     first_name: Optional[str] = None,
+    ai_transcribed: bool = True,
 ) -> bool:
     # "Your pizza is ready" per marketing/LIFECYCLE_EMAILS.md #4. Every
     # completion email is, by definition, about an AI-transcribed version
     # -- this function only ever gets called from the transcription-job
-    # completion path -- so the disclaimer box below applies
-    # unconditionally, no source check needed (unlike the on-page/export
-    # versions, which can also show a real scraped caption). Same wording
+    # completion path -- so the disclaimer box below applies by default
+    # (WO-2093: a Vimeo meeting's transcript can be its own captions. That
+    # caller passes ai_transcribed=False, and the box is left out.) Same wording
     # as the on-page disclaimer (archive/templates/meeting_page.html) --
     # keep them matching if either ever changes. Kept deliberately even
     # though the approved copy doc doesn't mention it -- a real standing
@@ -289,6 +299,17 @@ async def send_completion_email(
     base_url = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
     greeting_name = html.escape(first_name) if first_name else "there"
     title = html.escape(meeting_title)
+    ai_box = (
+        """\
+<table role="presentation" cellpadding="0" cellspacing="0" style="background:#ffe6a1;border-radius:6px;margin:0 0 20px;">
+<tr><td style="padding:12px 16px;font-family:Georgia,'Times New Roman',serif;font-size:14px;color:#a84b00;">
+<strong>AI transcript:</strong> generated automatically from audio and hasn't been reviewed by a person, and it can contain mistakes, including plausible-sounding sentences that were never actually said. Treat it as a starting point, not a verbatim record.
+</td></tr>
+</table>
+"""
+        if ai_transcribed
+        else ""
+    )
     body_html = f"""\
 <p style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;font-size:17px;color:#2c3e50;">Hi {greeting_name},</p>
 <p style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;font-size:15px;color:#2c3e50;">Your transcript for <strong>{title}</strong> is ready whenever you are.</p>
@@ -297,12 +318,7 @@ async def send_completion_email(
 <a href="{page_url}" style="display:inline-block;padding:10px 22px;font-family:'Courier New',monospace;font-weight:bold;font-size:15px;letter-spacing:0.5px;color:#222426;text-decoration:none;">Open it up &rarr;</a>
 </td></tr>
 </table>
-<table role="presentation" cellpadding="0" cellspacing="0" style="background:#ffe6a1;border-radius:6px;margin:0 0 20px;">
-<tr><td style="padding:12px 16px;font-family:Georgia,'Times New Roman',serif;font-size:14px;color:#a84b00;">
-<strong>AI transcript:</strong> generated automatically from audio and hasn't been reviewed by a person, and it can contain mistakes, including plausible-sounding sentences that were never actually said. Treat it as a starting point, not a verbatim record.
-</td></tr>
-</table>
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;">
+{ai_box}<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;">
 <tr><td style="border-left:3px solid #ddd;padding:2px 0 2px 16px;font-family:Georgia,'Times New Roman',serif;font-size:15px;font-style:italic;color:#666;">
 {html.escape(excerpt)}&hellip;
 </td></tr>

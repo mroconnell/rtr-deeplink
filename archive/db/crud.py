@@ -147,6 +147,7 @@ from .models import (
     TranscriptionJob,
     TranscriptVersion,
     WorkerReportSnapshot,
+    TranscriptNotice,
     YoutubeAudioRequest,
 )
 
@@ -3067,6 +3068,21 @@ def _vimeo_request_key(video_url: Optional[str]) -> Optional[str]:
     return key if key and len(key) <= _AUDIO_REQUEST_ID_MAX else None
 
 
+def _audio_request_key(page: MeetingPage) -> Optional[str]:
+    """The YoutubeAudioRequest.video_id a YouTube or Vimeo page is under."""
+    if page.video_format == "vimeo":
+        return _vimeo_request_key(page.video_url)
+    return _youtube_video_id_of_page(page)
+
+
+async def _audio_request_answered(session, page: MeetingPage) -> bool:
+    """True when a reader's request for this page has its transcript. Vimeo:
+    any good transcript. YouTube: only one made from the audio."""
+    if page.video_format == "vimeo":
+        return await _has_good_transcript(session, page.id)
+    return await _has_transcribed_default(session, page.id)
+
+
 async def record_youtube_audio_request(
     *, url_normalized: str, video_id: Optional[str] = None
 ) -> dict:
@@ -3090,15 +3106,10 @@ async def record_youtube_audio_request(
     async with async_session() as session:
         page = await _page_for_url(session, url_normalized)
         if page is not None:
-            if page.video_format == "vimeo":
-                video_id = _vimeo_request_key(page.video_url) or video_id
-                answered = await _has_good_transcript(session, page.id)
-            elif page.video_format == "youtube":
-                video_id = _youtube_video_id_of_page(page) or video_id
-                answered = await _has_transcribed_default(session, page.id)
-            else:
+            if page.video_format not in ("youtube", "vimeo"):
                 return {"youtube": False, "recorded": False, "new": False}
-            if answered:
+            video_id = _audio_request_key(page) or video_id
+            if await _audio_request_answered(session, page):
                 return {
                     **_request_kind(page.video_format == "vimeo"),
                     "recorded": False,
@@ -3148,6 +3159,256 @@ async def record_youtube_audio_request(
                 # as a repeat.
                 await session.rollback()
         return {**kind, "recorded": False, "new": False, "reason": "race"}
+
+
+async def add_transcript_notice(
+    *,
+    url_normalized: str,
+    email: str,
+    skip_confirmation: bool,
+    video_id: Optional[str] = None,
+) -> dict:
+    """WO-2093: email this reader when the YouTube or Vimeo meeting they
+    asked for has its transcript.
+
+    The page's button already recorded the press, so this does not count it
+    again; it records one only when there is none. Returns the same
+    "youtube"/"vimeo" kind as record_youtube_audio_request() (both false or
+    absent: not such a meeting, the caller goes on to its normal path), plus
+    "status": "queued", "pending_confirmation" (with "token", for the
+    Archive's own confirmation email only), "already_transcribed" or
+    "failed".
+    """
+    email = email.strip().lower()
+    row_id: Optional[int] = None
+    kind: dict = {}
+    async with async_session() as session:
+        page = await _page_for_url(session, url_normalized)
+        key = video_id
+        if page is not None and page.video_format in ("youtube", "vimeo"):
+            key = _audio_request_key(page) or video_id
+            if key and not await _audio_request_answered(session, page):
+                row_id = await session.scalar(
+                    select(YoutubeAudioRequest.id).where(
+                        YoutubeAudioRequest.video_id == key
+                    )
+                )
+                kind = _request_kind(page.video_format == "vimeo")
+        elif page is None and key:
+            row_id = await session.scalar(
+                select(YoutubeAudioRequest.id).where(
+                    YoutubeAudioRequest.video_id == key
+                )
+            )
+            kind = _request_kind(key.startswith(_VIMEO_REQUEST_PREFIX))
+    if row_id is None:
+        recorded = await record_youtube_audio_request(
+            url_normalized=url_normalized, video_id=video_id
+        )
+        kind = {k: recorded[k] for k in ("youtube", "vimeo") if k in recorded}
+        if not any(kind.values()):
+            return kind
+        if recorded.get("reason") == "already_transcribed":
+            return {**kind, "status": "already_transcribed"}
+        if not recorded["recorded"]:
+            return {**kind, "status": "failed"}
+        async with async_session() as session:
+            row_id = await session.scalar(
+                select(YoutubeAudioRequest.id).where(
+                    YoutubeAudioRequest.video_id == key
+                )
+            )
+        if row_id is None:
+            return {**kind, "status": "failed"}
+
+    for _attempt in range(2):
+        async with async_session() as session:
+            now = datetime.now(timezone.utc)
+            notice = (
+                await session.execute(
+                    select(TranscriptNotice).where(
+                        TranscriptNotice.request_id == row_id,
+                        TranscriptNotice.email == email,
+                    )
+                )
+            ).scalar_one_or_none()
+            if notice is None:
+                notice = TranscriptNotice(request_id=row_id, email=email)
+                session.add(notice)
+            # A notice already sent, for a request that is open again (its
+            # transcript was replaced or removed): the reader is asking anew.
+            notice.notified_at = None
+            notice.created_at = now
+            if skip_confirmation or notice.confirmed_at is not None:
+                notice.confirmed_at = notice.confirmed_at or now
+                notice.confirmation_token = None
+            else:
+                notice.confirmation_token = secrets.token_urlsafe(32)
+            token = notice.confirmation_token
+            try:
+                await session.commit()
+            except IntegrityError:
+                # The same address asked twice at the same moment.
+                await session.rollback()
+                continue
+            if token:
+                return {**kind, "status": "pending_confirmation", "token": token}
+            return {**kind, "status": "queued"}
+    return {**kind, "status": "failed"}
+
+
+async def confirm_transcript_notice(token: str) -> Optional[dict]:
+    """The click on a first-time reader's confirmation link. None when the
+    link is unknown, already used or too old, as confirm_transcription_job()."""
+    async with async_session() as session:
+        notice = (
+            await session.execute(
+                select(TranscriptNotice).where(
+                    TranscriptNotice.confirmation_token == token,
+                    TranscriptNotice.created_at
+                    >= datetime.now(timezone.utc) - PENDING_CONFIRMATION_EXPIRY,
+                )
+            )
+        ).scalar_one_or_none()
+        if notice is None:
+            return None
+        notice.confirmed_at = datetime.now(timezone.utc)
+        notice.confirmation_token = None
+        request = await session.get(YoutubeAudioRequest, notice.request_id)
+        page = await _page_for_audio_request(session, request)
+        out = {
+            "status": "queued",
+            "requester_email": notice.email,
+            "meeting_page_slug": page.slug if page else None,
+        }
+        await session.commit()
+        return out
+
+
+async def _page_for_audio_request(
+    session, row: YoutubeAudioRequest
+) -> Optional[MeetingPage]:
+    """The page a request is about: its own link, else its URL, else (for
+    YouTube) the page with its video id."""
+    page = None
+    if row.meeting_page_id is not None:
+        page = await session.get(MeetingPage, row.meeting_page_id)
+    if page is None and row.url_normalized:
+        page = await _page_for_url(session, row.url_normalized)
+    if page is None and not row.video_id.startswith(_VIMEO_REQUEST_PREFIX):
+        page = (
+            (
+                await session.execute(
+                    select(MeetingPage).where(
+                        MeetingPage.video_format == "youtube",
+                        or_(
+                            MeetingPage.external_id == f"youtube:{row.video_id}",
+                            MeetingPage.video_url
+                            == f"https://www.youtube.com/embed/{row.video_id}",
+                        ),
+                    )
+                )
+            )
+            .scalars()
+            .first()
+        )
+    return page
+
+
+async def claim_ready_transcript_notices(
+    meeting_page_id: Optional[int] = None,
+) -> list[dict]:
+    """Confirmed notices whose transcript is now on its page, each marked as
+    sent before it is returned, so two callers never send the same one. A
+    caller whose email did not go out gives it back with
+    release_transcript_notice().
+
+    `meeting_page_id` limits the look to that page (an ingest just touched
+    it); a request with no linked page yet is looked at too.
+    """
+    async with async_session() as session:
+        query = (
+            select(TranscriptNotice, YoutubeAudioRequest)
+            .join(
+                YoutubeAudioRequest,
+                TranscriptNotice.request_id == YoutubeAudioRequest.id,
+            )
+            .where(
+                TranscriptNotice.confirmed_at.is_not(None),
+                TranscriptNotice.notified_at.is_(None),
+            )
+            .order_by(TranscriptNotice.id)
+        )
+        if meeting_page_id is not None:
+            query = query.where(
+                or_(
+                    YoutubeAudioRequest.meeting_page_id == meeting_page_id,
+                    YoutubeAudioRequest.meeting_page_id.is_(None),
+                )
+            )
+        pages: dict[int, Optional[MeetingPage]] = {}
+        out: list[dict] = []
+        for notice, request in (await session.execute(query)).all():
+            if request.id not in pages:
+                page = await _page_for_audio_request(session, request)
+                if page is not None and not (
+                    page.video_format in ("youtube", "vimeo")
+                    and await _audio_request_answered(session, page)
+                ):
+                    page = None
+                pages[request.id] = page
+            page = pages[request.id]
+            if page is None:
+                continue
+            claimed = await session.execute(
+                update(TranscriptNotice)
+                .where(
+                    TranscriptNotice.id == notice.id,
+                    TranscriptNotice.notified_at.is_(None),
+                )
+                .values(notified_at=datetime.now(timezone.utc))
+                .execution_options(synchronize_session=False)
+            )
+            if claimed.rowcount != 1:
+                continue
+            version = (
+                (
+                    await session.execute(
+                        select(TranscriptVersion).where(
+                            TranscriptVersion.meeting_page_id == page.id,
+                            TranscriptVersion.is_default.is_(True),
+                        )
+                    )
+                )
+                .scalars()
+                .first()
+            )
+            out.append(
+                {
+                    "notice_id": notice.id,
+                    "email": notice.email,
+                    "slug": page.slug,
+                    "title": page.title,
+                    "ai_transcribed": bool(version and version.source == "transcribed"),
+                    "excerpt": " ".join(
+                        str(s.get("text") or "")
+                        for s in ((version.segments if version else None) or [])[:40]
+                    )[:280],
+                }
+            )
+        await session.commit()
+        return out
+
+
+async def release_transcript_notice(notice_id: int) -> None:
+    """The email did not go out: leave the notice for the next look."""
+    async with async_session() as session:
+        await session.execute(
+            update(TranscriptNotice)
+            .where(TranscriptNotice.id == notice_id)
+            .values(notified_at=None)
+        )
+        await session.commit()
 
 
 async def list_open_vimeo_requests(limit: int = 50) -> list[dict]:

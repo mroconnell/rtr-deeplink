@@ -74253,3 +74253,34 @@ one of them in the last day. It pauses nothing.
 **Tests.** `tests/test_failure_labels.py`, `tests/test_youtube_drip_wo2091.py`
 and the WO-2091 tests in `tests/test_youtube_audio_requests.py`. Meetings are
 synthetic; the reasons are real texts from the feed log and the workers.
+
+## [Done 2026-12-31] WO-2093: email readers when a YouTube or Vimeo transcript is ready
+
+**Why.** Ryan clicked the live button on a Vimeo meeting. The page said "our
+office computer will get its transcript". He asked for plainer wording, and
+found that these requests never asked for an email, so nobody was told when
+the transcript was done.
+
+**Now.** The page asks for an email: "Share your email and we'll notify you
+when the transcript is complete." A separate line says that transcripts for
+YouTube (or Vimeo) videos take extra time. Signed-in readers skip the email
+step, as they already do for other meetings.
+
+Ryan also wanted a line about priority transcripts on a paid plan. No paid
+plan exists yet, so he chose to leave it out for now (2026-12-31). Add it
+when one does.
+
+**How it works.** These meetings have no job on Render, so the Archive keeps
+the address in a new table, `transcript_notices`. It sends the same "Your
+transcript's ready" email Render's jobs send, once per request and address.
+It looks after each YouTube or Vimeo ingest, each promote and each
+confirmation click, and every time the drip Mac reads the open requests. A
+first-time address confirms by link first.
+
+**What counts as ready.** The rule the drip Mac already used: any good
+transcript for Vimeo, an audio transcript for YouTube. A Vimeo transcript
+made from the video's own captions gets the email without the "AI
+transcript" box.
+
+**Tests.** `tests/test_transcript_notices.py` and the submit tests in
+`tests/test_youtube_audio_requests.py`. Synthetic meetings; no email sent.

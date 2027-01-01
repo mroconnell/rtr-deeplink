@@ -864,8 +864,72 @@ async def internal_record_youtube_audio_request(
     )
 
 
+class TranscriptNoticeIn(BaseModel):
+    url_normalized: str
+    email: str
+    video_id: Optional[str] = None
+    # The resolver's own Clerk session check, as on create-job below.
+    clerk_verified: bool = False
+
+
+@app.post("/internal/transcript-notices")
+async def internal_add_transcript_notice(
+    req: TranscriptNoticeIn, authorization: Optional[str] = Header(None)
+):
+    """WO-2093: email a reader when the YouTube or Vimeo meeting they asked
+    for has its transcript. A first-time address gets a confirmation email
+    first, the same rule as /internal/transcription/create-job."""
+    if not _token_ok(authorization):
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+    result = await crud.add_transcript_notice(
+        url_normalized=req.url_normalized,
+        video_id=req.video_id,
+        email=req.email,
+        skip_confirmation=(
+            req.clerk_verified or await email_utils.check_audience_membership(req.email)
+        ),
+    )
+    # The token only ever goes to the reader's own inbox.
+    token = result.pop("token", None)
+    if token:
+        base = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
+        await email_utils.send_confirmation_email(
+            req.email,
+            f"{base}/confirm-transcription?token={token}",
+            starts_job=False,
+        )
+    return result
+
+
+async def _send_ready_transcript_notices(
+    meeting_page_id: Optional[int] = None,
+) -> None:
+    """Email every reader whose YouTube or Vimeo transcript is now on its
+    page (WO-2093). Runs after the response of whatever could have finished
+    one; never raises, so it cannot touch an ingest."""
+    try:
+        base = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
+        for notice in await crud.claim_ready_transcript_notices(meeting_page_id):
+            sent = await email_utils.send_completion_email(
+                notice["email"],
+                meeting_title=notice["title"] or "your meeting",
+                excerpt=notice["excerpt"],
+                page_url=f"{base}/m/{notice['slug']}",
+                ai_transcribed=notice["ai_transcribed"],
+            )
+            if not sent:
+                await crud.release_transcript_notice(notice["notice_id"])
+                logger.error(
+                    "Transcript notice %s: email not accepted, will try again",
+                    notice["notice_id"],
+                )
+    except Exception:
+        logger.exception("Sending ready-transcript emails failed.")
+
+
 @app.get("/internal/youtube-audio-requests")
 async def internal_list_youtube_audio_requests(
+    background_tasks: BackgroundTasks,
     limit: int = 50,
     kind: str = "youtube",
     authorization: Optional[str] = Header(None),
@@ -873,9 +937,13 @@ async def internal_list_youtube_audio_requests(
     """WO-1969: open reader requests, oldest first, read by the drip Mac's
     audio lane (scripts/youtube_drip.py), which takes them before its own
     backlog. See crud.list_open_youtube_audio_requests(). WO-2091:
-    `kind=vimeo` lists the Vimeo ones, for the Vimeo lanes."""
+    `kind=vimeo` lists the Vimeo ones, for the Vimeo lanes.
+
+    WO-2093: each read also sends any ready-transcript email that an ingest
+    did not send, so one failed send is tried again."""
     if not _token_ok(authorization):
         return JSONResponse({"detail": "Not Found"}, status_code=404)
+    background_tasks.add_task(_send_ready_transcript_notices)
     limit = max(1, min(limit, 200))
     if kind == "vimeo":
         return {"pages": await crud.list_open_vimeo_requests(limit=limit)}
@@ -2104,6 +2172,9 @@ async def internal_ingest(
         video_format=payload.get("video_format"),
         source_url=payload.get("source_url") or req.input_url_normalized,
     )
+    # WO-2093: this push may be the transcript a reader is waiting for.
+    if payload.get("video_format") in ("youtube", "vimeo"):
+        background_tasks.add_task(_send_ready_transcript_notices, result["page_id"])
     # WO-1966: read the agenda and packet text once, after the response, so
     # a slow government server or a large packet never delays the push.
     # Only CivicPlus and CivicClerk links today; read_and_store() never
@@ -2396,12 +2467,20 @@ class TranscriptionConfirmRequest(BaseModel):
 
 @app.post("/internal/transcription/confirm")
 async def internal_transcription_confirm(
-    req: TranscriptionConfirmRequest, authorization: Optional[str] = Header(None)
+    req: TranscriptionConfirmRequest,
+    background_tasks: BackgroundTasks,
+    authorization: Optional[str] = Header(None),
 ):
     if not _token_ok(authorization):
         return JSONResponse({"detail": "Not Found"}, status_code=404)
 
     job = await crud.confirm_transcription_job(req.token)
+    if job is None:
+        # WO-2093: or the link of a YouTube or Vimeo request. Its transcript
+        # may already be on the page by the time the reader clicks.
+        job = await crud.confirm_transcript_notice(req.token)
+        if job is not None:
+            background_tasks.add_task(_send_ready_transcript_notices)
     if job is None:
         return JSONResponse({"error": "invalid_or_used_token"}, status_code=404)
 
@@ -2443,7 +2522,9 @@ class PromoteVersionRequest(BaseModel):
 
 @app.post("/internal/transcript-version/promote")
 async def internal_promote_version(
-    req: PromoteVersionRequest, authorization: Optional[str] = Header(None)
+    req: PromoteVersionRequest,
+    background_tasks: BackgroundTasks,
+    authorization: Optional[str] = Header(None),
 ):
     if not _token_ok(authorization):
         return JSONResponse({"detail": "Not Found"}, status_code=404)
@@ -2458,6 +2539,8 @@ async def internal_promote_version(
             {"error": "not_found", "message": "No matching meeting page/version."},
             status_code=404,
         )
+    # WO-2093: the promoted version may be one a reader is waiting for.
+    background_tasks.add_task(_send_ready_transcript_notices)
     return result
 
 
