@@ -5,7 +5,17 @@
 **Problem.** WO-2094 went live at 2027-01-01 00:24 UTC. From then on every
 save to an existing page answered 500: `No module named 'yt_dlp'`. New pages
 and page views were not affected. Found within two minutes, when the first
-seven page repairs all failed. Nothing was changed by them.
+seven page repairs all failed. Nothing was changed by them. Fixed live at
+00:52 UTC. In those 28 minutes twelve other save attempts also failed.
+They were two meetings tried six times each, both finished Whisper
+transcripts: Urbana School District 116 (page 13759, from the YouTube drip)
+and Strasburg VA (page 16535, from a local Whisper run). Both saved copies
+were sent again from Ol McClaude at 07:07 UTC and accepted. Checked live:
+Urbana shows its 1,734 segments. Strasburg already had a transcript saved at
+00:35 UTC (1,404 segments), which stays the one shown; the resent one is a
+second version. The Urbana page had no government; with Ryan's OK it was
+set to `us:sd:1739960` through `/internal/jurisdiction/override`
+(`manual_override`), and it now appears on `/j/urbana-school-district-116-il`.
 
 **Cause.** The new guard runs on every save to an existing page. It imported
 a constant from `queue_probe.py`, and called `detect_platform()`, which
@@ -43,7 +53,7 @@ replaced the page's video, title and date; the first transcript stayed.
 | Finding | Count of 16 |
 |---|---|
 | Transcript from a different meeting; repaired the same day | 2 (Wildwood MO, Tippecanoe County IN) |
-| Transcript from a different meeting; not yet repaired | 7 |
+| Transcript from a different meeting; repaired later that day | 7 |
 | Overwritten, then transcribed again, so video and transcript appear to agree | 6 |
 | Could not tell | 1 (Boyne City MI) |
 
@@ -79,11 +89,21 @@ Lake-Waverly-Winsted MN's date (16566), and the first video, title and date on
 Wildwood MO (9052) and Tippecanoe County IN (9014), which was also filed under
 us:county:18157. All three checked live.
 
+**Seven more restored the same evening** (Ryan's OK), after the guard was live:
+2779 Cumberland RI, 2850 Jackson County NC, 2859 Wayne MI, 3054 Superior WI,
+3081 Sussex County NJ, 3086 Orange County NY, 3098 Yamhill County OR. Each has
+its first video, title and date again, and the transcript was not touched. All
+seven checked live. First titles came from saved batch records. Orange County's
+date is 2025-01-16, from its title and transcript; it was first saved as
+2025-01-31. Cumberland's WO-288 date-correction note was removed, since it
+described the later meeting.
+
 **Correction.** WO-2092's backlog entry named the service `rtr-archive`. The
 live one is `rtr-deeplink-archive`; `rtr-archive` is unused.
 
 **Verified.** `tests/test_wo2094_moved_on_listing.py`: 8 of its 13 tests fail
-with the guard switched off. Not deployed, so not yet seen on a live push.
+with the guard switched off. Deployed 2026-12-31 with WO-2095's fix. No real
+push has been refused yet.
 ## [Done 2026-12-31] WO-2092: two recordings from one listing page get two meeting pages
 
 **Problem.** Howard Lake-Waverly-Winsted schools, MN list every board

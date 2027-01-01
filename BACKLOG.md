@@ -149,8 +149,7 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (5)
   Remember the piece size that worked for a slow video host…  (1)
     [JUST-DO-IT] Nothing can move one link from a page to another…
 
-Needs a human — dashboard, prod, or product call `[HUMAN]`  (49)
-  [HUMAN] Put the first meeting back on seven overwritten pages…
+Needs a human — dashboard, prod, or product call `[HUMAN]`  (48)
   [HUMAN] Six or seven more pages show a later meeting than the one in…
   [HUMAN] Meeting Finder keeps a find when its owner check says "cannot…
   [HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056,…
@@ -1001,12 +1000,6 @@ Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
 
-- **[HUMAN] Put the first meeting back on seven overwritten pages (WO-2094, 2026-12-31).**
-  - **Issue**: re-sending a listing page's address replaced the video, title and date; the transcript is still the first meeting's. Pages: 2779 Cumberland RI, 2850 Jackson County NC, 2859 Wayne MI, 3054 Superior WI, 3081 Sussex County NJ, 3086 Orange County NY, 3098 Yamhill County OR.
-  - **Impact**: on each page the transcript does not match the video.
-  - **Next action**: after `rtr-deeplink-archive` and `rtr-transcription-worker` are deployed, push to `/internal/ingest` with the page's stored address as both `source_url` and `input_url_normalized`, its own `external_id`, that video, the first title and date, no segments, and the page's current `gov_id`. Check each page live. Ryan chose this order on 2026-12-31.
-  - **Constraint**: production write, no YouTube request. Save each page's export first. Done this way for Wildwood MO and Tippecanoe County IN on 2026-12-31.
-  - **History**: `BACKLOG_DONE.md`, WO-2094.
 - **[HUMAN] Six or seven more pages show a later meeting than the one in their address (WO-2094, 2026-12-31).**
   - **Issue**: 3008 Cooperstown NY, 9103 Hope Mills NC, 9378 Golden Beach FL, 9478 Lapeer County MI, 9502 Alger County MI and 9543 Stevens County MN were overwritten, then transcribed again, so video and transcript appear to agree. The page address (slug) still names the first meeting, which has no page. 7430 Boyne City MI could not be judged.
   - **Impact**: a wrong date in six addresses, and up to six meetings missing. 9103 now shows a promotional video ("Hope Mills Viewpoint"), not a meeting.
