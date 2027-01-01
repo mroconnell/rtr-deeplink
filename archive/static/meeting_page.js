@@ -555,11 +555,24 @@ function wireTranscribeForm() {
   const form = document.getElementById('transcribeForm');
   const checkStatusEl = document.getElementById('transcribeCheckStatus');
   const emailStep = document.getElementById('transcribeEmailStep');
+  const noteEl = document.getElementById('transcribeNote');
   const cancelBtn = document.getElementById('transcribeCancel');
   const statusEl = document.getElementById('transcribeStatus');
   if (!toggle || !form) return;
 
   let feasibilityOk = false;
+
+  function signedInEmail() {
+    return window.RTRClerk && window.RTRClerk.isSignedIn() && window.Clerk.user && window.Clerk.user.primaryEmailAddress
+      ? window.Clerk.user.primaryEmailAddress.emailAddress
+      : null;
+  }
+
+  function setNote(text) {
+    if (!noteEl) return;
+    noteEl.textContent = text || '';
+    noteEl.hidden = !text;
+  }
 
   function resetForm() {
     form.hidden = true;
@@ -567,6 +580,7 @@ function wireTranscribeForm() {
     checkStatusEl.textContent = '';
     checkStatusEl.className = 'transcribe-status';
     emailStep.hidden = true;
+    setNote('');
     statusEl.textContent = '';
     statusEl.className = 'transcribe-status';
     feasibilityOk = false;
@@ -602,6 +616,7 @@ function wireTranscribeForm() {
       const data = await res.json();
       if (res.ok) {
         emailStep.hidden = true;
+        checkStatusEl.textContent = '';
         statusEl.className = 'transcribe-status success';
         statusEl.textContent = data.status === 'pending_confirmation'
           ? 'Check your email to confirm — first-time requests need one click.'
@@ -637,6 +652,7 @@ function wireTranscribeForm() {
     form.hidden = false;
     toggle.hidden = true;
     emailStep.hidden = true;
+    setNote('');
     checkStatusEl.textContent = 'Checking for a usable audio or video source…';
     checkStatusEl.className = 'transcribe-status';
 
@@ -674,9 +690,7 @@ function wireTranscribeForm() {
         checkStatusEl.className = 'transcribe-status error';
       } else if (data.ok) {
         feasibilityOk = true;
-        const clerkEmail = window.RTRClerk && window.RTRClerk.isSignedIn() && window.Clerk.user && window.Clerk.user.primaryEmailAddress
-          ? window.Clerk.user.primaryEmailAddress.emailAddress
-          : null;
+        const clerkEmail = signedInEmail();
         if (clerkEmail) {
           checkStatusEl.textContent = '';
           await submitRequest(clerkEmail);
@@ -685,10 +699,20 @@ function wireTranscribeForm() {
           emailStep.hidden = false;
         }
       } else if (data.queued) {
-        // WO-1969: a YouTube meeting. The request was recorded for the
-        // office computer (the drip Mac); no email step, no date promised.
-        checkStatusEl.textContent = data.message;
-        checkStatusEl.className = 'transcribe-status success';
+        // WO-2093: a YouTube or Vimeo meeting. The press is already recorded.
+        // Ask for an email so we can say when the transcript is complete, and
+        // say separately that these take extra time. Same copy in player.js
+        // and meeting_page.js.
+        feasibilityOk = true;
+        setNote(data.note);
+        const readyEmail = signedInEmail();
+        if (readyEmail) {
+          checkStatusEl.textContent = '';
+          await submitRequest(readyEmail);
+        } else {
+          checkStatusEl.textContent = "Share your email and we'll notify you when the transcript is complete.";
+          emailStep.hidden = false;
+        }
       } else {
         checkStatusEl.innerHTML = linkifyWarning(data.message || "We couldn't find a usable audio or video source for this meeting.");
         checkStatusEl.className = 'transcribe-status error';

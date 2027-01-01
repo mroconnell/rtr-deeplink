@@ -1746,17 +1746,13 @@ async def _probe_meeting_duration(
 # WO-1969 (Ryan approved 2026-10-16): a YouTube meeting's request is
 # recorded for the drip Mac, which takes reader requests before its own
 # backlog (WO-2091). No date is promised on purpose.
-_YOUTUBE_AUDIO_REQUEST_NOTED_MESSAGE = (
-    "Your request is noted. This meeting's video is on YouTube, so our office "
-    "computer will transcribe it from the audio when it gets to it. We can't "
-    "promise a date. Until then, you can turn on captions in the video player above."
+# WO-2093: the page asks for an email, then shows this as a separate note.
+_YOUTUBE_REQUEST_NOTE = (
+    "Transcripts for YouTube videos like this one take extra time. Until then, "
+    "you can turn on captions in the video player above."
 )
 # WO-2091: Vimeo refuses this server too, so its requests go the same way.
-_VIMEO_REQUEST_NOTED_MESSAGE = (
-    "Your request is noted. This meeting's video is on Vimeo, so our office "
-    "computer will get its transcript when it gets to it. We can't promise a "
-    "date. Until then, you can jump to specific timestamps with the player above."
-)
+_VIMEO_REQUEST_NOTE = "Transcripts for Vimeo videos like this one take extra time."
 _VIMEO_ALREADY_TRANSCRIBED_MESSAGE = (
     "This meeting already has a transcript. Reload the page to see it."
 )
@@ -1790,13 +1786,51 @@ def _youtube_audio_request_response(recorded: Optional[dict]) -> Optional[dict]:
         }
     if not recorded.get("recorded"):
         return {"ok": False, "message": _YOUTUBE_AUDIO_REQUEST_FAILED_MESSAGE}
+    note = _VIMEO_REQUEST_NOTE if is_vimeo else _YOUTUBE_REQUEST_NOTE
     return {
         "ok": False,
         "queued": True,
-        "message": _VIMEO_REQUEST_NOTED_MESSAGE
-        if is_vimeo
-        else _YOUTUBE_AUDIO_REQUEST_NOTED_MESSAGE,
+        "note": note,
+        # For a browser still running the page script from before WO-2093,
+        # which shows only `message` and has no email step here.
+        "message": f"Your request is noted. {note}",
     }
+
+
+async def _transcript_notice_response(
+    request: Request, url_normalized: str, email: str, video_id: Optional[str]
+):
+    """WO-2093: the submit answer for a YouTube or Vimeo meeting, or None
+    when the Archive says it is neither (or could not be reached). Resolves
+    and probes nothing."""
+    answer = await archive_client.add_transcript_notice(
+        url_normalized,
+        email,
+        video_id=video_id,
+        clerk_verified=bool(get_clerk_user_id(request)),
+    )
+    if not answer or not (answer.get("youtube") or answer.get("vimeo")):
+        return None
+    status = answer.get("status")
+    if status in ("queued", "pending_confirmation"):
+        return {"status": status}
+    if status == "already_transcribed":
+        return JSONResponse(
+            {
+                "error": "already_transcribed",
+                "message": _VIMEO_ALREADY_TRANSCRIBED_MESSAGE
+                if answer.get("vimeo")
+                else _YOUTUBE_ALREADY_TRANSCRIBED_MESSAGE,
+            },
+            status_code=409,
+        )
+    return JSONResponse(
+        {
+            "error": "archive_unavailable",
+            "message": _YOUTUBE_AUDIO_REQUEST_FAILED_MESSAGE,
+        },
+        status_code=503,
+    )
 
 
 @app.post("/api/transcription/check-feasibility")
@@ -1923,17 +1957,27 @@ async def transcription_submit(request: Request, req: TranscriptionSubmitRequest
         )
 
     platform = detect_platform(req.url)
+    # WO-2093: a YouTube or Vimeo meeting has no job here. The Archive keeps
+    # the address and emails the reader when the transcript is on the page.
+    # Asked first, so such a meeting is never resolved or probed from this
+    # server (WO-1969: that would be a YouTube request).
+    direct_video_id = None
     if platform == "youtube":
-        # WO-1969: never resolve a YouTube URL here (that is a YouTube
-        # request from this server). check-feasibility records these for
-        # the drip Mac instead, so only a hand-made request gets this far.
+        direct_video_id = extract_youtube_video_id(req.url)
+    elif platform == "vimeo":
+        direct_video_id = _vimeo_request_id(req.url)
+    notice = await _transcript_notice_response(
+        request, normalize_url(req.url), email, direct_video_id
+    )
+    if notice is not None:
+        return notice
+    if platform == "youtube" or (platform == "vimeo" and direct_video_id):
         return JSONResponse(
             {
-                "error": "infeasible",
-                "message": "For a YouTube meeting, use the Request Transcript "
-                "from Audio button on the meeting's page.",
+                "error": "archive_unavailable",
+                "message": _YOUTUBE_AUDIO_REQUEST_FAILED_MESSAGE,
             },
-            status_code=400,
+            status_code=503,
         )
     try:
         finder = get_finder(platform)
@@ -1963,8 +2007,17 @@ async def transcription_submit(request: Request, req: TranscriptionSubmitRequest
         )
 
     if wrong_lane_reason(result):
-        # WO-2091: check-feasibility records these for the drip Mac, so only
-        # a hand-made request gets this far. Never probe or queue them.
+        # WO-2091: never probe or queue these. WO-2093: a wrapper page the
+        # Archive has no page for yet still gets its email.
+        video_url = result.video_url or ""
+        notice = await _transcript_notice_response(
+            request,
+            normalize_url(req.url),
+            email,
+            extract_youtube_video_id(video_url) or _vimeo_request_id(video_url),
+        )
+        if notice is not None:
+            return notice
         return JSONResponse(
             {
                 "error": "infeasible",

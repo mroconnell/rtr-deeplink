@@ -1497,13 +1497,19 @@ number of concurrent worker processes.
    **A YouTube-hosted meeting stops here (WO-1969).** The server never
    resolves or probes it (that would be a YouTube request from Render).
    It records the press in the Archive (`POST /internal/youtube-audio-requests`,
-   one row per video, repeats counted) and tells the reader it is noted,
-   with no date. The drip Mac's audio lane (`scripts/youtube_drip.py`)
+   one row per video, repeats counted), asks the reader for an email, and
+   says these transcripts take extra time, with no date. The drip Mac's audio lane (`scripts/youtube_drip.py`)
    reads the open requests and takes them ahead of its backlog; see
    `docs/YOUTUBE_DRIP_RUNBOOK.md`. **A Vimeo-hosted meeting is recorded the
    same way (WO-2091)**, for the drip Mac's Vimeo lanes.
    `app/platforms/lanes.py` is the one list of which machine may fetch which
    video; the click, the tier-3 feed and the Render worker all read it.
+   **The email (WO-2093):** for these meetings Submit makes no job. The
+   Archive keeps the address (`POST /internal/transcript-notices`, table
+   `transcript_notices`; a first-time address confirms by link, as below)
+   and sends the "Your transcript's ready" email once, when an ingest or a
+   promote puts the transcript on the page. A failed send is tried again at
+   the drip Mac's next read of the open requests.
 2. **Submit** (`POST /api/transcription/submit`) — re-runs the entire
    feasibility check server-side (never trusts a client-supplied "it
    passed" flag) and asks the Archive to create a job

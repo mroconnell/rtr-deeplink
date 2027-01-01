@@ -436,7 +436,8 @@ records it. The audio lane reads the open requests from the Archive
 them oldest first, before the backlog. Since WO-2091 (Ryan, 2026-12-31) they
 may use every download of the day; before that it was one a day. The daily
 total did not change, and the backlog gets what is left. The page tells the reader
-no date. `drip.log` marks these jobs `audio-req`. If the Archive does not
+no date. A reader who leaves an email hears from the Archive when the
+transcript lands (WO-2093); this Mac sends no email. `drip.log` marks these jobs `audio-req`. If the Archive does not
 answer that list, the lane logs a warning and works the backlog as before.
 
 **Reader requests for Vimeo meetings (WO-2091).** The same button on a Vimeo
