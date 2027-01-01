@@ -150,7 +150,7 @@ Ship next — root cause known, fix settled `[JUST-DO-IT]`  (5)
     [JUST-DO-IT] Nothing can move one link from a page to another…
 
 Needs a human — dashboard, prod, or product call `[HUMAN]`  (49)
-  [HUMAN] Twelve saves from the office failed while the Archive was…
+  [HUMAN] Two finished transcripts were not saved while the Archive was…
   [HUMAN] Six or seven more pages show a later meeting than the one in…
   [HUMAN] Meeting Finder keeps a find when its owner check says "cannot…
   [HUMAN] 585 CivicClerk pages have no agenda items (found in WO-2056,…
@@ -1001,11 +1001,11 @@ Nothing here is blocked on engineering. Most are one dashboard login or
 one deliberate production action away from closing. Grouped by what kind
 of human step they need.
 
-- **[HUMAN] Twelve saves from the office failed while the Archive was broken; find and resend them (WO-2095, 2026-12-31).**
-  - **Issue**: between 00:44 and 00:49 UTC on 2027-01-01 (16:44 to 16:49 on 2026-12-31, Pacific) twelve saves from another Mac in the office answered 500. The Archive's log does not say which meetings. The sender is probably the YouTube drip or the tier-3 feed; not confirmed.
-  - **Impact**: up to twelve meetings are missing a transcript or an update. `youtube_drip.py`'s feed lane counts a failed add as finished, so it may never retry.
-  - **Next action**: on the drip Mac, run `grep -h "ingest failed" ~/.rtr/youtube_drip/*.log` and look at those five minutes. Send each listed meeting again.
-  - **Constraint**: YouTube requests only from the drip Mac. Resending needs Ryan's OK.
+- **[HUMAN] Two finished transcripts were not saved while the Archive was broken; send them again (WO-2095, 2026-12-31).**
+  - **Issue**: the twelve saves that answered 500 between 00:44 and 00:49 UTC on 2027-01-01 (16:44 to 16:49 Pacific) fit two pushes of six tries each. One is confirmed from the YouTube drip's log: Urbana School District 116, 2026-10-06, `/m/meeting-5049ed` (1,734 segments). The other (tries from 00:46:09 to 00:48:53 UTC) has the same retry pattern and is in no drip log; its meeting is not known.
+  - **Impact**: the Urbana page has no transcript, and probably one more page. The drip would retry Urbana by downloading and transcribing it again.
+  - **Next action**: send Urbana's saved copy on Ol McClaude, `local_transcription_backups/20261231_164704_meeting-5049ed.json` in the drip's worktree, to `/internal/ingest`. Look for a second copy saved at about 16:48:53 in every `local_transcription_backups/` folder on the office Macs (none on Ryan's laptop).
+  - **Constraint**: resending needs Ryan's OK. No YouTube request is needed.
   - **History**: `BACKLOG_DONE.md`, WO-2095.
 - **[HUMAN] Six or seven more pages show a later meeting than the one in their address (WO-2094, 2026-12-31).**
   - **Issue**: 3008 Cooperstown NY, 9103 Hope Mills NC, 9378 Golden Beach FL, 9478 Lapeer County MI, 9502 Alger County MI and 9543 Stevens County MN were overwritten, then transcribed again, so video and transcript appear to agree. The page address (slug) still names the first meeting, which has no page. 7430 Boyne City MI could not be judged.
